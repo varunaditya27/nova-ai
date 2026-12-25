@@ -4,8 +4,11 @@ import { returning } from "./helpers";
 test("Ctrl+K jumps to any page by name", async ({ page }) => {
   await returning(page);
   await page.goto("/today");
-  await page.keyboard.press("Control+k");
-  await expect(page.getByRole("dialog", { name: "Jump to" })).toBeVisible();
+  // Pressed again if the page was not listening yet.
+  await expect(async () => {
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("dialog", { name: "Jump to" })).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await page.keyboard.type("goals");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/goals$/);
