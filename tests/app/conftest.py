@@ -33,6 +33,12 @@ class ModelDown(ConnectionError):
     pass
 
 
+def _without_examples(history: list) -> tuple[list, bool]:
+    """The conversation itself, and whether the examples of how Nova writes came before it."""
+    marks = [n for n, turn in enumerate(history) if turn["content"].startswith("(That was other people")]
+    return (history[marks[0] + 2:], True) if marks else (history, False)
+
+
 class ScriptedModel:
     """What the model says, by which question it was asked."""
 
@@ -47,6 +53,7 @@ class ScriptedModel:
         self.doubts: dict = {"contradictions": []}
         self.written = "Noted."
         self.down = False
+        self.shown_examples = False
         self.calls: list[tuple[str, str, list, str]] = []           # (question, system, history, prompt)
         self._words = DeterministicEmbedder(dim=512)
 
@@ -54,7 +61,8 @@ class ScriptedModel:
         if self.down:
             raise ModelDown("connection refused")
         question = self._question(system or "")
-        self.calls.append((question, system or "", list(history or []), prompt))
+        history, self.shown_examples = _without_examples(list(history or []))
+        self.calls.append((question, system or "", history, prompt))
         answer = {"reading": {**CALM, **self.reading}, "notes": self.notes, "journal": self.journal,
                   "doubts": self.doubts, "verdict": {"verdict": self.verdict}, "goal": self.goal if "goal extraction" in prompt else self.steps}
         if question == "reply":

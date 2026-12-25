@@ -9,7 +9,7 @@ from api.clock import as_utc
 VISIBLE_TURNS = 20
 _CHARS = 7000
 _USER_CHARS, _NOVA_CHARS = 1500, 700
-_OLD_TURNS = 6                      # how much of a *previous* sitting still counts as "just now"
+_OLD_TURNS = 2                      # of a sitting that is over; its note and the memories carry the rest
 _SITTING = timedelta(hours=3)
 
 

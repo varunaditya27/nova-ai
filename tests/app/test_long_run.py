@@ -108,3 +108,21 @@ def test_facts_that_contradict_or_repeat_are_settled(say, nova, model):
     model.verdict = "replaced"
     assert consolidation_job.run(nova, NOON + timedelta(days=40))["tidied"] == 1
     assert [f.statement for f in nova.memories.active_semantic(nova.default_user_id)] == ["Eats chicken and vegetarian food at home"]
+
+
+def test_other_peoples_examples_are_out_of_reach_when_they_ask_her_to_remember(say, model):
+    say("rough day", reply="Rough how?")
+    model.notes = None
+    seen = []
+    model.reply = lambda prompt: seen.append(model.shown_examples) or "ok"
+    say("rough day again", minutes=1)
+    say("what did I tell you about my aunt?", minutes=2)
+    assert seen == [True, False]
+
+
+def test_asked_about_something_never_told_she_is_told_she_has_nothing(say, model):
+    say("my sister Meera got the job", notes={"people": [{"name": "Meera", "relationship": "family", "note": "Got the job"}]})
+    say("do you remember my cat's name?", days=9, session="s2")
+    assert "You have nothing about this (cat)" in model.last_brief
+    say("do you remember what Meera got?", days=10, session="s3")
+    assert "You have nothing about this" not in model.last_brief

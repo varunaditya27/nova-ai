@@ -134,3 +134,9 @@ def test_style_is_read_from_how_they_write():
 def test_a_long_message_is_refused_not_swallowed(client):
     assert client.post("/chat", json={"message": "x" * 8001}).status_code == 422
     assert client.post("/chat", json={"message": "   "}).status_code == 422
+
+
+def test_a_stock_question_goes_when_something_real_was_said(say):
+    turn = say("nine out of thirty", reply="Nine. That's not where you wanted to be. How are you feeling about it?")
+    assert turn.response_text == "Nine. That's not where you wanted to be."
+    assert say("hm", minutes=1, reply="How are you feeling?").response_text == "How are you feeling?", "better than nothing"

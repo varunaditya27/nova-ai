@@ -5,6 +5,7 @@ import logging
 from datetime import timedelta
 
 from api.clock import as_utc
+from api.looking_back import asks_to_remember
 from api.steps.communication_style import communication_model
 from api.steps.noticing import moment_lines
 from api.transcript import recent_history
@@ -19,6 +20,7 @@ from backend.layer4_persona import (
 )
 from backend.layer4_persona.style_learning import persona_style_directive
 from infra.db.format_profile_store import PostgresFormatProfileStore
+from infra.db.message_search import telling_words
 
 logger = logging.getLogger("nova.api")
 
@@ -110,14 +112,29 @@ def build_brief(app, ctx) -> ReplyBrief:
         facts=known, people=_people_lines(app, ctx),
         ongoing=[s.description for s in current_situations(uwm, ctx.now)[:_ONGOING]],
         memories=[f"{s.fuzzy_temporal_label}: {s.memory.summary}" for s in ctx.recalled_memories],
-        looking_back=ctx.looking_back, last_times=last_times, earlier=earlier,
+        remembering=asks_to_remember(ctx.message), looking_back=ctx.looking_back, last_times=last_times, earlier=earlier,
         nova_self=[b.statement for b in _self_beliefs(app)],
         moment=moment_lines(app, ctx), asked_length=asked,
         max_chars=voice.max_response_length_chars + (400 if asked == "long" else 0))
+
+
+def _unknown(brief: ReplyBrief, message: str, history: list) -> str:
+    """The words of a question about the past that nothing Nova holds mentions. A 7B model asked "what did I tell you about
+    my cat?" with no cat anywhere will describe the cat; no instruction in the abstract stops it, a plain fact does."""
+    if not brief.remembering:
+        return ""
+    held = " ".join([brief.name, *brief.facts, *brief.people, *brief.ongoing, *brief.memories, *brief.looking_back,
+                     *brief.last_times, brief.earlier, *(turn["content"] for turn in history)]).lower()
+    words = telling_words(message)
+    if not words or brief.memories or any(word in held for word in words):
+        return ""
+    return ", ".join(words)
 
 
 def respond(app, ctx) -> str:
     def chat(system: str, history: list, message: str) -> str:
         return app.llm_clients["system2"].complete(message, system=system, history=history)
 
-    return write_reply(ctx.message, build_brief(app, ctx), recent_history(app, ctx), chat)
+    brief, history = build_brief(app, ctx), recent_history(app, ctx)
+    brief.unknown = _unknown(brief, ctx.message, history)
+    return write_reply(ctx.message, brief, history, chat)

@@ -9,7 +9,7 @@ from typing import NamedTuple, Optional
 
 _ASKS = re.compile(
     r"\b(remember|recall|remind me what|yaad hai|yaad h\b|did i (?:ever )?(?:tell|say|mention|talk)"
-    r"|have i (?:told|mentioned)"
+    r"|have i (?:ever|told|mentioned)"
     r"|i (?:told|mentioned|said) (?:to )?you|you (?:told|said)|what did (?:i|we|you)|when did (?:i|we)|where did (?:i|we)"
     r"|who (?:was|is) (?:that|the|my)|what (?:was|is|were) (?:that|the name|my|i|it called)|what'?s the name of (?:that|the)"
     r"|how (?:did|was|were) (?:i|my|we|that)"

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from backend.layer4_persona.reply_brief import ReplyBrief, build_note, build_system_prompt
+from backend.layer4_persona.reply_brief import ReplyBrief, build_note, build_system_prompt, voice_examples
 
 # (system, history, message) -> reply text. Raises when the model is unreachable.
 ChatFn = Callable[[str, list, str], str]
@@ -29,7 +29,9 @@ _STOCK = re.compile(
     r"|(i )?hope (your day|you'?re|this helps|you have|that helps)|(please )?take care( of yourself)?\b"
     r"|if you (need|want|ever need) (anything|to talk|someone)|i understand (how|that|your)"
     r"|it'?s (completely |totally |perfectly )?(okay|normal|natural|important) to"
-    r"|that must (be|have been|feel) )", re.IGNORECASE)
+    r"|(that|it|this|you) must (be|have been|feel|have felt) "
+    r"|(and |so )?how (are|do|did|does) (you|it|that|this) (feel(ing)?|hold(ing)? up|mak(e|ing) you feel)\b"
+    r"|you'?re doing (great|amazing|so well)|keep (it up|going)\W*$|i'?m (so )?glad to see your)", re.IGNORECASE)
 
 
 def _one_question(pieces: list[str]) -> list[str]:
@@ -58,6 +60,8 @@ def polish(text: str) -> str:
 def write_reply(message: str, brief: ReplyBrief, history: list, chat_fn: ChatFn) -> str:
     """The finished reply. Model errors propagate: the orchestrator owns how to say so honestly."""
     system, message = build_system_prompt(brief), message + build_note(brief)
+    if not brief.remembering:                      # other people's lives must not be in reach of "what did I tell you?"
+        history = [*voice_examples(), *history]
     reply = polish(chat_fn(system, history, message))
     if not reply or _PLACEHOLDER.search(reply):
         retry = system + "\n\nWrite the actual words. Never leave a blank or a bracketed placeholder."

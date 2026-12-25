@@ -20,15 +20,26 @@ logger = logging.getLogger("nova.api")
 _MAX_LINES = 4
 _AFTER_CRISIS = timedelta(hours=48)
 _TENDER_MODES = {"emotional_support"}
+_FELT = 0.3
+_SOUNDS = {"joy": "really happy", "contentment": "content", "pride": "proud", "frustration": "fed up", "anxiety": "worried",
+           "sadness": "low", "anger": "angry", "shame": "ashamed", "loneliness": "lonely", "overwhelm": "overwhelmed",
+           "despair": "very low", "numbness": "numb", "relief": "relieved"}
 _THREAD_REST = timedelta(days=3)
 _THREAD_LIFETIME = timedelta(days=21)
 
 
 def _posture(ctx) -> list[str]:
     ei = ctx.emotion_intent
-    lines = []
-    if ctx.conversation_mode != "casual" or abs(ei.primary_emotion.valence) >= 0.4:
-        lines.append(ei.response_instruction)
+    mood = ei.primary_emotion
+    # Said outright: a small model otherwise takes "nine out of thirty" for a triumph.
+    word = _SOUNDS.get(mood.primary_label) if abs(mood.valence) >= _FELT else None
+    sounds = f"They sound {word}. " if word else ""
+    if ctx.conversation_mode != "casual" or abs(mood.valence) >= 0.4:
+        lines = [sounds + ei.response_instruction]
+    elif "?" not in ctx.message:
+        lines = [sounds + "Just talk: react to it the way a friend would. No tips, they didn't ask for any."]
+    else:
+        lines = [sounds.strip()] if sounds else []
     if ei.intent.needs_advice:
         lines.append("They asked what to do. Say what you would do and why; don't only ask questions back.")
     elif ei.prefers_no_advice:

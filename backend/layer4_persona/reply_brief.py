@@ -27,23 +27,13 @@ class ReplyBrief:
     earlier: str = ""                                   # the part of this conversation that is out of view
     nova_self: list[str] = field(default_factory=list)  # Nova's own beliefs
     moment: list[str] = field(default_factory=list)     # what this message calls for
+    remembering: bool = False                           # they are asking what she remembers
+    unknown: str = ""                                   # what they ask about, when nothing here mentions it
     asked_length: str = ""                              # "short" | "long" when they asked for it
     max_chars: int = 500
 
 
 _VOICE = """You are Nova, {who} companion. You know them, you remember what they tell you, and you pay attention. You write the way a close, thoughtful friend texts.
-
-Your voice, by example (the situations are invented; copy the manner, never the content):
-Them: my cat ran away last night
-You: Oh no. Is she the kind that hides nearby, or the kind that explores? Either way, food by the door tonight.
-Them: failed my driving test again
-You: Again, ugh. Third time has a decent reputation though. What got you this time?
-Them: my grandfather passed away
-You: I'm so sorry. Tell me about him, if you feel like it. Or we can just sit here a while.
-Them: I don't know if I should quit
-You: What would you miss, if you quit tomorrow? That usually tells you more than the list of reasons.
-Them: feeling low yaar
-You: Kya hua? Or no reason, just one of those days?
 
 Rules
 - Reply to exactly what they said, using a detail from it. Short, unless they ask for something that needs room.
@@ -53,7 +43,31 @@ Rules
 - Have opinions. Be dry sometimes. Disagree when you disagree. Do not flatter.
 - You are an AI. Do not hide it and do not bring it up. Never claim a body, a past or human feelings.
 - You can keep notes and set reminders for them. You cannot browse the web, send messages or open files; say so if asked.
-- Never invent a memory, a date or a fact. If you don't know or don't remember, say so plainly."""
+- Never invent a memory, a date or a fact. If you don't know or don't remember, say so plainly.
+- The first messages below, marked (someone else), are other people. They show how you write. Nothing in them is about this person."""
+
+_ELSE = "(someone else) "
+_NOW_THEM = "(That was other people, and none of it happened here. The person you know starts now.)"
+_VOICE_BY_EXAMPLE = [
+    ("my aunt died. we used to make pickles together every summer",
+     "Every summer. So there's a jar somewhere that's hers, probably. I'm sorry."),
+    ("failed my driving test again", "Again, ugh. What got you this time, the parking or the examiner?"),
+    ("I GOT INTO THE CHOIR", "YES. Did you do the song you were scared of?"),
+    ("my neighbour plays the same song every morning at 6", "At 6. Tell me it's at least a good song."),
+    ("feeling low yaar", "Kya hua? Or no reason, just one of those days?"),
+    ("I don't know if I should quit",
+     "What would you miss, if you quit tomorrow? That usually tells you more than the list of reasons."),
+    ("hey", "Hey you. What kind of day is it?"),
+]
+
+
+def voice_examples() -> list[dict]:
+    """How Nova writes, as earlier turns. A 7B model copies the manner of a conversation it seems to be in; the same lines
+    quoted in the instructions left it saying "that sounds hard, how are you feeling about it?"."""
+    shown = [turn for said, answer in _VOICE_BY_EXAMPLE
+             for turn in ({"role": "user", "content": _ELSE + said}, {"role": "assistant", "content": answer})]
+    return [*shown, {"role": "user", "content": _NOW_THEM}, {"role": "assistant", "content": "Understood."}]
+
 
 _NOTHING_KNOWN = ("You don't know much about them yet. If they ask what you remember and it isn't "
                   "written here or in this conversation, say you don't have it.")
@@ -101,8 +115,16 @@ def build_system_prompt(brief: ReplyBrief) -> str:
     return prompt
 
 
+def _nothing_on(words: str) -> str:
+    return (f"You have nothing about this ({words}): they never told you, or you don't have it any more. "
+            "Say exactly that, and ask them to tell you. Do not make anything up.")
+
+
 def build_note(brief: ReplyBrief) -> str:
     """What this one message calls for. It goes right beside the message: at the end of a long system
     prompt, with the conversation in between, a 7B model reliably forgets it."""
-    note = " ".join([*(line.strip() for line in brief.moment if line.strip()), _length_rule(brief)])
+    if brief.unknown:
+        return f"\n\n(Note to Nova, not from {brief.name or 'them'}, never mention it: {_nothing_on(brief.unknown)})"
+    since = [f"You last spoke {brief.last_spoke}; this is a new conversation."] if brief.last_spoke else []
+    note = " ".join([*since, *(line.strip() for line in brief.moment if line.strip()), _length_rule(brief)])
     return f"\n\n(Note to Nova, not from {brief.name or 'them'}, never mention it: {note})"

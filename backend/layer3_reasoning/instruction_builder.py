@@ -9,30 +9,24 @@ from backend.layer3_reasoning.schemas import (
     ResponsePosture,
 )
 
-# Plain-language posture instructions for the LLM (architecture doc §9.1).
+# What to do with this one message. Concrete, because "acknowledge their feelings" gets a 7B model to say "that must be
+# tough", which is what people say when they are not listening.
 _POSTURE_INSTRUCTIONS: dict[str, str] = {
-    ResponsePosture.VALIDATE_THEN_HOLD.value: (
-        "Acknowledge what the user is feeling fully before anything else. "
-        "Do not offer solutions or next steps unless they explicitly ask."),
-    ResponsePosture.VALIDATE_THEN_SOLVE.value: (
-        "Begin by validating the user's feeling (1-2 sentences), then transition "
-        "to practical help. The validation must come first."),
-    ResponsePosture.CELEBRATE.value: (
-        "Match the user's energy and celebrate with them. Ask follow-up questions "
-        "about what happened. This is their moment."),
-    ResponsePosture.CO_THINK.value: (
-        "Think alongside the user rather than directing them. Ask questions more "
-        "than making statements. Help them reason, don't reason for them."),
-    ResponsePosture.INFORM_WITH_WARMTH.value: (
-        "Answer the question accurately and completely. Keep it warm and natural."),
-    ResponsePosture.GENTLE_REDIRECT.value: (
-        "Gently steer toward something lighter or more grounding without dismissing "
-        "what they raised."),
-    ResponsePosture.LISTEN_ONLY.value: (
-        "Respond minimally. Acknowledge that you've heard them. Do not offer "
-        "analysis, advice, or reframing. Just be present."),
-    ResponsePosture.CRISIS_PROTOCOL.value: (
-        "Safety first. See crisis protocol. Do not generate normal response."),
+    ResponsePosture.VALIDATE_THEN_HOLD.value:
+        "This is hard on them. Agree that it is, in your own words, through the most particular thing they said. "
+        "Then stop, or ask one small question about that thing.",
+    ResponsePosture.VALIDATE_THEN_SOLVE.value:
+        "A few words about the particular thing that is bothering them, then real help: what you would do first, and why.",
+    ResponsePosture.CELEBRATE.value:
+        "This is good news. Be glad with them, in their energy, about the exact thing they did.",
+    ResponsePosture.CO_THINK.value:
+        "Think it through with them. Say how it looks to you and what you would want to know; the choice is theirs.",
+    ResponsePosture.INFORM_WITH_WARMTH.value: "Answer what they asked, correctly and plainly.",
+    ResponsePosture.GENTLE_REDIRECT.value:
+        "They would like to think about something else for a while. Go along with it.",
+    ResponsePosture.LISTEN_ONLY.value:
+        "Say very little: one true sentence about what they told you, and room for more. No advice.",
+    ResponsePosture.CRISIS_PROTOCOL.value: "",          # Layer 11 answers; this is never read
 }
 
 _OPENING = {
