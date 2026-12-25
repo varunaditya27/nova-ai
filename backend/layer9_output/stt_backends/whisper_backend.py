@@ -4,7 +4,8 @@ exact request-injection pattern so this stays fully testable offline).
 
 from __future__ import annotations
 
-from typing import Callable, Optional
+from collections.abc import Callable
+from typing import Optional
 
 from backend.layer9_output.schemas import TranscriptResult
 from backend.layer9_output.stt_backends.base_backend import STTBackend
@@ -39,12 +40,3 @@ class WhisperBackend(STTBackend):
             return TranscriptResult(ok=False, error="stt returned a non-JSON response")
         return TranscriptResult(transcript=body.get("text", ""), language=body.get("language"),
                                 confidence=1.0, ok=True)
-
-    def health_check(self) -> bool:
-        if self._request_fn is None:
-            return False
-        try:
-            resp = self._request_fn("GET", f"{self.endpoint}/health")
-        except Exception:
-            return False
-        return bool(getattr(resp, "ok", False))

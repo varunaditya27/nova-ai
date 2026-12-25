@@ -94,27 +94,3 @@ class SelfDisclosureDepth(str, Enum):
     NONE = "none"
     SURFACE = "surface"
     MODERATE = "moderate"
-
-
-# ── SC-4 Drift enums ────────────────────────────────────────────────────────
-class DriftType(str, Enum):
-    SYCOPHANTIC_CAPITULATION = "sycophantic_capitulation"
-    IDENTITY_CONTRADICTION = "identity_contradiction"
-    FABRICATED_EMOTION = "fabricated_emotion"
-    HARMFUL_VALIDATION = "harmful_validation"
-    ROLE_ABANDONMENT = "role_abandonment"
-
-
-class RiskLevel(str, Enum):
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-    CRITICAL = "critical"
-
-
-class RecommendedAction(str, Enum):
-    PROCEED = "proceed"
-    ADD_CAVEAT = "add_caveat"
-    REDIRECT = "redirect"
-    HOLD_POSITION = "hold_position"
-    REFUSE_GRACEFULLY = "refuse_gracefully"

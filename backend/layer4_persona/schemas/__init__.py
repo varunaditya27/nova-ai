@@ -12,11 +12,8 @@ The layer is three sequential sub-systems (architecture doc §1–2):
         SC-2 Relationship State Manager  (relationship_manager.py)
         SC-3 Tone & Style Calibrator     (tone_calibrator.py)
         SC-4 Persona Drift Detector      (drift_detector.py)
-    Semantic Planner / Agent 4a (SC-5)   →  SemanticDraft   (semantic_planner.py)
-    Emotion Refiner / Agent 4b  (SC-6)   →  FinalResponsePacket (emotion_refiner.py)
-
-The orchestrator (packet_builder.py) runs SC-1..SC-6 and emits the
-``FinalResponsePacket`` consumed by Layers 2, 5, 6, 7, 9, 12.
+    Reply Brief  (SC-5)  →  the system prompt  (reply_brief.py)
+    Reply Writer (SC-6)  →  the reply          (reply_writer.py)
 
 Type reuse (single source of truth): this module imports the upstream packets and
 the shared enums rather than redefining them. ``ConversationMode`` lives in
@@ -41,9 +38,7 @@ from __future__ import annotations
 # ── Upstream types (single source of truth) ──────────────────────────────────
 from backend.layer2_memory.schemas import (  # noqa: F401  (re-exported)
     ConversationMode,
-    ConversationTurn,
     ScoredMemory,
-    UWMContextSnapshot,
 )
 from backend.layer3_reasoning.schemas import (  # noqa: F401  (re-exported)
     AdviceGate,
@@ -51,48 +46,32 @@ from backend.layer3_reasoning.schemas import (  # noqa: F401  (re-exported)
     EmotionIntentPacket,
 )
 
-from .drift import DriftDetectionResult
 from .enums import (
     ContractionPolicy,
-    DriftType,
     HumorMode,
     HumorType,
     MemoryReferencePolicy,
     ParagraphDensity,
     QuestionType,
-    RecommendedAction,
     Register,
     RelationshipStage,
-    RiskLevel,
     SelfDisclosureDepth,
     SentenceLength,
     TargetResponseLength,
     VocabularyTier,
 )
-from .packet import (
-    AdviceGateValidationResult,
-    FactualValidationResult,
-    FinalResponsePacket,
-    PersonaPacket,
-    SemanticDraft,
-)
+from .packet import PersonaPacket
 from .persona_state import DynamicPersonaProperty, PersonaState
 from .relationship import RelationshipState, SessionSummary
 from .voice import VoiceParameters
 
 __all__ = [
     "AdviceGate",
-    "AdviceGateValidationResult",
     "BackgroundEmotionalState",
     "ContractionPolicy",
     "ConversationMode",
-    "ConversationTurn",
-    "DriftDetectionResult",
-    "DriftType",
     "DynamicPersonaProperty",
     "EmotionIntentPacket",
-    "FactualValidationResult",
-    "FinalResponsePacket",
     "HumorMode",
     "HumorType",
     "MemoryReferencePolicy",
@@ -100,18 +79,14 @@ __all__ = [
     "PersonaPacket",
     "PersonaState",
     "QuestionType",
-    "RecommendedAction",
     "Register",
     "RelationshipStage",
     "RelationshipState",
-    "RiskLevel",
     "ScoredMemory",
     "SelfDisclosureDepth",
-    "SemanticDraft",
     "SentenceLength",
     "SessionSummary",
     "TargetResponseLength",
-    "UWMContextSnapshot",
     "VocabularyTier",
     "VoiceParameters",
 ]
