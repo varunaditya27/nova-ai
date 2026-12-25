@@ -1,9 +1,5 @@
-"""SC-6 — the Reply Writer: one model call, then a deterministic polish.
-
-Replaces the draft-then-refine pair (Agents 4a/4b). On the 7B model that ships, the second pass
-halved the speed and made replies worse: it dropped facts, re-inserted them as "To be clear: ...",
-and could not know the date. Tone is now part of the brief instead of a repair step.
-"""
+"""The reply: one model call, then a deterministic polish. One careful call beat a draft and a repair, which doubled the wait
+and lost facts; what the tone should be is part of the brief."""
 
 from __future__ import annotations
 

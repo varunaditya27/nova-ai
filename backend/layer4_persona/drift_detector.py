@@ -1,4 +1,4 @@
-"""SC-4 — Persona Drift Detector.
+"""What to do when they push on who she is.
 
 Reads the user's message for the two kinds of pressure that pull a companion off its character and
 answers with plain-language guidance for the reply:
