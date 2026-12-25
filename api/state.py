@@ -37,7 +37,7 @@ def connect_vector_store(config: dict):
 
 def build_app_state(config: Optional[dict] = None, *, llm_clients=None, engine=None,
                     vector_store=None) -> AppState:
-    config = config or load_config("layer1.yaml", "local.yaml")
+    config = config or load_config("local.yaml")
     if llm_clients is None:
         from infra.llm import build_llm_clients
         llm_clients = build_llm_clients(config)

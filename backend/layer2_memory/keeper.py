@@ -25,6 +25,7 @@ from .keeper_prompt import LIFE_EVENT_KINDS, RELATIONSHIPS, build_prompt, exampl
 class KeeperNotes:
     facts: list[str] = field(default_factory=list)
     changed: list[tuple[str, Optional[str]]] = field(default_factory=list)   # (id, new text | None)
+    confirmed: list[str] = field(default_factory=list)     # ids of facts they said again
     name: str = ""
     people: list[dict] = field(default_factory=list)       # name, relationship, note
     helps: list[str] = field(default_factory=list)
@@ -129,6 +130,10 @@ def parse_notes(data: dict, known: dict[str, str], message: str, before: str = "
         filed = _stems(json.dumps({k: v for k, v in data.items() if k not in ("news", "ended", "answered")}))
         return len(_stems(news) - filed) >= max(1, len(_stems(news)) // 3)
 
+    changed = [(c["id"], str(c["now"]).strip()[:300] if c.get("now") else None)
+               for c in _dicts(data.get("changed"), "id") if really_changed(c)]
+    said_again = [i for i, text in known.items() if i.startswith("F") and i not in dict(changed) and _stems(message) & _stems(text)
+                  and any(_stems(f) and _stems(f) <= _stems(text) for f in _texts(data.get("facts")))]
     follow = _dicts(data.get("follow_up"), "about", 1)
     follow_date = _iso_date(follow[0].get("date")) if follow else None
     moment = _dicts(data.get("moment"), "summary", 1)
@@ -138,8 +143,7 @@ def parse_notes(data: dict, known: dict[str, str], message: str, before: str = "
         moment = [{"summary": news, "importance": _SMALL}]
     return KeeperNotes(
         facts=[f for f in _texts(data.get("facts")) if is_new(f) and not _HYPOTHETICAL.search(message)],
-        changed=[(c["id"], str(c["now"]).strip()[:300] if c.get("now") else None)
-                 for c in _dicts(data.get("changed"), "id") if really_changed(c)],
+        changed=changed, confirmed=said_again,
         name=str(data.get("name") or "").strip()[:60],
         people=[{"name": str(p["name"]).strip()[:60], "note": str(p.get("note") or "").strip()[:200],
                  "relationship": rel if (rel := str(p.get("relationship") or "").lower()) in RELATIONSHIPS

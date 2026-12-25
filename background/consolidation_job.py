@@ -10,11 +10,11 @@ from backend.layer2_memory import (
     cluster_detection,
     decay_sweep,
     extract_semantic_memory,
-    retire,
+    remember_before,
     should_trigger_fce,
     worth_comparing,
 )
-from backend.layer2_memory.schemas import AuditEvent, AuditEventType
+from backend.layer2_memory.audit import AuditEvent, AuditEventType
 
 _SYSTEM = ("You find what several notes about one person have in common. Reply with one short sentence in the "
            "third person that is true of all of them and names the specific thing. No preamble.")
@@ -62,8 +62,10 @@ def _tidy_facts(app, now, since) -> int:
         if verdict == "same":
             newer.evidence_count += older.evidence_count
             newer.source_message_ids = sorted({*newer.source_message_ids, *older.source_message_ids})
-            app.memories.save_semantic(newer)
-        retire(older, now)
+        else:
+            remember_before(newer, older.statement, newer.created_at or now, older.source_message_ids)
+        app.memories.save_semantic(newer)
+        older.is_deprecated = True
         app.memories.save_semantic(older)
         gone.add(older.memory_id)
         _audit(app, now, AuditEventType.MEMORY_UPDATED, older.memory_id,

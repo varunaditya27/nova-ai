@@ -1,10 +1,7 @@
-"""SC-7 · Forgetting & Consolidation Engine (architecture doc §9).
+"""Fading and consolidating, in the background, never per message.
 
-How Nova learns without fine-tuning. Runs periodically (background job, never per-message)
-and performs three operations: decay sweep → cluster detection → semantic extraction. Repeated
-episodic patterns compress into stable semantic facts; the episodes behind them, and the ones that
-fade, are archived. Nothing here deletes, except a memory whose user-set expiry date has come.
-"""
+Strengths decay; moments that keep repeating become one thing Nova simply knows, and rest. Nothing here deletes,
+except a memory whose day to be forgotten, chosen by the user, has come."""
 
 from __future__ import annotations
 
@@ -15,7 +12,7 @@ from datetime import date, datetime
 from uuid import UUID
 
 from . import memory_strength as ms
-from .schemas import EpisodicCluster, EpisodicMemory, SemanticMemory, SemanticMemoryType
+from .schemas import EpisodicCluster, EpisodicMemory, SemanticMemory
 
 # Run clustering after this many new episodes, or this long after the last run (§9.2).
 EPISODE_COUNT_TRIGGER = 50
@@ -76,7 +73,7 @@ def cluster_detection(
     related episodes cannot merge. One pass over the newest ``CLUSTER_MAX_EPISODES``: O(n²) dot
     products, where re-scanning every pair per merge was O(n³) and stalled at a few hundred.
     """
-    active = [e for e in episodes if not (e.is_deleted or e.is_archived or e.is_anchored)
+    active = [e for e in episodes if not (e.is_deleted or e.is_archived or e.is_anchored or e.is_user_confirmed)
               and e.embedding and e.importance_score < KEEP_WHOLE_IMPORTANCE]
     active = active[-CLUSTER_MAX_EPISODES:]
     units = [_unit(e.embedding) for e in active]
@@ -97,29 +94,24 @@ def extract_semantic_memory(
     generalize_fn: Generalizer,
     embed_fn: Callable[[str], list[float]],
     now: datetime,
-    memory_type: SemanticMemoryType = SemanticMemoryType.BEHAVIORAL_TENDENCY,
 ) -> SemanticMemory:
     """Compress a cluster into one stable semantic memory and archive its members (§9.5). The fact
     carries an embedding (without one it can never be recalled) and its members' source messages
     (so forgetting it reaches the transcript)."""
     summaries = [e.summary for e in cluster.members]
     statement = generalize_fn(summaries)
-    most_recent = cluster.most_recent_episode
 
     semantic = SemanticMemory(
         user_id=user_id,
-        memory_type=memory_type,
         statement=statement,
         embedding=embed_fn(statement),
         confidence=min(0.5 + 0.05 * len(cluster.members), 0.95),
-        supporting_episode_ids=[e.memory_id for e in cluster.members],
         evidence_count=len(cluster.members),
         created_at=now,
-        last_confirmed_at=most_recent.created_at if most_recent else now,
+        last_confirmed_at=max(e.created_at for e in cluster.members),
         source_message_ids=sorted({m for e in cluster.members for m in e.source_message_ids}),
     )
 
     for ep in cluster.members:
-        ep.consolidated_into = semantic.memory_id
         ep.is_archived = True
     return semantic

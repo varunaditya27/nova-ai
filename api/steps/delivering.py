@@ -6,9 +6,8 @@ from backend.layer11_safety import run_all_checks
 from infra.db.format_profile_store import PostgresFormatProfileStore
 
 
-def guardrails(_ctx, text: str) -> tuple[str, list[str]]:
-    result = run_all_checks(text)
-    return result.final_response or text, [v.check_name for v in result.violations]
+def guardrails(_ctx, text: str) -> str:
+    return run_all_checks(text).final_response or text
 
 
 def deliver(app, ctx, text: str) -> str:

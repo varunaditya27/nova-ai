@@ -1,8 +1,6 @@
 """The permanent record of a turn: both messages, the session it belongs to, and any crisis."""
 from __future__ import annotations
 
-from dataclasses import asdict
-
 from api.echoes import project_echoes
 from backend.layer11_safety.schemas import CrisisTier
 from infra.db.safety_record_store import PostgresSafetyRecordStore
@@ -10,11 +8,11 @@ from infra.db.session_store import touch_session
 
 
 def write_messages(app, ctx) -> None:
-    emotion = getattr(ctx.emotion_intent, "emotion_vector", None)
-    read = getattr(ctx.emotion_intent, "classifier_ok", False)
+    reading = ctx.emotion_intent                  # None when a crisis was answered before anything else ran
+    felt = reading.primary_emotion if reading is not None and reading.classifier_ok else None
     ctx.user_message_id = app.messages.append(
         "user", ctx.message, session_key=ctx.session_id, created_at=ctx.now,
-        emotion=asdict(emotion) if read and emotion else None,
+        emotion={"valence": felt.valence, "arousal": felt.arousal, "dominant_label": felt.primary_label} if felt else None,
         client_message_id=ctx.client_metadata.get("client_message_id"))
     ctx.nova_message_id = app.messages.append(
         "nova", ctx.response_text, session_key=ctx.session_id, created_at=ctx.now,

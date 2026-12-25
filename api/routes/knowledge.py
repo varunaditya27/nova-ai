@@ -8,7 +8,17 @@ from fastapi import APIRouter, Depends, HTTPException
 from api.dependencies import get_state
 from api.forgetting import correct_fact, forget_fact, forget_situation
 from api.routes.memory import fact_out
-from api.schemas import FactIn, ForgottenOut, KnowledgeOut, NameIn, SemanticOut, SensitivityOut, SituationOut
+from api.schemas import (
+    BeliefOut,
+    EndedOut,
+    FactIn,
+    ForgottenOut,
+    KnowledgeOut,
+    NameIn,
+    SemanticOut,
+    SensitivityOut,
+    SituationOut,
+)
 from api.steps.replying import display_name
 from backend.layer2_memory import current_situations, end_situation, new_fact
 from backend.layer2_memory.schemas import UserWorldModel
@@ -19,6 +29,18 @@ router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 def _world(state) -> UserWorldModel:
     return state.memories.load_uwm(state.default_user_id) or UserWorldModel(
         user_id=state.default_user_id, created_at=datetime.now(UTC))
+
+
+def _belief(b) -> BeliefOut:
+    last = b.update_history[-1] if b.update_history else None
+    return BeliefOut(statement=b.statement, used_to_think=last.prior_statement if last else None,
+                     changed_at=last.updated_at.isoformat() if last else None)
+
+
+def _belief(b) -> BeliefOut:
+    last = b.update_history[-1] if b.update_history else None
+    return BeliefOut(statement=b.statement, used_to_think=last.prior_statement if last else None,
+                     changed_at=last.updated_at.isoformat() if last else None)
 
 
 def _words(text: str) -> str:
@@ -42,7 +64,9 @@ def everything_known(state=Depends(get_state)):
                  for s in current_situations(world, now)],
         helps=[h for h in (psych.preferred_support_style or "").split("; ") if h],
         upsets=[SensitivityOut(trigger_id=str(t.trigger_id), description=t.description) for t in psych.known_triggers],
-        nova_believes=[b.statement for b in state.memories.identity_beliefs() if not b.is_immutable])
+        used_to_be=[EndedOut(statement=f.statement, until=f.ended_at.isoformat()) for f in sorted(
+            state.memories.ended_semantic(state.default_user_id), key=lambda f: f.ended_at, reverse=True)],
+        nova_believes=[_belief(b) for b in state.memories.identity_beliefs() if not b.is_immutable])
 
 
 @router.put("/name", status_code=204)

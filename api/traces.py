@@ -30,10 +30,16 @@ def _from_memory(app, ids: set[str], keep: str) -> int:
     for episode in app.memories.candidate_memories(uid):
         if ids & set(episode.source_message_ids) and str(episode.memory_id) != keep:
             places += drop_episode(app, str(episode.memory_id))
-    for fact in app.memories.active_semantic(uid):
+    for fact in [*app.memories.active_semantic(uid), *app.memories.ended_semantic(uid)]:
         if _only(fact.source_message_ids, ids):
             app.memories.forget_semantic(fact.memory_id)
             places += 1
+            continue
+        kept = [e for e in fact.earlier if not ids & set(e.source_message_ids)]
+        if len(kept) != len(fact.earlier):
+            places += len(fact.earlier) - len(kept)
+            fact.earlier = kept
+            app.memories.save_semantic(fact)
     return places
 
 

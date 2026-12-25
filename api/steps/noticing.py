@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-from backend.layer1_input.schemas import ThreadStatus
+from backend.layer1_input import ThreadStatus, due_threads
 from backend.layer2_memory.keeper import worth_reading
 from backend.layer4_persona import identity_directives
 from backend.layer5_relationship import coaching_directive, detect_coaching_opportunity
@@ -21,8 +21,8 @@ logger = logging.getLogger("nova.api")
 _MAX_LINES = 4
 _AFTER_CRISIS = timedelta(hours=48)
 _TENDER_MODES = {"emotional_support"}
-_FELT = 0.3
-_SOUNDS = {"joy": "really happy", "contentment": "content", "pride": "proud", "frustration": "fed up", "anxiety": "worried",
+FELT = 0.3
+SOUNDS = {"joy": "really happy", "contentment": "content", "pride": "proud", "frustration": "fed up", "anxiety": "worried",
            "sadness": "low", "anger": "angry", "shame": "ashamed", "loneliness": "lonely", "overwhelm": "overwhelmed",
            "despair": "very low", "numbness": "numb", "relief": "relieved"}
 _THREAD_REST = timedelta(days=3)
@@ -35,7 +35,7 @@ def _posture(ctx) -> list[str]:
         return ["Answer in kind, in one short line. If it is a hello, you could ask how the last thing you two talked about went."]
     mood = ei.primary_emotion
     # Said outright: a small model otherwise takes "nine out of thirty" for a triumph.
-    word = _SOUNDS.get(mood.primary_label) if abs(mood.valence) >= _FELT else None
+    word = SOUNDS.get(mood.primary_label) if abs(mood.valence) >= FELT else None
     sounds = f"They sound {word}. " if word else ""
     if ctx.conversation_mode != "casual" or abs(mood.valence) >= 0.4:
         lines = [sounds + ei.response_instruction]
@@ -45,9 +45,9 @@ def _posture(ctx) -> list[str]:
         lines = [sounds.strip()] if sounds else []
     if ei.intent.needs_advice:
         lines.append("They asked what to do. Say what you would do and why; don't only ask questions back.")
-    elif ei.prefers_no_advice:
+    elif ei.intent.prefers_no_advice:
         lines.append("They don't want advice right now.")
-    if ctx.persona.voice_parameters.humor_mode == "none" and ctx.conversation_mode in _TENDER_MODES:
+    if ctx.conversation_mode in _TENDER_MODES:
         lines.append("Not the moment for jokes.")
     return lines
 
@@ -60,9 +60,13 @@ def _after_crisis(app, ctx) -> list[str]:
             "happen. Be gentle, and if it hasn't come up yet, ask plainly how they are now."]
 
 
+def _when_and_how(_app, ctx) -> list[str]:
+    return [ctx.noticed] if ctx.noticed else []
+
+
 def _open_thread(app, ctx) -> list[str]:
     """One thing they said was coming up, whose day has passed. Asked about once, then left alone."""
-    for thread in ctx.input_packet.due_threads:
+    for thread in due_threads(app.threads.get_all(ThreadStatus.UNRESOLVED), ctx.now):
         if ctx.now - thread.follow_up_due_at > _THREAD_LIFETIME:
             app.threads.mark_status(thread.thread_id, ThreadStatus.EXPIRED)
             continue
@@ -84,7 +88,7 @@ def _goal(app, ctx) -> list[str]:
     signal = classify_signal_for_goal(ctx.message, relevant[0].goal, app.embedder.similarity) if relevant else None
     decision = decide_goal_reference(
         relevant, signal, ctx.emotion_intent.primary_emotion, ctx.conversation_mode,
-        ctx.persona.relationship_state.stage, now=ctx.now)
+        ctx.relationship.stage, now=ctx.now)
     return [decision.response_instruction] if decision.should_reference_goal else []
 
 
@@ -95,7 +99,7 @@ def _coaching(app, ctx) -> list[str]:
     opportunity = detect_coaching_opportunity(
         app.people.active_patterns(ctx.user_id), app.people.recent_events(ctx.user_id), graph,
         ctx.conversation_mode, ctx.emotion_intent.primary_emotion, ctx.emotion_intent.background_state,
-        ctx.persona.relationship_state.stage, app.clock.band(ctx.now), now=ctx.now)
+        ctx.relationship.stage, app.clock.band(ctx.now), now=ctx.now)
     if not opportunity.opportunity_detected or not opportunity.observation_text:
         return []
     pattern = opportunity.triggering_pattern
@@ -125,8 +129,8 @@ def _onboarding(_app, ctx) -> list[str]:
 
 def moment_lines(app, ctx) -> list[str]:
     lines = [*_after_crisis(app, ctx), *identity_directives(ctx.message), *_posture(ctx)]
-    sources = [_dependency] if ctx.conversation_mode in _TENDER_MODES else \
-        [_open_thread, _goal, _long_view, _coaching, _dependency, _onboarding]
+    sources = [_when_and_how, _dependency] if ctx.conversation_mode in _TENDER_MODES else \
+        [_when_and_how, _open_thread, _goal, _long_view, _coaching, _dependency, _onboarding]
     for source in sources:
         if len(lines) >= _MAX_LINES:
             break

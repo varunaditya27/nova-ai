@@ -9,21 +9,22 @@ from api.indexing import index_episode
 from api.transcript import earlier_lines
 from api.when import anchored, day_named
 from api.writers.people import note_people
-from backend.layer1_input.schemas import ImportanceTier, NarrativeThread, ThreadStatus, ThreadType
+from backend.layer1_input import NarrativeThread, ThreadStatus
 from backend.layer2_memory import (
     cosine_similarity,
     current_situations,
     decay_rate,
+    end,
     end_situation,
     new_fact,
     note_situation,
     note_support,
     read_turn,
-    retire,
     reword,
     same_subject,
 )
-from backend.layer2_memory.schemas import AuditEvent, AuditEventType, EpisodicMemory, UserWorldModel
+from backend.layer2_memory.audit import AuditEvent, AuditEventType
+from backend.layer2_memory.schemas import EmotionVector, EpisodicMemory, UserWorldModel
 from backend.layer6_proactivity import on_thread_due
 from backend.layer10_longitudinal.schemas import LifeEvent
 
@@ -91,11 +92,15 @@ def _keep_facts(app, ctx, notes, facts, items) -> None:
     for fact_id, now_true in notes.changed:
         fact = items[fact_id]
         if now_true:
-            reword(fact, now_true, app.embedder.embed(now_true), ctx.now, ctx.user_message_id)
+            reword(fact, now_true, app.embedder.embed(now_true), ctx.now, ctx.user_message_id, changed=True)
         else:
-            retire(fact, ctx.now)
+            end(fact, ctx.now)
         app.memories.save_semantic(fact)
         _audit(app, ctx, AuditEventType.MEMORY_UPDATED, fact.memory_id, "The user said this changed")
+    for fact_id in notes.confirmed:
+        fact = items[fact_id]
+        reword(fact, fact.statement, fact.embedding, ctx.now, ctx.user_message_id)
+        app.memories.save_semantic(fact)
     live = [f for f in facts if not f.is_deprecated]
     for text in notes.facts:
         vector = app.embedder.embed(text)
@@ -115,9 +120,9 @@ def _keep_moment(app, ctx, moment: dict) -> None:
     episode = EpisodicMemory(
         user_id=ctx.user_id, session_id=ctx.session_id, summary=moment["summary"],
         topic_tags=moment["topics"], embedding=app.embedder.embed(moment["summary"]), created_at=ctx.now,
-        emotion_vector=emotion.emotion_vector, emotional_weight=emotion.intensity,
+        emotion_vector=EmotionVector(emotion.valence, emotion.arousal, emotion.primary_label),
         importance_score=moment["importance"], S_current=1.0, decay_rate=decay_rate(moment["importance"]),
-        source_message_ids=[ctx.user_message_id], creation_agent="keeper")
+        source_message_ids=[ctx.user_message_id])
     app.memories.save_episodic(episode)
     index_episode(app, episode)
     _audit(app, ctx, AuditEventType.MEMORY_CREATED, episode.memory_id, "A moment worth remembering")
@@ -132,9 +137,7 @@ def _keep_world(app, ctx, notes, items) -> None:
         end_situation(uwm, items[item].situation_id, ctx.now)
     for situation in notes.ongoing:
         note_situation(uwm, situation["what"], situation["stressful"], ctx.now, ctx.user_message_id)
-    note_support(uwm, notes.helps, notes.upsets, ctx.now, ctx.user_message_id)
-    uwm.update_version += 1
-    uwm.last_updated_at = ctx.now
+    note_support(uwm, notes.helps, notes.upsets, ctx.user_message_id)
     app.memories.save_uwm(uwm)
     _audit(app, ctx, AuditEventType.UWM_UPDATED, None, "What is going on in their life changed")
 
@@ -148,8 +151,8 @@ def _keep_threads(app, ctx, notes, ahead, threads, items) -> None:
     due = max(app.clock.at(ahead["date"], _ASK_AT), ctx.now + timedelta(hours=3))
     thread = NarrativeThread(
         thread_id=uuid4(), summary=ahead["about"], created_at=ctx.now, follow_up_due_at=due,
-        emotional_weight=ctx.emotion_intent.primary_emotion.intensity, importance_tier=ImportanceTier.MEDIUM,
-        thread_type=ThreadType.FUTURE_EVENT, source_message_id=ctx.user_message_id)
+        emotional_weight=ctx.emotion_intent.primary_emotion.intensity,
+        source_message_id=ctx.user_message_id)
     app.threads.save(thread)
     item = on_thread_due(thread, now=ctx.now)
     item.item_id = f"thread-{thread.thread_id}"

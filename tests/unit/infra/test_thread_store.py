@@ -4,13 +4,7 @@ pytest.importorskip("sqlalchemy")
 
 from datetime import UTC, datetime, timedelta
 
-from backend.layer1_input import thread_tracker
-from backend.layer1_input.schemas import (
-    ImportanceTier,
-    NarrativeThread,
-    ThreadStatus,
-    ThreadType,
-)
+from backend.layer1_input import NarrativeThread, ThreadStatus, due_threads
 from infra.db.engine import init_db, make_engine, make_session_factory
 from infra.db.thread_store import PostgresThreadStore
 
@@ -30,8 +24,6 @@ def _thread(thread_id, due_offset_hours, **kw):
         summary=kw.pop("summary", "a pending thing"),
         created_at=NOW, follow_up_due_at=NOW + timedelta(hours=due_offset_hours),
         status=kw.pop("status", ThreadStatus.UNRESOLVED),
-        importance_tier=kw.pop("importance_tier", ImportanceTier.MEDIUM),
-        thread_type=kw.pop("thread_type", ThreadType.FACTUAL_PENDING),
         **kw)
 
 
@@ -42,7 +34,6 @@ def test_save_and_get_all_round_trips_through_the_real_store():
     assert len(threads) == 1
     assert threads[0].summary == "had a job interview"
     assert threads[0].status == ThreadStatus.UNRESOLVED
-    assert threads[0].thread_type == ThreadType.FACTUAL_PENDING
 
 
 def test_save_upserts_on_the_same_thread_id():
@@ -80,12 +71,19 @@ def test_is_user_scoped():
     assert PostgresThreadStore(f, "u2").get_all() == []
 
 
-def test_real_store_feeds_thread_trackers_due_candidates():
-    """Proves the store satisfies the real ThreadStore Protocol end-to-end -- due_candidates
-    (thread_tracker.py) is Layer 1's actual consumer of get_all(), not a mock."""
+def test_what_is_due_comes_from_the_store():
     store = _store()
-    store.save(_thread("overdue", -5, summary="overdue thing", emotional_weight=0.9,
-                       importance_tier=ImportanceTier.HIGH))
+    store.save(_thread("overdue", -5, summary="overdue thing", emotional_weight=0.9))
     store.save(_thread("future", 5, summary="not due yet"))
-    due = thread_tracker.due_candidates(store, NOW)
-    assert len(due) == 1 and due[0].summary == "overdue thing"
+    assert [t.summary for t in due_threads(store.get_all(ThreadStatus.UNRESOLVED), NOW)] == ["overdue thing"]
+
+
+def test_a_thread_kept_by_an_older_version_still_loads():
+    store = _store()
+    store.save(_thread("t1", -2))
+    import infra.db.models as m
+    from infra.db.engine import session_scope
+    with session_scope(store._sf) as s:
+        row = s.query(m.NarrativeThreadRow).one()
+        row.payload = {**row.payload, "importance_tier": "medium", "thread_type": "future_event"}
+    assert store.get_all()[0].summary == "a pending thing"

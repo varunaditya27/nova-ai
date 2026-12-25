@@ -31,6 +31,9 @@ from api.schemas.life import (  # noqa: F401
     SocialPatternOut,
 )
 from api.schemas.privacy import (  # noqa: F401
+    BeliefOut,
+    EarlierOut,
+    EndedOut,
     FactIn,
     ForgottenOut,
     ImportOut,

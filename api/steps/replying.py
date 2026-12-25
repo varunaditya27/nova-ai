@@ -6,19 +6,10 @@ from datetime import timedelta
 
 from api.clock import as_utc
 from api.looking_back import asks_to_remember
-from api.steps.communication_style import communication_model
-from api.steps.noticing import moment_lines
+from api.steps.noticing import FELT, SOUNDS, moment_lines
 from api.transcript import recent_history
-from backend.layer2_memory import current_situations, facts_for
-from backend.layer4_persona import (
-    PersonaPacket,
-    ReplyBrief,
-    calibrate_voice,
-    compute_relationship_state,
-    resolve_persona_state,
-    write_reply,
-)
-from backend.layer4_persona.style_learning import persona_style_directive
+from backend.layer2_memory import current_situations, facts_for, in_words
+from backend.layer4_persona import ReplyBrief, how_they_talk, reply_length, write_reply
 from infra.db.format_profile_store import PostgresFormatProfileStore
 from infra.db.message_search import telling_words
 
@@ -28,8 +19,12 @@ _STILL_TALKING = timedelta(hours=1)
 _SELF_BELIEFS = 3
 _PEOPLE = 6
 _ONGOING = 5
+_AVOID = 4                         # what upsets them, most often said first
 _HARD = -0.4                       # valence at which a message is plainly bad news
 _NOTES = 6                         # about somebody they are talking about right now
+_LATELY = 80                       # messages, both sides, to read their manner off
+_OPENED_UP = 3
+_TRUSTED = "They have trusted you with hard things more than once. Honour that; never act surprised by it."
 _FAMILIARITY = {
     "new": "You've only just met. Be warm, but don't act like old friends.",
     "acquaintance": "You've talked a few times and are still getting to know each other.",
@@ -51,18 +46,9 @@ def _self_beliefs(app) -> list:
     return sorted(beliefs, key=lambda b: b.centrality, reverse=True)[:_SELF_BELIEFS]
 
 
-def _persona(app, ctx, uwm) -> PersonaPacket:
-    relationship = compute_relationship_state(persisted=app.relationship.load())
-    state = resolve_persona_state(
-        identity_memory_entries=_self_beliefs(app),
-        psychological_model=uwm.psychological_model if uwm else None,
-        communication_model=communication_model(app),
-        session_context={"conversation_mode": ctx.conversation_mode})
-    voice = calibrate_voice(
-        conversation_mode=ctx.conversation_mode, circadian_band=app.clock.band(ctx.now),
-        relationship_state=relationship, persona_state=state,
-        background_state=ctx.emotion_intent.background_state)
-    return PersonaPacket(persona_state=state, relationship_state=relationship, voice_parameters=voice)
+def _familiarity(relationship, said: list[str]) -> str:
+    trusted = _TRUSTED if relationship.vulnerability_moments >= _OPENED_UP else ""
+    return " ".join(p for p in (_FAMILIARITY[relationship.stage], trusted, how_they_talk(relationship, said)) if p)
 
 
 def _people_lines(app, ctx) -> list[str]:
@@ -82,6 +68,12 @@ def _people_lines(app, ctx) -> list[str]:
     return lines
 
 
+def _felt(mood) -> str:
+    """(they were proud): how it was for them then is half of what there is to remember."""
+    word = SOUNDS.get(mood.dominant_label) if abs(mood.valence) >= FELT else None
+    return f" (they were {word})" if word else ""
+
+
 def _last_spoke(app, ctx) -> str:
     last = as_utc(app.messages.last_from("user"))
     return "" if last is None or ctx.now - last < _STILL_TALKING else app.clock.ago(last, ctx.now)
@@ -96,28 +88,30 @@ def _log(app, ctx) -> tuple[list[str], str]:
 
 def build_brief(app, ctx) -> ReplyBrief:
     uwm = app.memories.load_uwm(ctx.user_id)
-    ctx.persona = _persona(app, ctx, uwm)
-    relationship, voice = ctx.persona.relationship_state, ctx.persona.voice_parameters
+    relationship = ctx.relationship = app.relationship.load()
+    said = [r["content"] for r in app.messages.history(limit=_LATELY) if r["role"] == "user"]
     facts = facts_for(app.memories.active_semantic(ctx.user_id), app.embedder.embed(ctx.message))
-    known = [f.statement for f in facts]
+    known = [in_words(f, lambda then: app.clock.ago(then, ctx.now)) for f in facts]
     if uwm and uwm.psychological_model.preferred_support_style:
         known.append(f"What helps them: {uwm.psychological_model.preferred_support_style}")
     if uwm:
-        known += [f"Avoid: {t.description}" for t in uwm.psychological_model.known_triggers[-4:]]
+        known += [f"Avoid: {t.description}" for t in sorted(
+            uwm.psychological_model.known_triggers, key=lambda t: t.evidence_count, reverse=True)[:_AVOID]]
     last_times, earlier = _log(app, ctx)
     asked = PostgresFormatProfileStore(app.session_factory, ctx.user_id).load().asked_length
     return ReplyBrief(
         name=display_name(app), now=app.clock.in_words(ctx.now), last_spoke=_last_spoke(app, ctx),
-        familiarity=" ".join(p for p in (_FAMILIARITY.get(relationship.stage, ""),
-                                         persona_style_directive(relationship)) if p),
+        familiarity=_familiarity(relationship, said),
         facts=known, people=_people_lines(app, ctx),
         ongoing=[s.description for s in current_situations(uwm, ctx.now)[:_ONGOING]],
-        memories=[f"{s.fuzzy_temporal_label}: {s.memory.summary}" for s in ctx.recalled_memories],
+        memories=[f"{s.fuzzy_temporal_label}: {s.memory.summary}{_felt(s.memory.emotion_vector)}"
+                  for s in ctx.recalled_memories],
         bad_news=ctx.emotion_intent.primary_emotion.valence <= _HARD, remembering=asks_to_remember(ctx.message),
         looking_back=ctx.looking_back, last_times=last_times, earlier=earlier,
         nova_self=[b.statement for b in _self_beliefs(app)],
         moment=moment_lines(app, ctx), asked_length=asked,
-        max_chars=voice.max_response_length_chars + (400 if asked == "long" else 0))
+        max_chars=reply_length(ctx.conversation_mode, app.clock.band(ctx.now), ctx.emotion_intent.background_state,
+                               relationship.response_length_preference) + (400 if asked == "long" else 0))
 
 
 def _unknown(brief: ReplyBrief, message: str, history: list) -> str:

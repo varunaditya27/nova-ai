@@ -39,7 +39,7 @@ def _read(app, message: str):
     ctx.crisis_assessment = crisis.scan(app, ctx)
     if ctx.crisis_assessment.is_crisis:
         return True, None
-    ctx.input_packet = listening.perceive(app, ctx)
+    listening.perceive(app, ctx)
     ctx.emotion_intent = listening.classify(app, ctx)
     return crisis.confirm(app, ctx) is not None, ctx.emotion_intent
 

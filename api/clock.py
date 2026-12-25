@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from backend.layer1_input.temporal_resolver import make_fuzzy_labeler, map_circadian_band
+from backend.layer1_input import make_fuzzy_labeler, part_of_day
 
 _PART_OF_DAY = {"late_night": "late at night", "early_morning": "early morning", "morning": "morning",
                 "afternoon": "afternoon", "evening": "evening", "night": "night"}
@@ -43,7 +43,7 @@ class Clock:
         return self.local(moment).utcoffset().total_seconds() / 3600
 
     def band(self, moment: datetime | None = None) -> str:
-        return map_circadian_band(self.local(moment).hour).value
+        return part_of_day(self.local(moment).hour)
 
     def at(self, day: date, hour: int) -> datetime:
         """``hour`` o'clock on a local day, as UTC."""

@@ -5,7 +5,7 @@ pytest.importorskip("sqlalchemy")
 from datetime import UTC, datetime
 
 import infra.db.models as models
-from backend.layer2_memory.schemas import AuditEvent, AuditEventType
+from backend.layer2_memory.audit import AuditEvent, AuditEventType
 from infra.db.audit_trail import PostgresAuditTrail
 from infra.db.engine import init_db, make_engine, make_session_factory, session_scope
 

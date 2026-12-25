@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 from typing import Optional
 
 from api.clock import as_utc
@@ -60,8 +59,7 @@ def _timing(app, now: datetime, mood) -> UserTimingContext:
 def _write_as_nova(app, now: datetime, mood):
     """The same Nova who answers: her prompt, their facts, the recent conversation."""
     ctx = TurnContext(user_id=app.default_user_id, message="", now=now,
-                      emotion_intent=EmotionIntentPacket(background_state=mood),
-                      input_packet=SimpleNamespace(due_threads=[]))
+                      emotion_intent=EmotionIntentPacket(background_state=mood))
     brief = build_brief(app, ctx)
     brief.moment = []
     system, history = build_system_prompt(brief), recent_history(app, ctx)

@@ -24,7 +24,7 @@ def reconsider(app, ctx) -> None:
         return
     beliefs = app.memories.identity_beliefs()
     by_id = {b.belief_id: b for b in beliefs}
-    for contradiction in detect_identity_contradictions(app.read_json, ctx.message, beliefs, ctx.session_id):
+    for contradiction in detect_identity_contradictions(app.read_json, ctx.message, beliefs):
         belief = by_id[contradiction.belief_id]
         apply_identity_update(belief, contradiction, now=ctx.now,
                               generate_fn=lambda b, c: _revise(app, b, c))

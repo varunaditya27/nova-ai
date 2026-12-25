@@ -1,69 +1,63 @@
-"""Layers 1 and 3 on the live path: what was said, when, and what it is like to be them right now."""
+"""Layers 1 and 3 on the live path: how the message was written, and what it is like to be them right now."""
 from __future__ import annotations
 
-import asyncio
-import logging
-import uuid
 from datetime import timedelta
+from statistics import mean, median
 
 from api.clock import as_utc
-from api.steps.temporal_profile import temporal_profile
 from api.transcript import earlier_lines
-from backend.layer1_input import ClientMetadata, process_input_event
-from backend.layer1_input.config import Layer1Config
-from backend.layer1_input.schemas import UserBehaviorBaseline
+from backend.layer1_input import Rhythm, Typing, part_of_day, vulnerability, worth_noticing
 from backend.layer2_memory import current_stressors
 from backend.layer3_reasoning import build_emotion_intent_packet
 from backend.layer3_reasoning.background_state import WINDOW_DAYS
 from backend.layer3_reasoning.llm_classifier import make_classifier
 
-logger = logging.getLogger("nova.api")
+_WINDOW = 200                 # recent messages: a current rhythm, not a lifetime average
+_MIN_TIMED = 10               # fewer than this and an unseen hour would read as "unusual for them"
+_NEW_SITTING = timedelta(minutes=30)
 
 
-class _OneProfile:
-    """Layer 1's profile store for the one user this app has."""
-
-    def __init__(self, profile) -> None:
-        self._profile = profile
-
-    def get(self, _user_id):
-        return self._profile
+def _gaps_in_days(rows: list[dict]) -> list[float]:
+    starts: dict[str, object] = {}
+    for row in rows:                                  # newest first, so the last write is the earliest
+        starts[row["session_key"]] = as_utc(row["created_at"])
+    ordered = sorted(starts.values())
+    return [(b - a).total_seconds() / 86400 for a, b in zip(ordered, ordered[1:])]
 
 
-def _client_metadata(app, ctx) -> ClientMetadata:
+def rhythm(app, rows: list[dict]) -> Rhythm:
+    said, gaps = [r for r in rows if r["role"] == "user"], _gaps_in_days(rows)
+    parts = [part_of_day(app.clock.local(r["created_at"]).hour) for r in said]
+    lengths = [len(r["content"]) for r in said if r["content"]]
+    return Rhythm(
+        sittings=app.relationship.load().total_sessions,
+        usual_gap_days=mean(gaps) if gaps else 0.0, longest_gap_days=max(gaps, default=0.0),
+        median_length=median(lengths) if lengths else None,
+        parts_of_day={p: parts.count(p) / len(parts) for p in set(parts)} if len(parts) >= _MIN_TIMED else {})
+
+
+def perceive(app, ctx) -> None:
+    """Layer 1, onto the context: how much the way this was written suggests a hard time, and what is unusual about it."""
+    rows = app.messages.history(limit=_WINDOW)
+    silence = ctx.now - as_utc(rows[0]["created_at"]) if rows else None
+    ctx.answers_outreach = app.messages.last_was_outreach()
     raw = ctx.client_metadata
-    return ClientMetadata(
-        session_id=ctx.session_id or str(uuid.uuid4()),
-        nova_last_delivered_at=as_utc(app.messages.last_from("nova", ctx.session_id)),
-        user_typing_started_at=raw.get("user_typing_started_at"),
-        deletion_occurred=bool(raw.get("deletion_occurred")),
-        deletion_count=int(raw.get("deletion_count") or 0),
-        peak_draft_length_chars=int(raw.get("peak_draft_length_chars") or 0),
-        final_draft_length_chars=int(raw.get("final_draft_length_chars") or 0),
-        is_burst=bool(raw.get("is_burst")), burst_count=int(raw.get("burst_count") or 1),
-        is_reply_to_proactive=app.messages.last_was_outreach())
-
-
-def perceive(app, ctx):
-    profile, median_length = temporal_profile(app, ctx.now)
-    return asyncio.run(process_input_event(
-        profile.user_id, ctx.message, ctx.now, [], _client_metadata(app, ctx),
-        profile_store=_OneProfile(profile), thread_store=app.threads,
-        behavior_baseline=UserBehaviorBaseline(message_length_median_chars=median_length),
-        config=Layer1Config.from_dict(app.config)))
+    typing = Typing(raw.get("user_typing_started_at"), raw.get("peak_draft_length_chars") or 0)
+    theirs = rhythm(app, rows)
+    when = {"part_of_day": app.clock.band(ctx.now), "gap_days": silence.total_seconds() / 86400 if silence else 0.0,
+            "opened_it": (silence is None or silence >= _NEW_SITTING) and not ctx.answers_outreach}
+    ctx.vulnerability = vulnerability(ctx.message, typing, theirs, received_at=ctx.now,
+                                      last_reply_at=as_utc(app.messages.last_from("nova", ctx.session_id)), **when)
+    ctx.noticed = worth_noticing(ctx.message, typing, theirs, **when)
 
 
 def classify(app, ctx):
-    packet, uwm = ctx.input_packet, app.memories.load_uwm(ctx.user_id)
+    uwm = app.memories.load_uwm(ctx.user_id)
     reader = make_classifier(
         lambda system, prompt: app.read_json(system, [], prompt),
         recent_fn=lambda: earlier_lines(app, ctx, 4))
     return build_emotion_intent_packet(
-        ctx.message, now=ctx.now, llm_fn=reader,
-        composite_prior=packet.composite_emotional_prior or 0.0,
-        prior_confidence=packet.prior_confidence or 0.0,
-        signal_mismatch_flag=packet.signal_mismatch,
-        episodic_memories=app.messages.moods_since(ctx.now - timedelta(days=WINDOW_DAYS)),
+        ctx.message, now=ctx.now, llm_fn=reader, vulnerability=ctx.vulnerability,
+        moods=app.messages.moods_since(ctx.now - timedelta(days=WINDOW_DAYS)),
         active_stressors=current_stressors(uwm, ctx.now),
-        psychological_model=uwm.psychological_model if uwm else None,
-        relationship_depth=app.relationship.load().tie_strength)
+        closeness=app.relationship.load().tie_strength)

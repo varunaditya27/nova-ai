@@ -1,7 +1,7 @@
 """Memories: read them, find them, put them right, keep them, let them go."""
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,6 +10,7 @@ from api.dependencies import get_state
 from api.forgetting import forget_memory, receipt_key
 from api.indexing import index_episode
 from api.schemas import (
+    EarlierOut,
     ForgottenOut,
     IntegrityOut,
     MemoryAuditOut,
@@ -40,7 +41,8 @@ def memory_out(m) -> MemoryOut:
 
 def fact_out(f) -> SemanticOut:
     return SemanticOut(memory_id=str(f.memory_id), statement=f.statement, confidence=f.confidence,
-                       learned_at=f.created_at.isoformat() if f.created_at else None, times_confirmed=f.evidence_count)
+                       learned_at=f.created_at.isoformat() if f.created_at else None, times_confirmed=f.evidence_count,
+                       earlier=[EarlierOut(statement=e.statement, until=e.until.isoformat()) for e in reversed(f.earlier)])
 
 
 @router.get("/audit", response_model=MemoryAuditOut)
@@ -102,7 +104,7 @@ def _day(text: Optional[str]) -> Optional[date]:
 def correct(memory_id: str, body: MemoryCorrectionIn, state=Depends(get_state)):
     memory = _live(state, memory_id)
     try:
-        apply_correction(memory, body.correction_type, now=datetime.now(UTC),
+        apply_correction(memory, body.correction_type,
                          embed_fn=state.embedder.embed, new_content=body.new_content,
                          expiry_date=_day(body.expiry_date))
     except CorrectionError as exc:

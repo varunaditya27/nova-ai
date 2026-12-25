@@ -4,16 +4,9 @@ from __future__ import annotations
 import threading
 
 import infra.db.models as m
-from backend.layer2_memory.audit_trail import GENESIS_HASH, compute_event_hash
-from backend.layer2_memory.schemas import AuditEvent
+from backend.layer2_memory.audit import GENESIS_HASH, AuditEvent, compute_event_hash
 from infra.db.engine import session_scope
 from infra.db.memory_serde import from_jsonable, to_jsonable
-
-
-def _event_type_value(event: AuditEvent) -> str:
-    et = event.event_type
-    return et.value if hasattr(et, "value") else str(et)
-
 
 _APPENDING = threading.Lock()         # jobs, the post-turn worker and requests all write here
 
@@ -38,7 +31,7 @@ class PostgresAuditTrail:
             event.content_hash = compute_event_hash(event)
             s.add(m.MemoryAudit(
                 user_id=self._user_id, entry_hash=event.content_hash,
-                prev_hash=event.prev_event_hash, event_type=_event_type_value(event),
+                prev_hash=event.prev_event_hash, event_type=event.event_type,
                 payload=to_jsonable(event)))
         return event
 

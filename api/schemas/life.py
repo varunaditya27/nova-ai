@@ -105,7 +105,7 @@ class RelationshipOut(BaseModel):
     total_sessions: int = 0
     total_messages_exchanged: int = 0
     tie_strength: float = 0.0
-    trust_score: float = 0.0
+    vulnerability_moments: int = 0           # conversations in which they told Nova something hard
     # Learned communication-style calibration (Layer 4/5 persona learning).
     formality_preference: float = 0.5
     response_length_preference: float = 0.5

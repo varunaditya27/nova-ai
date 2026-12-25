@@ -1,94 +1,19 @@
-"""Layer 3 — Emotion, Intent & Reasoning (architecture doc §1–§9).
+"""Layer 3 — Emotion, Intent and Reasoning: what this message means, from this person, today.
 
-The interpretive core of the pipeline: it reads meaning, not just text. Every upstream
-signal (the Layer 1 circadian prior, implicit intensity, prosody; the Layer 2 recalled
-memories and User World Model) converges here and is synthesised into a single read-only
-``EmotionIntentPacket`` that governs everything downstream — how Nova speaks, what it says,
-in what order, and with what emotional posture.
+``llm_classifier`` reads it with the model, once. ``emotion_classifier`` and ``intent_classifier`` turn that reading
+into a feeling and an intent, ``background_state`` says how the last two weeks have been, ``stated_vs_felt`` notices
+"I'm fine" when nothing else says so, ``posture`` picks the stance of the reply, ``mode_resolver`` names the kind of
+moment, and ``packet_builder`` runs them in that order."""
 
-Central claim: getting the emotion right and the content wrong is recoverable; getting the
-content right and the emotion wrong is not.
-
-Six sub-components in two groups:
-  Classification group:
-    - llm_classifier              — the one shared model call, with the exact label sets
-    - emotion_classifier  (SC-1) — model reading + prior integration
-    - background_state    (SC-2) — 14-day emotional drift from Layer 2 data
-    - intent_classifier   (SC-3) — model reading, rules only as fallback; advice hard rules
-    - mismatch_detector   (SC-4) — stated-vs-felt gap → response posture
-  Reasoning group:
-    - empathy_hypothesis  (SC-5) — auditable need/posture synthesis
-    - mode_resolver       (SC-6) — deterministic ConversationMode
-
-  packet_builder — orchestrates SC-1..SC-6 into the EmotionIntentPacket, translates scores
-                   into plain-language LLM instructions (§9.1), and always emits a packet (§12).
-"""
-
-from backend.layer3_reasoning import (
-    background_state,
-    emotion_classifier,
-    empathy_hypothesis,
-    intent_classifier,
-    mismatch_detector,
-    mode_resolver,
-    packet_builder,
-    schemas,
-)
 from backend.layer3_reasoning.packet_builder import build_emotion_intent_packet
 from backend.layer3_reasoning.schemas import (
     BackgroundEmotionalState,
     BESLabel,
-    ClassificationMethod,
     ConversationMode,
-    CrisisType,
     EmotionClassification,
     EmotionIntentPacket,
-    EmotionLabel,
-    EmotionVector,
-    EmpathyHypothesis,
     IntentClassification,
-    IntentLabel,
-    LLMClassificationOutput,
-    MismatchPosture,
-    MismatchResult,
-    MismatchType,
-    PrimaryNeed,
-    ResponsePosture,
-    SecondaryEmotion,
-    TopicDomain,
 )
 
-__all__ = [
-    # Submodules.
-    "schemas",
-    "emotion_classifier",
-    "background_state",
-    "intent_classifier",
-    "mismatch_detector",
-    "empathy_hypothesis",
-    "mode_resolver",
-    "packet_builder",
-    # Primary entry point.
-    "build_emotion_intent_packet",
-    # Key types.
-    "EmotionIntentPacket",
-    "EmotionClassification",
-    "BackgroundEmotionalState",
-    "IntentClassification",
-    "MismatchResult",
-    "EmpathyHypothesis",
-    "EmotionVector",
-    "ConversationMode",
-    "EmotionLabel",
-    "BESLabel",
-    "IntentLabel",
-    "TopicDomain",
-    "MismatchType",
-    "MismatchPosture",
-    "PrimaryNeed",
-    "ResponsePosture",
-    "CrisisType",
-    "ClassificationMethod",
-    "SecondaryEmotion",
-    "LLMClassificationOutput",
-]
+__all__ = ["BESLabel", "BackgroundEmotionalState", "ConversationMode", "EmotionClassification", "EmotionIntentPacket",
+           "IntentClassification", "build_emotion_intent_packet"]

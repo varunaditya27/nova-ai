@@ -11,7 +11,7 @@ from datetime import timedelta
 from api.clock import as_utc
 from api.looking_back import asks_to_remember, period
 from api.transcript import VISIBLE_TURNS
-from backend.layer2_memory import recall_memories
+from backend.layer2_memory import cosine_similarity, recall_memories, situations_during
 from backend.layer2_memory.keeper import worth_reading
 from backend.layer2_memory.schemas import EmotionVector
 
@@ -20,7 +20,7 @@ logger = logging.getLogger("nova.api")
 _NEIGHBOURS = 24
 _SHORT = 6            # words; "it went badly" only means something next to what Nova just asked
 _ASKED_CAP = 5        # when they ask her to remember, a little more is welcome
-_SITTINGS, _MOMENTS, _QUOTES = 6, 5, 3
+_SITTINGS, _MOMENTS, _QUOTES, _SITUATIONS, _ENDED = 6, 5, 3, 3, 2
 _THIN = 3             # fewer notes than this from a stretch of time, and what they said then helps
 
 
@@ -58,6 +58,8 @@ def _that_time(app, ctx) -> list[str]:
     moments = [m for m in app.memories.candidate_memories(ctx.user_id) if start <= as_utc(m.created_at) < end]
     moments.sort(key=lambda m: m.importance_score, reverse=True)
     dated += [(as_utc(m.created_at), m.summary) for m in moments[:_MOMENTS]]
+    during = situations_during(app.memories.load_uwm(ctx.user_id), start, end)
+    dated += [(max(start, as_utc(s.started_at)), f"going on then: {s.description}") for s in during[:_SITUATIONS]]
     if len(dated) < _THIN:
         rows = app.messages.search(start=start, end=end, limit=200)
         said = [r for r in reversed(rows) if r["role"] == "user" and not r["redacted"] and worth_reading(r["content"])]
@@ -65,6 +67,14 @@ def _that_time(app, ctx) -> list[str]:
     if not dated:
         return [f"You have nothing noted from {when.name}. Say so instead of guessing."]
     return [f"{when.name}, {app.clock.day_words(at)}: {text}" for at, text in sorted(dated)]
+
+
+def _no_longer(app, ctx, cue: list[float]) -> list[str]:
+    """What used to be so. It is not in what Nova knows any more, and "where did I work before?" is about exactly that."""
+    about = [(cosine_similarity(f.embedding, cue), f) for f in app.memories.ended_semantic(ctx.user_id)]
+    close = sorted((pair for pair in about if pair[0] >= app.setting("memory", "recall_min_semantic", 0.55)),
+                   key=lambda pair: pair[0], reverse=True)
+    return [f"until {app.clock.ago(f.ended_at, ctx.now)}: {f.statement}" for _, f in close[:_ENDED]]
 
 
 def _their_words(app, ctx) -> list[str]:
@@ -78,8 +88,8 @@ def _their_words(app, ctx) -> list[str]:
 def recall(app, ctx) -> list:
     emotion, asked = ctx.emotion_intent.primary_emotion, asks_to_remember(ctx.message)
     try:
-        ctx.looking_back = [*_that_time(app, ctx), *(_their_words(app, ctx) if asked else [])]
         cue = app.embedder.embed(_cue(app, ctx))
+        ctx.looking_back = [*_that_time(app, ctx), *([*_no_longer(app, ctx, cue), *_their_words(app, ctx)] if asked else [])]
         return recall_memories(
             _candidates(app, ctx, cue), cue, EmotionVector(valence=emotion.valence, arousal=emotion.arousal),
             min_semantic=app.setting("memory", "recall_min_semantic", 0.55), cap=_ASKED_CAP if asked else 3,

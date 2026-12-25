@@ -14,14 +14,9 @@ class ChatRequest(BaseModel):
     session_id: Optional[str] = None
     # Made by the client once per message, so a retry after a dropped connection is not a second turn.
     client_message_id: Optional[str] = Field(default=None, max_length=64)
-    # Layer 1 SC-2 implicit signals, measured by the web client (frontend/lib/chat/typingSignals.ts).
+    # How it was written, from the web client (frontend/lib/chat/typingSignals.ts). Never what was deleted.
     user_typing_started_at: Optional[datetime] = None
-    deletion_occurred: bool = False
-    deletion_count: int = 0
-    peak_draft_length_chars: int = 0
-    final_draft_length_chars: int = 0
-    is_burst: bool = False
-    burst_count: int = 1
+    peak_draft_length_chars: int = 0         # the draft at its longest
 
 
 class EchoOut(BaseModel):

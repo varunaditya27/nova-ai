@@ -3,10 +3,9 @@ how they like replies, and whether outreach landed."""
 from __future__ import annotations
 
 from api.clock import as_utc
-from backend.layer1_input.schemas import InitiationType
 from backend.layer2_memory import cosine_similarity
 from backend.layer2_memory import reinforce as stronger
-from backend.layer2_memory.schemas import AuditEvent, AuditEventType
+from backend.layer2_memory.audit import AuditEvent, AuditEventType
 from backend.layer6_proactivity.response_tracker import classify_response
 from backend.layer9_output import update_format_profile
 from infra.db.format_profile_store import PostgresFormatProfileStore
@@ -24,7 +23,6 @@ def reinforce(app, ctx) -> None:
             continue
         signal = max(0.0, min(1.0, scored.score))
         memory.S_current = min(2.0, stronger(memory.S_current, signal))
-        memory.reinforcement_count += 1
         memory.is_archived = False
         app.memories.save_episodic(memory)
         app.audit.append(AuditEvent(
@@ -40,7 +38,7 @@ def _format_profile(app, ctx) -> None:
 
 def _outreach_response(app, ctx) -> None:
     """If what they just wrote answers something Nova sent first, remember how it went over."""
-    if ctx.input_packet.initiation_type != InitiationType.RESPONSE_TO_CHECKIN.value:
+    if not ctx.answers_outreach:
         return
     sent = [i for i in app.queue.load(statuses=["sent"]) if i.sent_at]
     if sent:
@@ -54,7 +52,7 @@ def _outreach_response(app, ctx) -> None:
 def know_them_better(app, ctx) -> None:
     emotion = ctx.emotion_intent.primary_emotion
     app.relationship.record_turn(
-        ctx.session_id or "default", user_message=ctx.message, emotional_intensity=emotion.intensity,
-        had_vulnerability_moment=emotion.intensity > 0.6 and emotion.valence < 0)
+        ctx.session_id or "default", user_message=ctx.message, feeling=emotion.intensity,
+        opened_up=emotion.intensity > 0.6 and emotion.valence < 0)
     _format_profile(app, ctx)
     _outreach_response(app, ctx)

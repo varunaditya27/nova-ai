@@ -1,69 +1,14 @@
-"""Layer 1 — Input Perception & Temporal Awareness.
+"""Layer 1 — Input Perception: what can be known about a message before reading it.
 
-Transforms every raw incoming event into a rich, read-only ``InputPerceptionPacket`` before
-any reasoning, memory retrieval, or response generation. Five sub-components run in sequence
-(architecture doc §2):
+``times``    the part of the day, and how long ago something was, in words
+``signals``  how the message was written: when, how fast, how much was deleted
+``threads``  what they said was coming up, whose day has now passed
 
-  * SC-1 Temporal Resolver         — ``temporal_resolver``
-  * SC-2 Implicit Signal Extractor — ``implicit_signals``
-  * SC-3 Multimodal Normalizer     — ``multimodal_normalizer``
-  * SC-4 Voice Prosody Extractor   — ``prosody_extractor``
-  * SC-5 Input Perception Assembler — ``assembler``
+Pure functions; ``api/steps/listening.py`` hands them the message log and the clock."""
 
-The Conversation Orchestrator calls the single entry point ``process_input_event`` (in
-``service``); pending-thread surfacing lives in ``thread_tracker``. The full contract is in
-``schemas`` and ``docs/layer-1-architecture.md``.
-"""
+from .signals import Rhythm, Typing, vulnerability, worth_noticing
+from .threads import NarrativeThread, ThreadStatus, due_threads
+from .times import make_fuzzy_labeler, part_of_day
 
-from .schemas import (
-    AttachmentPayload,
-    AttachmentType,
-    CircadianBand,
-    ClientMetadata,
-    DocumentSummary,
-    GapCategory,
-    InitiationType,
-    InputPerceptionPacket,
-    LatencySignal,
-    ModalityContext,
-    NarrativeThread,
-    PrimaryModality,
-    ProsodyEmotionEstimate,
-    ProsodyFeatures,
-    UserBehaviorBaseline,
-    UserTemporalProfile,
-    VoiceCalibrationProfile,
-)
-from .service import (
-    InMemoryProfileStore,
-    Layer1Backends,
-    ProfileStore,
-    process_input_event,
-)
-from .thread_tracker import InMemoryThreadStore, ThreadStore
-
-__all__ = [
-    "process_input_event",
-    "InputPerceptionPacket",
-    "ClientMetadata",
-    "AttachmentPayload",
-    "AttachmentType",
-    "ModalityContext",
-    "NarrativeThread",
-    "UserTemporalProfile",
-    "UserBehaviorBaseline",
-    "VoiceCalibrationProfile",
-    "DocumentSummary",
-    "ProsodyFeatures",
-    "ProsodyEmotionEstimate",
-    "CircadianBand",
-    "GapCategory",
-    "LatencySignal",
-    "InitiationType",
-    "PrimaryModality",
-    "Layer1Backends",
-    "ProfileStore",
-    "InMemoryProfileStore",
-    "ThreadStore",
-    "InMemoryThreadStore",
-]
+__all__ = ["NarrativeThread", "Rhythm", "ThreadStatus", "Typing", "due_threads", "make_fuzzy_labeler",
+           "part_of_day", "vulnerability", "worth_noticing"]

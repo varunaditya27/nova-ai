@@ -3,7 +3,6 @@ from datetime import timedelta
 
 import pytest
 
-from api.steps.communication_style import derive_communication_model
 from backend.pipeline import TurnFailed
 from tests.app.conftest import NOON
 
@@ -125,10 +124,39 @@ def test_asking_for_advice_gets_advice(say, model):
     assert "Do not offer solutions" not in model.last_brief
 
 
-def test_style_is_read_from_how_they_write():
-    assert derive_communication_model(["hi"] * 3) is None
-    model = derive_communication_model(["lol same", "haha ok", "bro what", "idk lol", "tbh yeah", "just tell me"])
-    assert model.uses_humor and model.prefers_direct_answers and model.typical_message_length == "short"
+def test_their_manner_reaches_the_reply(say, model):
+    for n, text in enumerate(["the api is down lol", "backend on fire haha", "just tell me", "stop asking me questions", "ok", "so"]):
+        say(text, minutes=n)
+    brief = model.last_brief
+    assert "kid around" in brief and "want it straight" in brief and "real terms" in brief and "fewer questions" in brief
+
+
+def test_a_friend_notices_when_you_come_and_when_you_have_been_gone(say, model):
+    for day in range(12):
+        say(f"day {day} of the bakery and the ovens", days=day, session=f"s{day}")
+    assert "longest you two" not in model.last_brief and "awake" not in model.last_brief
+    say("can't sleep, thinking about the ovens", days=12, minutes=14 * 60, session="night")        # two at night
+    assert "what's keeping them awake" in model.last_brief
+    say("still up with the ovens", days=12, minutes=14 * 60 + 3, session="night")
+    assert "what's keeping them awake" not in model.last_brief, "once is enough"
+    say("hello again, it has been a while", days=40, session="back")
+    assert "longest you two have ever gone" in model.last_brief
+
+
+def test_a_long_draft_cut_to_two_words_leaves_room_for_the_rest(say, model):
+    say("never mind then", typing={"peak_draft_length_chars": 300})
+    assert "They may have more to say" in model.last_brief
+    say("on my way home now", minutes=2, typing={"peak_draft_length_chars": 19})
+    assert "They may have more to say" not in model.last_brief
+
+
+def test_someone_who_has_opened_up_is_known_to_have(say, model, client):
+    hard = {"primary_label": "sadness", "valence": -0.8, "arousal": 0.6, "primary_intent": "venting"}
+    for day in range(4):
+        say("it has been a hard year for us", days=day, session=f"s{day}", reading=hard)
+    say("anyway, the ovens", days=5, session="s5", reading={})
+    assert "trusted you with hard things" in model.last_brief
+    assert client.get("/relationship").json()["vulnerability_moments"] == 4
 
 
 def test_a_long_message_is_refused_not_swallowed(client):

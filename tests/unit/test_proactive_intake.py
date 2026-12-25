@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 from uuid import uuid4
 
-from backend.layer1_input.schemas import NarrativeThread
+from backend.layer1_input import NarrativeThread
 from backend.layer5_relationship.schemas import CoachingOpportunity, SocialEvent
 from backend.layer6_proactivity import intake
 from backend.layer6_proactivity.schemas import ProactiveItemType

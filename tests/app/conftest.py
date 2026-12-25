@@ -125,7 +125,7 @@ def model():
 def nova(model, tmp_path, monkeypatch):
     """The running app. Post-turn work runs inline, so what a turn leaves behind is there to look at."""
     monkeypatch.setattr("api.state.connect_vector_store", lambda config: None)
-    config = load_config("layer1.yaml", env={"NOVA_DATA_DIR": str(tmp_path / "nova-data")})
+    config = load_config(env={"NOVA_DATA_DIR": str(tmp_path / "nova-data")})
     config["system"]["post_turn_background"] = False
     config["scheduler"]["enabled"] = False
     config["memory"].update(recall_min_semantic=0.3, reinforcement_similarity=0.3)     # word overlap, not nomic
@@ -148,7 +148,7 @@ def client(nova, monkeypatch):
 def say(nova, model):
     """``say("hello", days=1)``: one turn at noon that many days in, optionally with the reading, notes or
     reply it should get. Returns the finished turn."""
-    def _say(message, *, days=0.0, minutes=0.0, session="s1", reading=None, notes=None, reply=None):
+    def _say(message, *, days=0.0, minutes=0.0, session="s1", reading=None, notes=None, reply=None, typing=None):
         if reading is not None:
             model.reading = reading
         if notes is not None:
@@ -157,7 +157,8 @@ def say(nova, model):
             model.reply = reply
         try:
             return nova.orchestrator.run_turn(
-                nova.default_user_id, message, now=NOON + timedelta(days=days, minutes=minutes), session_id=session)
+                nova.default_user_id, message, now=NOON + timedelta(days=days, minutes=minutes), session_id=session,
+                client_metadata=typing)
         finally:
             model.notes = {}
     return _say

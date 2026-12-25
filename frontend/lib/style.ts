@@ -85,3 +85,11 @@ export function closeness(n: number): string {
   if (n < 0.75) return "Close";
   return "Very close";
 }
+
+/** How often they have told Nova something hard, as she would say it. */
+export function openness(times: number): string {
+  if (times <= 0) return "You haven’t told me anything hard yet. No hurry.";
+  if (times === 1) return "You’ve told me something hard once. I remember it.";
+  if (times < 10) return `You’ve told me something hard in ${times} of our conversations.`;
+  return "You’ve trusted me with hard things many times over.";
+}

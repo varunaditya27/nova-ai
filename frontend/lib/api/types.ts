@@ -171,7 +171,7 @@ export type RelationshipOut = {
   total_sessions: number;
   total_messages_exchanged: number;
   tie_strength: number;
-  trust_score: number;
+  vulnerability_moments: number;
   formality_preference: number;
   response_length_preference: number;
   question_tolerance: number;
@@ -235,6 +235,15 @@ export type SemanticMemory = {
   confidence: number;
   learned_at: string | null;
   times_confirmed: number;
+  /** What used to be so, latest first. */
+  earlier: EarlierFact[];
+};
+export type EarlierFact = { statement: string; until: string };
+export type EndedFact = EarlierFact & { memory_id: string };
+export type Belief = {
+  statement: string;
+  used_to_think: string | null;
+  changed_at: string | null;
 };
 export type MemoryAuditOut = {
   episodic: MemoryOut[];
@@ -256,7 +265,8 @@ export type Knowledge = {
   ongoing: { situation_id: string; description: string; stressful: boolean; started_at: string | null }[];
   helps: string[];
   upsets: { trigger_id: string; description: string }[];
-  nova_believes: string[];
+  used_to_be: EndedFact[];
+  nova_believes: Belief[];
 };
 
 /** Every forgetting answers with a signed receipt. It proves something went without saying what. */

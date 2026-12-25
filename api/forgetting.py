@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from api.traces import REDACTED, drop_episode, forget_sources
-from backend.layer2_memory.schemas import AuditEvent, AuditEventType
+from backend.layer2_memory.audit import AuditEvent, AuditEventType
 from backend.layer12_privacy.receipts import issue, load_or_create_key
 from infra.db.privacy_audit import PostgresPrivacyAudit
 from infra.db.story_forgetting import forget_backing
@@ -50,9 +50,9 @@ def forget_memory(app, memory_id: str, and_messages: bool = True) -> str | None:
 
 def forget_fact(app, fact_id: str, and_messages: bool = False) -> str | None:
     fact = app.memories.get_semantic(fact_id)
-    if fact is None or fact.is_deprecated:
+    if fact is None or not fact.statement:
         return None
-    sources = list(fact.source_message_ids)
+    sources = [*fact.source_message_ids, *(i for e in fact.earlier for i in e.source_message_ids)]
     app.memories.forget_semantic(fact_id)
     return _receipt(app, "fact", fact_id, 1 + (forget_sources(app, sources) if and_messages else 0))
 

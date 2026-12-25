@@ -6,7 +6,7 @@ import { Meter } from "@/components/ui/Bits";
 import { Skeleton, Trouble } from "@/components/ui/States";
 import { useRelationship, useSessions } from "@/lib/hooks/useNovaState";
 import { STAGES, stageById, toNextStage } from "@/lib/stages";
-import { closeness, spectrums } from "@/lib/style";
+import { closeness, openness, spectrums } from "@/lib/style";
 import { cn } from "@/lib/cn";
 
 function Track({
@@ -136,15 +136,10 @@ export default function Us() {
               </p>
             </div>
             <div>
-              <p className="mb-2 flex justify-between">
-                <span>Trust</span>
-                <span className="text-ink-soft">
-                  {closeness(r.trust_score)}
-                </span>
-              </p>
-              <Meter value={r.trust_score} label="Trust" />
-              <p className="mt-2 text-[length:var(--text-small)] text-ink-soft">
-                Builds as you open up and I prove I’m listening.
+              <p className="mb-2">{openness(r.vulnerability_moments)}</p>
+              <p className="text-[length:var(--text-small)] text-ink-soft">
+                Counted only when it was plainly hard to say. You never owe me
+                more than you want to tell.
               </p>
             </div>
           </div>

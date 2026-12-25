@@ -1,19 +1,10 @@
-"""Postgres-backed Layer-1 narrative-thread store (architecture doc §3.5).
-
-``backend/layer1_input/thread_tracker.py``'s ``ThreadStore`` Protocol is deliberately read-only
-(``get_all`` only) -- per its own docstring, "thread records are created and resolved by the
-Layer 2 State Updater," i.e. a post-turn writer, not Layer 1 itself. This store implements both
-halves: the real write path (``save``/``mark_status``) for the post-turn thread writer, and the
-``get_all`` read method ``thread_tracker.due_candidates``/``get_due_threads`` need. Bound to one
-user -- the Protocol has no ``user_id`` param, so callers pre-scope an instance per user, the
-same convention as ``api/assembly.py``'s ``_SingleProfileStore``.
-"""
+"""Open threads: something they said was coming up, waiting to be asked about. For one user."""
 from __future__ import annotations
 
 from typing import Optional
 
 import infra.db.models as m
-from backend.layer1_input.schemas import NarrativeThread, ThreadStatus
+from backend.layer1_input import NarrativeThread, ThreadStatus
 from infra.db.engine import session_scope
 from infra.db.memory_serde import from_jsonable, to_jsonable
 

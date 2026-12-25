@@ -19,7 +19,7 @@ def emotional_records(app, since: datetime = EPOCH) -> list[EmotionalRecord]:
     """One per message the user sent, from Layer 3's reading of it."""
     return [EmotionalRecord(
         date=app.clock.today(mood.created_at), valence=mood.emotion_vector.valence,
-        arousal=mood.emotion_vector.arousal,
+        primary_emotion=mood.emotion_vector.dominant_label, arousal=mood.emotion_vector.arousal,
         emotional_intensity=min(1.0, max(abs(mood.emotion_vector.valence), mood.emotion_vector.arousal)))
         for mood in app.messages.moods_since(since)]
 

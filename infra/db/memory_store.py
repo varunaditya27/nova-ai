@@ -76,7 +76,7 @@ class PostgresMemoryStore:
             if row is None:
                 return False
             payload = {**(row.payload or {}), "embedding": [], "summary": "", "topic_tags": [],
-                       "entity_refs": [], "is_deleted": True}
+                       "is_deleted": True}
             row.payload = payload
             row.is_deleted = True
             return True
@@ -101,6 +101,13 @@ class PostgresMemoryStore:
                     .filter_by(user_id=str(user_id), is_deprecated=False).all())
             return [from_jsonable(SemanticMemory, r.payload) for r in rows]
 
+    def ended_semantic(self, user_id) -> list[SemanticMemory]:
+        """What used to be so and no longer is, wording and all. Not what was forgotten."""
+        with session_scope(self._sf) as s:
+            rows = s.query(m.SemanticMemory).filter_by(user_id=str(user_id), is_deprecated=True).all()
+            facts = [from_jsonable(SemanticMemory, r.payload) for r in rows]
+        return [f for f in facts if f.ended_at and f.statement]
+
     def get_semantic(self, memory_id) -> Optional[SemanticMemory]:
         with session_scope(self._sf) as s:
             row = s.query(m.SemanticMemory).filter_by(memory_id=str(memory_id)).one_or_none()
@@ -111,7 +118,7 @@ class PostgresMemoryStore:
         fact = self.get_semantic(memory_id)
         if fact is not None:
             fact.statement, fact.embedding, fact.is_deprecated = "", [], True
-            fact.source_message_ids, fact.supporting_episode_ids = [], []
+            fact.earlier, fact.ended_at, fact.source_message_ids = [], None, []
             self.save_semantic(fact)
 
     # ── Identity (cross-user) ────────────────────────────────────────────

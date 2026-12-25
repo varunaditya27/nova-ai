@@ -6,7 +6,7 @@ caller saves it (and re-indexes it when its words changed)."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import date
 from typing import Optional
 
 from backend.layer2_memory.schemas import EpisodicMemory
@@ -19,7 +19,7 @@ class CorrectionError(ValueError):
     """The correction does not say enough to be carried out."""
 
 
-def apply_correction(memory: EpisodicMemory, kind: str, *, now: datetime,
+def apply_correction(memory: EpisodicMemory, kind: str, *,
                      embed_fn: Callable[[str], list[float]], new_content: Optional[str] = None,
                      expiry_date: Optional[date] = None) -> None:
     if kind == MemoryCorrectionType.EDIT.value:
@@ -32,7 +32,7 @@ def apply_correction(memory: EpisodicMemory, kind: str, *, now: datetime,
         memory.is_anchored, memory.is_archived, memory.decay_rate = True, False, 0.0
         memory.importance_score, memory.S_current = max(memory.importance_score, 0.95), 1.0
     elif kind == MemoryCorrectionType.DOWNGRADE.value:    # "this isn't a big deal"
-        memory.is_user_downgraded, memory.is_anchored = True, False
+        memory.is_anchored = False
         memory.importance_score = min(memory.importance_score, _DOWNGRADED)
     elif kind == MemoryCorrectionType.EXPIRE.value:       # gone after a date they choose
         if expiry_date is None:
@@ -42,4 +42,3 @@ def apply_correction(memory: EpisodicMemory, kind: str, *, now: datetime,
         memory.is_user_confirmed = True
     else:
         raise CorrectionError(f"unknown correction: {kind}")
-    memory.last_corrected_at = now

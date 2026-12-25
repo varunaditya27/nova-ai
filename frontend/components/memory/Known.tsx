@@ -80,6 +80,11 @@ export function Known() {
                   {f.times_confirmed > 1 ? `, and it has come up ${f.times_confirmed} times` : ""}
                 </p>
               )}
+              {f.earlier.length > 0 && (
+                <p className="text-[length:var(--text-small)] text-mute">
+                  Before that, until {relativeTime(f.earlier[0].until)}: {f.earlier[0].statement}
+                </p>
+              )}
             </li>
           ))}
           {k.facts.length === 0 && (
@@ -118,6 +123,30 @@ export function Known() {
           </Button>
         </form>
       </Group>
+
+      {k.used_to_be.length > 0 && (
+        <Group id="known-then" title="What used to be true">
+          <p className="mb-4 max-w-2xl text-ink-soft">
+            I don’t bring these up. I keep them for when you ask.
+          </p>
+          <ul className="flex flex-col">
+            {k.used_to_be.map((f) => (
+              <li
+                key={f.memory_id}
+                className="flex flex-wrap items-baseline justify-between gap-x-6 border-b border-[var(--rule)] py-3"
+              >
+                <p className="read flex-1 basis-72">
+                  {f.statement}
+                  <span className="block text-[length:var(--text-small)] text-mute">
+                    Until {relativeTime(f.until)}
+                  </span>
+                </p>
+                <Remove what={f.statement} label="this" onRemove={() => fix.forget.mutate(f.memory_id, gone)} />
+              </li>
+            ))}
+          </ul>
+        </Group>
+      )}
 
       <Group
         id="known-now"
@@ -194,8 +223,13 @@ export function Known() {
         </p>
         <ul className="flex flex-col gap-2">
           {k.nova_believes.map((b) => (
-            <li key={b} className="read">
-              {inHerWords(b).replace(/\.$/, "")}.
+            <li key={b.statement} className="read">
+              {inHerWords(b.statement).replace(/\.$/, "")}.
+              {b.used_to_think && b.changed_at && (
+                <span className="block text-[length:var(--text-small)] text-mute">
+                  Until {relativeTime(b.changed_at)} I would have said: {inHerWords(b.used_to_think).replace(/\.$/, "")}.
+                </span>
+              )}
             </li>
           ))}
         </ul>

@@ -1,9 +1,5 @@
-"""SC-5 · User World Model updates (architecture doc §7): what is going on in their life, what helps.
-
-Situations have a life cycle. Before this, one mentioned in January was still "currently going
-through" in December and, being oldest, was the one that reached the prompt. Now a situation ends
-when the user says so, and goes quiet when it has not come up for ``QUIET_AFTER_DAYS``.
-"""
+"""What is going on in their life, and what helps. Situations have a beginning and an end: one mentioned in January was
+still "currently going through" in December before they did. The ended ones stay, for when a stretch of time comes up."""
 
 from __future__ import annotations
 
@@ -39,8 +35,17 @@ def current_situations(uwm: Optional[UserWorldModel], now: datetime) -> list[Lif
 
 def current_stressors(uwm: Optional[UserWorldModel], now: datetime) -> list[Stressor]:
     """What Layer 3's background state weighs: the stressful half of what is currently going on."""
-    return [Stressor(description=s.description, intensity=s.emotional_weight, linked_situation_id=s.situation_id)
+    return [Stressor(intensity=s.emotional_weight, duration_days=(now - s.started_at).days if s.started_at else 0)
             for s in current_situations(uwm, now) if s.emotional_weight > 0]
+
+
+def situations_during(uwm: Optional[UserWorldModel], start: datetime, end: datetime) -> list[LifeSituation]:
+    """What was going on between two moments, longest-running first. One that went quiet counts until it last came up."""
+    if uwm is None:
+        return []
+    during = [s for s in uwm.life_context.active_situations
+              if s.started_at and s.started_at < end and (s.ended_at or s.last_mentioned_at or s.started_at) >= start]
+    return sorted(during, key=lambda s: s.started_at)
 
 
 def note_situation(uwm: UserWorldModel, what: str, stressful: bool, now: datetime, source_message_id: str) -> None:
@@ -64,8 +69,7 @@ def end_situation(uwm: UserWorldModel, situation_id: str, now: datetime) -> bool
     return False
 
 
-def note_support(uwm: UserWorldModel, helps: list[str], upsets: list[str], now: datetime,
-                 source_message_id: str) -> None:
+def note_support(uwm: UserWorldModel, helps: list[str], upsets: list[str], source_message_id: str) -> None:
     """What the user said helps or upsets them (§7.5): only ever their own words about themselves."""
     psych = uwm.psychological_model
     if helps:
@@ -74,11 +78,8 @@ def note_support(uwm: UserWorldModel, helps: list[str], upsets: list[str], now: 
     for text in upsets:
         known = next((t for t in psych.known_triggers if _same(t.description, text)), None)
         if known is None:
-            known = TriggerPattern(description=text, evidence_count=1, last_observed_at=now)
+            known = TriggerPattern(description=text, evidence_count=1)
             psych.known_triggers.append(known)
         else:
             known.evidence_count += 1
-            known.last_observed_at = now
         known.source_message_ids.append(source_message_id)
-    if helps or upsets:
-        psych.last_updated = now

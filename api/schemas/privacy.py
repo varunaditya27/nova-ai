@@ -17,12 +17,23 @@ class MemoryOut(BaseModel):
     forget_on: Optional[str] = None
 
 
+class EarlierOut(BaseModel):
+    """What used to be so."""
+    statement: str
+    until: str
+
+
+class EndedOut(EarlierOut):
+    memory_id: str
+
+
 class SemanticOut(BaseModel):
     memory_id: str
     statement: str
     confidence: float = 0.0
     learned_at: Optional[str] = None
     times_confirmed: int = 0
+    earlier: list[EarlierOut] = []           # latest first
 
 
 class MemoryAuditOut(BaseModel):
@@ -42,6 +53,13 @@ class SensitivityOut(BaseModel):
     description: str
 
 
+class BeliefOut(BaseModel):
+    """Something Nova believes about herself, and what she thought before a conversation changed it."""
+    statement: str
+    used_to_think: Optional[str] = None
+    changed_at: Optional[str] = None
+
+
 class KnowledgeOut(BaseModel):
     """Everything Nova holds about them as things she simply knows, in the words she would use."""
     name: Optional[str] = None
@@ -49,7 +67,8 @@ class KnowledgeOut(BaseModel):
     ongoing: list[SituationOut] = []
     helps: list[str] = []
     upsets: list[SensitivityOut] = []
-    nova_believes: list[str] = []            # her own self-model, which their conversations shape
+    used_to_be: list[EndedOut] = []        # facts that ended with nothing in their place
+    nova_believes: list[BeliefOut] = []
 
 
 class NameIn(BaseModel):

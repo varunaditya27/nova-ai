@@ -15,7 +15,7 @@ from infra.db import init_db
 
 def fresh():
     logging.disable(logging.WARNING)
-    config = load_config("layer1.yaml", "local.yaml", env=_local())
+    config = load_config("local.yaml", env=_local())
     config["system"].update(post_turn_background=False, data_dir=tempfile.mkdtemp())
     engine = sa.create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
     init_db(engine)

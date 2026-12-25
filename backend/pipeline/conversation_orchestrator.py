@@ -53,7 +53,7 @@ class ConversationOrchestrator:
         try:
             if s.await_prior_turn is not None:
                 s.await_prior_turn()
-            ctx.input_packet = s.perceive(ctx)
+            s.perceive(ctx)
             ctx.emotion_intent = s.classify(ctx)
             ctx.conversation_mode = ctx.emotion_intent.conversation_mode
             ctx.layers_run += ["layer1_input", "layer3_reasoning"]
@@ -75,7 +75,7 @@ class ConversationOrchestrator:
             if text is None:
                 text = s.respond(ctx)
                 ctx.layers_run.append("layer4_persona")
-            text, ctx.guardrail_flags = s.guardrails(ctx, text)
+            text = s.guardrails(ctx, text)
             ctx.response_text = s.deliver(ctx, text)
             ctx.layers_run += ["layer11_guardrails", "layer9_output"]
         except Exception as exc:

@@ -13,8 +13,7 @@ from api.echoes import project_echoes
 from api.schemas import ChatRequest
 from api.session_resolver import resolve_session_id
 
-_SIGNALS = ("user_typing_started_at", "deletion_occurred", "deletion_count", "peak_draft_length_chars",
-            "final_draft_length_chars", "is_burst", "burst_count", "client_message_id")
+_SIGNALS = ("user_typing_started_at", "peak_draft_length_chars", "client_message_id")
 
 
 @dataclass

@@ -147,7 +147,7 @@ def test_nothing_the_user_does_looks_like_tampering(say, nova, client):
 def test_many_hands_writing_at_once_keep_one_chain(nova):
     from concurrent.futures import ThreadPoolExecutor
 
-    from backend.layer2_memory.schemas import AuditEvent, AuditEventType
+    from backend.layer2_memory.audit import AuditEvent, AuditEventType
     from tests.app.conftest import NOON
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(lambda n: nova.audit.append(AuditEvent(

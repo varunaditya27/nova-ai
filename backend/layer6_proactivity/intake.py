@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Optional
 
-from backend.layer1_input.schemas import NarrativeThread
+from backend.layer1_input import NarrativeThread
 from backend.layer5_relationship.schemas import CoachingOpportunity
 from backend.layer6_proactivity.queue_manager import BASE_PRIORITY_BY_TYPE
 from backend.layer6_proactivity.schemas import ProactiveItem, ProactiveItemType

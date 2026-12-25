@@ -103,7 +103,7 @@ def answer(message: str) -> str:
 def build(empty: bool = False):
     os.environ.setdefault("NOVA_DATA_DIR", tempfile.mkdtemp())
     model = ScriptedModel()
-    config = load_config("layer1.yaml")
+    config = load_config()
     config["system"].update(post_turn_background=False, chroma_host="127.0.0.1", chroma_port=1)
     config["scheduler"]["enabled"] = False
     config["memory"].update(recall_min_semantic=0.3, reinforcement_similarity=0.3)
