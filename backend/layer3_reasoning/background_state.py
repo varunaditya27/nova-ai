@@ -10,10 +10,10 @@ overrides — the Primary Emotion (§4.4).
 from __future__ import annotations
 
 import math
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
-from backend.layer3_reasoning.schemas import BESLabel, BackgroundEmotionalState
+from backend.layer3_reasoning.schemas import BackgroundEmotionalState, BESLabel
 
 WINDOW_DAYS = 14
 MIN_DATA_POINTS = 3
@@ -51,7 +51,7 @@ def compute_episodic_valence_trend(
     now: Optional[datetime] = None,
 ) -> tuple[float, float]:
     """Return (exp-weighted mean valence, valence trend slope) over the window (§4.2)."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     recent = _recent(episodic_memories, window_days, now)
     if len(recent) < 2:
         return 0.0, 0.0
@@ -114,7 +114,7 @@ def compute_background_state(
     now: Optional[datetime] = None,
 ) -> BackgroundEmotionalState:
     """Synthesise the BES from Layer 2 data (architecture doc §4.2, §4.3)."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     active_stressors = active_stressors or []
 
     recent = _recent(episodic_memories, window_days, now)

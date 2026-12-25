@@ -37,20 +37,23 @@ def test_figurative_is_not_crisis():
 
 # ── Layer 2: semantic (§4.3) ─────────────────────────────────────────────────
 def test_semantic_fires_when_lexical_silent():
-    fn = lambda msg, ctx: SemanticClassifierResult(tier=CrisisTier.TIER_2.value, confidence=0.85)
+    def fn(msg, ctx):
+        return SemanticClassifierResult(tier=CrisisTier.TIER_2.value, confidence=0.85)
     sig = _evaluate("i don't really see the way forward anymore", semantic_fn=fn)
     assert sig.tier == CrisisTier.TIER_2.value and "semantic" in sig.detection_layers_fired
 
 
 def test_semantic_below_threshold_ignored():
-    fn = lambda msg, ctx: SemanticClassifierResult(tier=CrisisTier.TIER_2.value, confidence=0.50)
+    def fn(msg, ctx):
+        return SemanticClassifierResult(tier=CrisisTier.TIER_2.value, confidence=0.50)
     sig = _evaluate("just a bit down today", semantic_fn=fn)
     assert sig.tier == CrisisTier.NONE.value
 
 
 def test_fusion_takes_highest_tier():
     # lexical → tier_3 (burden), semantic → tier_1; final must be tier_1.
-    fn = lambda msg, ctx: SemanticClassifierResult(tier=CrisisTier.TIER_1.value, confidence=0.9)
+    def fn(msg, ctx):
+        return SemanticClassifierResult(tier=CrisisTier.TIER_1.value, confidence=0.9)
     sig = _evaluate("i feel like a burden", semantic_fn=fn)
     assert sig.tier == CrisisTier.TIER_1.value
 

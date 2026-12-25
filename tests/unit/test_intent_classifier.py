@@ -4,8 +4,6 @@ from backend.layer3_reasoning import intent_classifier as ic
 from backend.layer3_reasoning.schemas import (
     ClassificationMethod,
     IntentLabel,
-    LLMClassificationOutput,
-    TopicDomain,
 )
 
 
@@ -79,16 +77,6 @@ def test_classify_uses_rule_when_confident():
     assert intent.classification_method == ClassificationMethod.HEURISTIC_ONLY.value
 
 
-def test_classify_falls_back_to_llm_when_ambiguous():
-    def fake_llm(msg):
-        return LLMClassificationOutput(
-            primary_intent="decision_support", intent_confidence=0.8,
-            needs_advice=True, topic_domain="career")
-
-    intent = ic.classify_intent("I can't decide between the two offers", llm_fn=fake_llm)
-    assert intent.primary_intent == IntentLabel.DECISION_SUPPORT.value
-    assert intent.topic_domain == TopicDomain.CAREER.value
-    assert intent.classification_method == ClassificationMethod.LLM_ONLY.value
 
 
 def test_classify_without_llm_defaults_casual_for_ambiguous():
@@ -97,12 +85,3 @@ def test_classify_without_llm_defaults_casual_for_ambiguous():
     assert intent.classification_method == ClassificationMethod.HEURISTIC_ONLY.value
 
 
-def test_classify_overlays_prefers_no_advice_on_llm_result():
-    def fake_llm(msg):
-        return LLMClassificationOutput(
-            primary_intent="venting", intent_confidence=0.7, prefers_no_advice=False)
-
-    intent = ic.classify_intent("everything at home has been so heavy lately",
-                                llm_fn=fake_llm)
-    assert intent.primary_intent == IntentLabel.VENTING.value
-    assert intent.prefers_no_advice is True   # overlaid by §5.4 rule (venting, no '?')

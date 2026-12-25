@@ -10,8 +10,7 @@ Generation is deterministic rule synthesis over the SC-1..SC-4 outputs — no LL
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Optional
+from datetime import datetime, timezone
 
 from backend.layer3_reasoning.schemas import (
     BackgroundEmotionalState,
@@ -145,6 +144,10 @@ def generate_empathy_hypothesis(
         if need != PrimaryNeed.CRISIS_SUPPORT.value:
             need = PrimaryNeed.TO_BE_HEARD.value
 
+    # Asked outright what to do: withholding help would be its own kind of not listening.
+    if intent.needs_advice and need in _ADVICE_WITHHELD_NEEDS:
+        need = PrimaryNeed.TO_PROBLEM_SOLVE.value
+
     # 3. Crisis overrides everything.
     if primary_emotion.crisis_flag:
         need = PrimaryNeed.CRISIS_SUPPORT.value
@@ -192,7 +195,7 @@ def generate_empathy_hypothesis(
         disclosure_depth_allowed=disclosure,
         is_crisis=primary_emotion.crisis_flag,
         skip_emotional_refinement=skip_refinement,
-        generated_at=datetime.utcnow(),
+        generated_at=datetime.now(timezone.utc),
         basis_summary=(
             f"User needs {need.replace('_', ' ')}; posture {posture.replace('_', ' ')}."),
     )

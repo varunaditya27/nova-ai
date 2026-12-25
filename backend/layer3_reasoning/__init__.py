@@ -11,17 +11,17 @@ content right and the emotion wrong is not.
 
 Six sub-components in two groups:
   Classification group:
-    - emotion_classifier  (SC-1) — heuristic + LLM + prior integration
+    - llm_classifier              — the one shared model call, with the exact label sets
+    - emotion_classifier  (SC-1) — model reading + prior integration
     - background_state    (SC-2) — 14-day emotional drift from Layer 2 data
-    - intent_classifier   (SC-3) — rule-first, LLM-fallback; prefers_no_advice hard rule
+    - intent_classifier   (SC-3) — model reading, rules only as fallback; advice hard rules
     - mismatch_detector   (SC-4) — stated-vs-felt gap → response posture
   Reasoning group:
     - empathy_hypothesis  (SC-5) — auditable need/posture synthesis
     - mode_resolver       (SC-6) — deterministic ConversationMode
 
   packet_builder — orchestrates SC-1..SC-6 into the EmotionIntentPacket, translates scores
-                   into plain-language LLM instructions (§9.1), and guarantees the §12 hard
-                   rules (crisis alert emitted before any fallible work; always emit a packet).
+                   into plain-language LLM instructions (§9.1), and always emits a packet (§12).
 
 Note: response *generation* (Semantic Planner 4a / Emotion Refiner 4b) lives in Layer 4,
 not here — see architecture doc §11. The earlier scaffold placed those stubs in this
@@ -45,7 +45,6 @@ from backend.layer3_reasoning.schemas import (
     BESLabel,
     ClassificationMethod,
     ConversationMode,
-    CrisisAlert,
     CrisisType,
     DisclosureDepth,
     EmotionClassification,
@@ -85,7 +84,6 @@ __all__ = [
     "IntentClassification",
     "MismatchResult",
     "EmpathyHypothesis",
-    "CrisisAlert",
     "EmotionVector",
     "ConversationMode",
     "EmotionLabel",

@@ -42,8 +42,6 @@ from backend.layer11_safety import (
     dependency_monitor,
     escalation_engine,
     ethical_guardrails,
-    safe_mode_enforcer,
-    safety_agent,
     safety_record,
     schemas,
 )
@@ -53,8 +51,8 @@ from backend.layer11_safety.crisis_classifier import (
 )
 from backend.layer11_safety.dependency_monitor import (
     DEPENDENCY_INDICATORS,
-    DEPENDENCY_TIERS,
     DEPENDENCY_TIER_ACTIONS,
+    DEPENDENCY_TIERS,
     compute_dependency_score,
     get_intervention,
     tier_for_score,
@@ -65,12 +63,9 @@ from backend.layer11_safety.escalation_engine import (
     get_resources_for_region,
 )
 from backend.layer11_safety.ethical_guardrails import run_all_checks
-from backend.layer11_safety.safe_mode_enforcer import enforce_safe_mode
-from backend.layer11_safety.safety_agent import SafetyAgent
 from backend.layer11_safety.safety_record import SafetyRecord
 from backend.layer11_safety.schemas import (
-    CrisisModeConstraints,
-    CrisisModeState,
+    TIER_CONFIDENCE_THRESHOLDS,
     CrisisResponse,
     CrisisSignal,
     CrisisTier,
@@ -81,33 +76,30 @@ from backend.layer11_safety.schemas import (
     GuardrailLogEntry,
     GuardrailViolation,
     LongitudinalCrisisSignal,
-    SafetyAgentDecision,
     SafetyRecordEntry,
     SemanticClassifierResult,
-    TIER_CONFIDENCE_THRESHOLDS,
     tier_value,
 )
 
 __all__ = [
     # modules
     "crisis_classifier", "dependency_monitor", "escalation_engine", "ethical_guardrails",
-    "safe_mode_enforcer", "safety_agent", "safety_record", "schemas",
+    "safety_record", "schemas",
     # SC-2
     "evaluate", "evaluate_longitudinal_pattern",
     # SC-1
     "run_all_checks",
     # SC-3
     "CRISIS_RESOURCES", "generate_crisis_response", "get_resources_for_region",
-    "enforce_safe_mode",
     # SC-4
     "DEPENDENCY_INDICATORS", "DEPENDENCY_TIERS", "DEPENDENCY_TIER_ACTIONS",
     "compute_dependency_score", "get_intervention", "tier_for_score",
-    # coordinator + audit
-    "SafetyAgent", "SafetyRecord",
+    # audit
+    "SafetyRecord",
     # schemas
-    "CrisisModeConstraints", "CrisisModeState", "CrisisResponse", "CrisisSignal", "CrisisTier",
+    "CrisisResponse", "CrisisSignal", "CrisisTier",
     "DependencyIndicator", "DependencyIndicatorCategory", "DependencyScore",
     "EthicalGuardrailResult", "GuardrailLogEntry", "GuardrailViolation",
-    "LongitudinalCrisisSignal", "SafetyAgentDecision", "SafetyRecordEntry",
+    "LongitudinalCrisisSignal", "SafetyRecordEntry",
     "SemanticClassifierResult", "TIER_CONFIDENCE_THRESHOLDS", "tier_value",
 ]

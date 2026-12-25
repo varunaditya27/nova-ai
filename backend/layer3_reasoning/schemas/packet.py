@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
 from enum import Enum
 from typing import Optional
-from uuid import UUID, uuid4
 
 from backend.layer2_memory.schemas import ConversationMode, EmotionVector
 
 from .background_state import BackgroundEmotionalState
-from .empathy import EmpathyHypothesis
 from .emotion import EmotionClassification
+from .empathy import EmpathyHypothesis
 from .intent import IntentClassification, TopicDomain
 from .mismatch import MismatchResult
 
@@ -32,18 +30,6 @@ class ResponsePacing(str, Enum):
     NORMAL = "normal"
     SLOW = "slow"
     CONTEMPLATIVE = "contemplative"
-
-
-@dataclass
-class CrisisAlert:
-    """Fast parallel alert emitted to Layer 8 + Layer 11 (architecture doc §3.6)."""
-
-    alert_id: UUID = field(default_factory=uuid4)
-    crisis_confidence: float = 0.0
-    crisis_type: Optional[str] = None
-    message_excerpt: str = ""
-    detected_at: datetime = field(default_factory=datetime.utcnow)
-    source: str = "layer3_heuristic"  # "layer3_heuristic" | "layer3_llm"
 
 
 @dataclass
@@ -94,7 +80,7 @@ class EmotionIntentPacket:
 
     # Audit.
     classification_latency_ms: int = 0
-    llm_call_made: bool = False
+    classifier_ok: bool = False          # the model actually read this message
     classification_confidence_overall: float = 0.0
 
     @property

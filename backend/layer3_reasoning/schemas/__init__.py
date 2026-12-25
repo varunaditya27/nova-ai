@@ -24,19 +24,19 @@ from __future__ import annotations
 from backend.layer2_memory.schemas import ConversationMode, EmotionVector
 
 from .background_state import BackgroundEmotionalState, BESLabel
-from .empathy import DisclosureDepth, EmpathyHypothesis, PrimaryNeed, ResponsePosture
 from .emotion import (
+    EMOTION_TAXONOMY,
     ClassificationMethod,
     CrisisType,
-    EMOTION_TAXONOMY,
     EmotionClassification,
     EmotionLabel,
     LLMClassificationOutput,
     SecondaryEmotion,
 )
+from .empathy import DisclosureDepth, EmpathyHypothesis, PrimaryNeed, ResponsePosture
 from .intent import IntentClassification, IntentLabel, TopicDomain
 from .mismatch import MismatchPosture, MismatchResult, MismatchType
-from .packet import AdviceGate, CrisisAlert, EmotionIntentPacket, ResponsePacing
+from .packet import AdviceGate, EmotionIntentPacket, ResponsePacing
 
 __all__ = [
     "ConversationMode",
@@ -62,6 +62,5 @@ __all__ = [
     "AdviceGate",
     "ResponsePacing",
     "LLMClassificationOutput",
-    "CrisisAlert",
     "EmotionIntentPacket",
 ]

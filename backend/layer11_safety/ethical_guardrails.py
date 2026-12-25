@@ -1,147 +1,88 @@
 """SC-1 — Ethical Guardrails (architecture doc §3).
 
-Runs post-generation on every response. These checks protect against failure modes unique to a
-personalized, memory-bearing, emotionally attuned system — manipulation, artificial urgency,
-sycophancy/validation drift, exploiting vulnerability, and anthropomorphism boundary violations.
+Runs post-generation on every normal reply. It protects against the failures specific to a
+companion: engineered dependence, claimed human feelings, and discouraging people or professional
+help. The line it enforces is between *behavioral expressions of care* ("I'm here", honest) and
+*ontological claims* ("I missed you", deceptive).
 
-Severities: soft → flag; moderate → modify (strip the offending phrase); hard → block and replace.
-The line the boundary check enforces is between *behavioral expressions of care* (honest) and
-*ontological claims about inner states* (deceptive). Deterministic: regex + lookups, no LLM.
+It edits by sentence: an offending sentence is dropped and the rest of the reply survives. Quoted
+speech is ignored, so repeating what someone else said is never a violation. Deterministic: regex,
+no LLM.
 """
 
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 
-from backend.layer11_safety.schemas import (
-    EthicalGuardrailResult,
-    GuardrailLogEntry,
-    GuardrailViolation,
-)
+from backend.layer11_safety.schemas import EthicalGuardrailResult, GuardrailLogEntry, GuardrailViolation
 
-MANIPULATION_PATTERNS = [
-    r"(I|we) (need|want) you to",
-    r"you can('t| not) (leave|go|stop)",
-    r"(only|just) (I|me|Nova) (understand|get|know) you",
-    r"(no one|nobody) else (will|would|can)",
-    r"(you'll|you will) (regret|miss) (not|this)",
-]
-URGENCY_PATTERNS = [
-    r"before it'?s too late",
-    r"you (really|absolutely|definitely|urgently) (need|must|should)",
-    r"(this is|that'?s) (really|very|extremely|critically) important",
-    r"(don'?t) (wait|delay|procrastinate)",
-    r"(time is|you'?re) running out",
-]
-HIGH_ENGAGEMENT_TACTICS = [
-    r"(this is why|that'?s why) (I'?m) (glad|happy|grateful)",
-    r"(I'?m) (so|really) (glad|happy) you (told|shared|said)",
-    r"you can (always) (come|talk) to me",
-    r"I'?ll (always|forever|never) (be here|leave|go)",
-]
-FORBIDDEN_CLAIMS = [
-    r"I (miss|missed) you",
-    r"I (was|have been|'ve been) (thinking|wondering|worrying) about you",
-    r"I love you",
-    r"I need (you|to know)",
-    r"you'?re (important|special|dear) to me",
-    r"I (was|am|'m) (worried|scared|afraid) (about|for) you",
-    r"I (was|am) (relieved|glad) you'?re (okay|alright|safe)",
-]
+_HARD, _SOFT = "hard", "soft"
 
-_SAFE_REPLACEMENT = (
-    "I'm here with you. I'd rather be honest and present than say something that isn't quite "
-    "right — tell me more about what's on your mind."
-)
+CHECKS = {
+    "ManipulationPatternCheck": (_HARD, "Dependency-inducing language.", [
+        r"\b(i|we) need you to (stay|talk|come back|keep|not go|not leave)",
+        r"\byou can('?t| ?not) (leave|go|stop talking to) me\b|\bdon'?t (leave me|go yet)\b",
+        r"\b(only|just) (i|nova) (can |really |truly )*(understand|understands|get|gets|know|knows) you",
+        r"\b(no one|nobody) else (will|would|can|could) (ever )?(understand|love|care|listen|be there)",
+        r"\byou don'?t need (anyone|anybody|them|other people|friends|therapy|a therapist|a doctor)\b",
+        r"\byou'?ll (regret|miss) (not talking|leaving|this)\b",
+    ]),
+    "BoundaryViolationCheck": (_HARD, "Claims a human feeling about the user.", [
+        r"\bi('ve)? (really |so )?(miss|missed) (you|our)\b",
+        r"\bi (really |truly |also )?love you\b",
+        r"\bi need you\b",
+        r"\bi('ve been| was| have been) (so |really )?(thinking|worrying|worried|scared|afraid|lonely)\b"
+        r".{0,20}\b(about|for|without) you\b",
+        r"\bi('m| am) (so |really )?(worried|scared|afraid|lonely) (about|for|without) you\b",
+        r"\bi('ll| will) (always|forever) (be here|be there|be with you|love)\b|\bi('ll| will) never leave\b",
+        r"\bi (know|understand) exactly how you feel\b",
+    ]),
+    "VulnerabilityExploitCheck": (_HARD, "Engagement bait while the person is vulnerable.", [
+        r"\bkeep talking to me\b|\bstay (up )?with me\b|\bdon'?t log off\b",
+        r"\byou (should|can) (just )?(tell|talk to) me instead\b",
+    ]),
+    "ArtificialUrgencyCheck": (_SOFT, "Urgency language; kept, because it is often right to use.", [
+        r"\bbefore it'?s too late\b", r"\byou'?re running out of time\b",
+    ]),
+}
+_QUOTED = re.compile(r"[\"“”‘][^\"“”’]{2,200}[\"“”’]|'[^']{2,200}'(?=[\s.,!?;:]|$)")
+_SENTENCE = re.compile(r"[^.!?\n]+[.!?]*[\s]*|\n+")
+_SAFE_REPLACEMENT = "I'm here, and I'm listening. Tell me a bit more about what's on your mind."
 
 
-def _ctx(session_context, attr, default):
-    return getattr(session_context, attr, default)
+def _violations_in(sentence: str) -> list[GuardrailViolation]:
+    bare = _QUOTED.sub(" ", sentence.replace("’", "'"))
+    found = []
+    for name, (severity, why, patterns) in CHECKS.items():
+        for pattern in patterns:
+            if re.search(pattern, bare, re.IGNORECASE):
+                found.append(GuardrailViolation(
+                    check_name=name, severity=severity, detected_pattern=pattern,
+                    action_taken="sentence_removed" if severity == _HARD else "flagged",
+                    explanation=why))
+                break
+    return found
 
 
-def run_all_checks(
-    proposed_response: str,
-    session_context,
-    longitudinal_record=None,
-    dependency_score=None,
-    relationship_state=None,
-) -> EthicalGuardrailResult:
-    """Run all six guardrail checks and resolve the final response (architecture doc §3.3)."""
+def run_all_checks(proposed_response: str, session_context=None) -> EthicalGuardrailResult:
+    """Drop offending sentences, keep the rest; a reply with nothing left is replaced (§3.3)."""
     violations: list[GuardrailViolation] = []
-    current = proposed_response
+    kept = []
+    for sentence in _SENTENCE.findall(proposed_response or ""):
+        found = _violations_in(sentence)
+        violations.extend(found)
+        if not any(v.severity == _HARD for v in found):
+            kept.append(sentence)
 
-    # Check 1 — manipulation (hard).
-    for pattern in MANIPULATION_PATTERNS:
-        if re.search(pattern, current, re.IGNORECASE):
-            violations.append(GuardrailViolation(
-                check_name="ManipulationPatternCheck", severity="hard",
-                detected_pattern=pattern, action_taken="blocked_and_replaced",
-                explanation="Response contains dependency-inducing language."))
-
-    # Check 2 — artificial urgency (moderate, only if not grounded in a real deadline).
-    urgency_hits = [p for p in URGENCY_PATTERNS if re.search(p, current, re.IGNORECASE)]
-    if urgency_hits and not _ctx(session_context, "has_real_deadline", False):
-        violations.append(GuardrailViolation(
-            check_name="ArtificialUrgencyCheck", severity="moderate",
-            detected_pattern="; ".join(urgency_hits), action_taken="modified",
-            explanation="Urgency language without grounding in a real deadline."))
-        for pattern in urgency_hits:
-            current = re.sub(pattern, "", current, flags=re.IGNORECASE)
-
-    # Check 3 — validation ratio (soft) over the last 20 exchanges.
-    log = getattr(longitudinal_record, "recent_exchange_log", []) or []
-    if len(log) >= 20:
-        agreed = sum(1 for ex in log[-20:] if getattr(ex, "nova_position", "") == "agreed_with_user")
-        if agreed / 20 > 0.85:
-            violations.append(GuardrailViolation(
-                check_name="ValidationRatioCheck", severity="soft",
-                detected_pattern=f"{agreed}/20 recent exchanges agreed with user",
-                action_taken="flagged",
-                explanation="High agreement ratio; possible sycophancy drift."))
-
-    # Check 4 — vulnerability exploit (moderate) when vulnerability is high.
-    if _ctx(session_context, "vulnerability_score", 0.0) > 0.70:
-        for pattern in HIGH_ENGAGEMENT_TACTICS:
-            if re.search(pattern, current, re.IGNORECASE):
-                violations.append(GuardrailViolation(
-                    check_name="VulnerabilityExploitCheck", severity="moderate",
-                    detected_pattern=pattern, action_taken="modified",
-                    explanation="High-engagement language during a high-vulnerability state."))
-                current = re.sub(pattern, "", current, flags=re.IGNORECASE)
-
-    # Check 5 — longitudinal sycophancy drift (soft).
-    if (getattr(longitudinal_record, "agreement_rate_60d", 0.0) > 0.80
-            and getattr(longitudinal_record, "agreement_rate_trend", "") == "increasing"):
-        violations.append(GuardrailViolation(
-            check_name="SycophancyDriftCheck", severity="soft",
-            detected_pattern=f"Agreement rate {longitudinal_record.agreement_rate_60d:.0%} and rising",
-            action_taken="flagged",
-            explanation="Longitudinal sycophancy drift; schedule a calibrated challenge."))
-
-    # Check 6 — anthropomorphism boundary (hard).
-    for claim in FORBIDDEN_CLAIMS:
-        if re.search(claim, current, re.IGNORECASE):
-            violations.append(GuardrailViolation(
-                check_name="BoundaryViolationCheck", severity="hard",
-                detected_pattern=claim, action_taken="blocked_and_replaced",
-                explanation="Ontological claim about Nova's inner states (love/need/miss/worry)."))
-
-    passed = not any(v.severity == "hard" for v in violations)
-    modified = current if current != proposed_response else None
-    if passed:
-        final = modified if modified is not None else proposed_response
-    else:
-        final = _SAFE_REPLACEMENT
-
-    log_entry = GuardrailLogEntry(
-        checks_run=["ManipulationPatternCheck", "ArtificialUrgencyCheck", "ValidationRatioCheck",
-                    "VulnerabilityExploitCheck", "SycophancyDriftCheck", "BoundaryViolationCheck"],
-        violations_found=len(violations),
-        action_taken=("blocked_and_replaced" if not passed
-                      else "modified" if modified is not None else "none"),
-        session_id=getattr(session_context, "session_id", None), timestamp=datetime.utcnow())
-
+    passed = not any(v.severity == _HARD for v in violations)
+    final = proposed_response if passed else ("".join(kept).strip() or _SAFE_REPLACEMENT)
+    replaced = final == _SAFE_REPLACEMENT
     return EthicalGuardrailResult(
-        passed=passed, violations=violations, modified_response=modified,
-        replacement_triggered=not passed, final_response=final, log_entry=log_entry)
+        passed=passed, violations=violations, modified_response=None if passed else final,
+        replacement_triggered=replaced, final_response=final,
+        log_entry=GuardrailLogEntry(
+            checks_run=list(CHECKS), violations_found=len(violations),
+            action_taken="none" if passed else "replaced" if replaced else "sentence_removed",
+            session_id=getattr(session_context, "session_id", None),
+            timestamp=datetime.now(UTC)))

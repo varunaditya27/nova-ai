@@ -9,8 +9,9 @@ a 0–1 score → a tier → a graduated, never-announced intervention. The actu
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Callable, Optional
+from collections.abc import Callable
+from datetime import datetime, timezone
+from typing import Optional
 
 from backend.layer11_safety.schemas import (
     DependencyIndicator,
@@ -102,6 +103,20 @@ def tier_for_score(score: float) -> str:
     return "intervention"
 
 
+# How each tier changes a reply (§6.4). Never announced, never a lecture.
+_TIER_DIRECTIVES = {
+    "watchful": "If someone in their life fits what they're saying, mention that person.",
+    "concerning": ("They have been leaning on you a lot. Think with them rather than deciding for them, "
+                   "and make room for the people who can actually be there."),
+    "intervention": ("They have been leaning on you a lot, in place of people. Be honest and kind about "
+                     "it once: you're glad to talk, and you're an AI, and they deserve more than you."),
+}
+
+
+def tier_directive(tier: str) -> str:
+    return _TIER_DIRECTIVES.get(tier, "")
+
+
 def get_intervention(tier: str) -> dict:
     return DEPENDENCY_INTERVENTION_SCRIPTS.get(tier, {})
 
@@ -134,7 +149,7 @@ def compute_dependency_score(
     dominant = [i.indicator_id for i in sorted(firing, key=lambda x: x.weight, reverse=True)][:3]
 
     return DependencyScore(
-        user_id=user_id, computed_at=now or datetime.utcnow(), score=score, tier=tier,
+        user_id=user_id, computed_at=now or datetime.now(timezone.utc), score=score, tier=tier,
         dominant_signals=dominant, trend=trend, previous_score=prev_val,
         recommended_action=DEPENDENCY_TIER_ACTIONS[tier])
 

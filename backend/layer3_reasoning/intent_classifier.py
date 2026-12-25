@@ -1,26 +1,22 @@
 """SC-3 — Intent Classifier (architecture doc §5).
 
-Rule-first, LLM-fallback. A small regex table resolves the unambiguous ~60% of messages
-with zero latency; the rest fall through to the shared SC-1/SC-3 LLM call (injected as
-``llm_fn``). The ``prefers_no_advice`` flag is a *hard* constraint (§5.4) computed
-independently of the path and OR-ed over any LLM opinion, so an unloading user is never
-handed unsolicited solutions.
+The shared SC-1/SC-3 model reading decides; a small regex table answers only when the model is
+unavailable (as a first resort it read "why does nobody like me?" as a request for information).
+Two things are computed on every path because they are *hard* constraints (§5.4): an explicit "don't
+give me advice" always wins, and an explicit "tell me what to do" is never refused.
 """
 
 from __future__ import annotations
 
 import re
-from typing import Callable, Optional
+from typing import Optional
 
 from backend.layer3_reasoning.schemas import (
     ClassificationMethod,
     IntentClassification,
     IntentLabel,
     LLMClassificationOutput,
-    TopicDomain,
 )
-
-LLMFn = Callable[[str], LLMClassificationOutput]
 
 # (pattern, label_or_None, confidence). A None label means "matched but not decidable by
 # rule alone — defer to the LLM" (architecture doc §5.3).
@@ -90,54 +86,46 @@ def compute_prefers_no_advice(
     return False
 
 
+# An explicit request for direction. Overrides any "just listen" posture inferred from emotion.
+_ASKS_FOR_ADVICE = re.compile(
+    r"(what (should|do|can|would) (i|you|u) (do|say|suggest|recommend|think)|should i\b|"
+    r"tell me what to do|any (advice|suggestions?|ideas|tips)|how (do|should|can) i\b|"
+    r"help me (decide|choose|figure|with)|what would you do|(give|need) (me )?(some )?advice|"
+    r"kya kar(u|oon|na chahiye))", re.IGNORECASE)
+
+
+def asks_for_advice(message: str) -> bool:
+    return _ASKS_FOR_ADVICE.search(message or "") is not None
+
+
 def classify_intent(
     message: str,
-    *,
-    llm_fn: Optional[LLMFn] = None,
     llm_output: Optional[LLMClassificationOutput] = None,
+    *,
     advice_frustration_count: int = 0,
 ) -> IntentClassification:
-    """Full SC-3 path: rule → (use | LLM fallback), with prefers_no_advice overlaid (§5).
-
-    ``llm_output`` lets a caller pass an already-fetched shared SC-1/SC-3 result (architecture
-    doc §14.2) instead of this function calling ``llm_fn`` itself — see
-    ``emotion_classifier.classify_emotion`` for the matching parameter and
-    ``build_emotion_intent_packet`` for the single shared call site. When ``llm_output`` is
-    given, ``llm_fn`` is never invoked.
-    """
-    rule = rule_classify(message)
-
-    if rule is not None:
-        label, confidence = rule
+    """SC-3: the shared model reading → intent, or the regex table when it is ``None`` (§5, §12)."""
+    if llm_output is not None:
         intent = IntentClassification(
-            primary_intent=label,
-            intent_confidence=confidence,
-            needs_advice=label in _ADVICE_INTENTS,
-            needs_validation=label in _VALIDATION_INTENTS,
-            topic_domain=TopicDomain.OTHER.value,
-            classification_method=ClassificationMethod.HEURISTIC_ONLY.value,
-        )
-    elif llm_output is not None or llm_fn is not None:
-        out = llm_output if llm_output is not None else llm_fn(message)
-        intent = IntentClassification(
-            primary_intent=out.primary_intent,
-            secondary_intent=out.secondary_intent,
-            intent_confidence=out.intent_confidence,
-            needs_advice=out.needs_advice,
-            needs_validation=out.needs_validation,
-            prefers_no_advice=out.prefers_no_advice,
-            topic_domain=out.topic_domain,
-            classification_method=ClassificationMethod.LLM_ONLY.value,
-        )
+            primary_intent=llm_output.primary_intent,
+            secondary_intent=llm_output.secondary_intent,
+            intent_confidence=llm_output.intent_confidence,
+            needs_advice=llm_output.needs_advice or llm_output.primary_intent in _ADVICE_INTENTS,
+            needs_validation=(llm_output.needs_validation
+                              or llm_output.primary_intent in _VALIDATION_INTENTS),
+            topic_domain=llm_output.topic_domain,
+            classification_method=ClassificationMethod.LLM_ONLY.value)
     else:
-        # Degraded: no rule match and no LLM → safe casual default (architecture doc §12).
+        label, confidence = rule_classify(message) or (IntentLabel.CASUAL_CHAT.value, 0.4)
         intent = IntentClassification(
-            primary_intent=IntentLabel.CASUAL_CHAT.value,
-            intent_confidence=0.4,
-            classification_method=ClassificationMethod.HEURISTIC_ONLY.value,
-        )
+            primary_intent=label, intent_confidence=confidence,
+            needs_advice=label in _ADVICE_INTENTS, needs_validation=label in _VALIDATION_INTENTS,
+            classification_method=ClassificationMethod.HEURISTIC_ONLY.value)
 
-    # §5.4 is a hard constraint — overlay it on top of whatever the path produced.
-    intent.prefers_no_advice = intent.prefers_no_advice or compute_prefers_no_advice(
+    intent.prefers_no_advice = compute_prefers_no_advice(
         message, intent.primary_intent, advice_frustration_count)
+    if asks_for_advice(message) and not any(p in message.lower() for p in NO_ADVICE_PHRASES):
+        intent.needs_advice, intent.prefers_no_advice = True, False
+    if intent.prefers_no_advice:
+        intent.needs_advice = False
     return intent

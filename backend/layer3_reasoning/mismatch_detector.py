@@ -39,6 +39,7 @@ _DEFLECTION_DISPLAY = {
 }
 
 MISMATCH_MAGNITUDE_THRESHOLD = 0.45
+PRIOR_FLOOR = 0.35            # below this Layer 1 has no real sign of vulnerability
 NEGATIVE_BES_LABELS = {
     BESLabel.MILD_NEGATIVE_DRIFT.value,
     BESLabel.SIGNIFICANT_NEGATIVE_DRIFT.value,
@@ -80,7 +81,11 @@ def detect_mismatch(
     felt_neg = composite_prior
     felt_valence_estimate = -1.0 * felt_neg + (1 - felt_neg) * 0.2
     stated_valence = primary_emotion.valence
-    mismatch_magnitude = abs(stated_valence - felt_valence_estimate)
+    # A mismatch is words *rosier* than the signals behind them. Open sadness is not a mismatch,
+    # and with no vulnerability signal there is nothing for the words to disagree with (joy used to
+    # register as "minimizing" and get a listen-only reply).
+    mismatch_magnitude = (max(0.0, stated_valence - felt_valence_estimate)
+                          if composite_prior >= PRIOR_FLOOR else 0.0)
 
     hedges = [p for p in HEDGING_PHRASES if p in lowered]
     deflections = [_DEFLECTION_DISPLAY.get(p, p) for p in DEFLECTION_PHRASES if p in lowered]

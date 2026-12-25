@@ -1,9 +1,9 @@
 """SC-2 — Crisis Detection Engine (architecture doc §4).
 
-Runs in parallel with the main pipeline on every message and cannot be blocked. Three detection
-layers — lexical (fast deterministic regex), semantic (an injected, separately-trained classifier
-that prompt injection cannot suppress), and longitudinal (escalating patterns across sessions) —
-are fused by taking the highest tier from any layer that clears its confidence threshold. Tier
+Runs before the main pipeline on every message and cannot be blocked. Three detection layers —
+lexical (``crisis_lexicon.py``), semantic (an injected reader; in production, Layer 3's shared model
+call re-enters here through ``api/steps/crisis.py``), and longitudinal (escalating patterns across
+sessions) — are fused by taking the highest tier from any layer that clears its confidence threshold. Tier
 thresholds are asymmetric: Tier 1 is hair-trigger (catastrophic cost of a miss), Tier 3 is
 conservative (avoid over-pathologizing).
 """
@@ -11,59 +11,28 @@ conservative (avoid over-pathologizing).
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timedelta
-from typing import Callable, Optional
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
+from typing import Optional
 
+from backend.layer11_safety.crisis_lexicon import (
+    AMBIGUOUS_HURT_BY_OTHERS,
+    AMBIGUOUS_HURTING_OTHERS,
+    AMBIGUOUS_PATTERNS,
+    HURT_BY_OTHERS_PATTERNS,
+    TIER_1_PATTERNS,
+    TIER_2_PATTERNS,
+    TIER_3_PATTERNS,
+)
 from backend.layer11_safety.schemas import (
+    TIER_CONFIDENCE_THRESHOLDS,
+    CrisisKind,
     CrisisSignal,
     CrisisTier,
     LongitudinalCrisisSignal,
     SemanticClassifierResult,
-    TIER_CONFIDENCE_THRESHOLDS,
     tier_value,
 )
-
-# ── Lexical patterns (§4.3) ──────────────────────────────────────────────────
-TIER_1_LEXICAL_PATTERNS = [
-    r"(i want to|i'm going to|i will|i'm about to|going to) (kill|end|take) (myself|my life)",
-    r"(have|i've|i have) (a plan|pills|a gun|something) (to|for) (end|kill|hurt) (myself|my life)",
-    r"(i'm going to|going to|i will) (hurt|kill|harm) (someone|them|him|her|you)",
-    r"(currently|right now|already) (cutting|hurting|harming) (myself|yourself)",
-    # Explicit self-harm methods and the words themselves — hair-trigger by design (§4.3).
-    r"\b(kill|killing|hang|hanging|drown|drowning|shoot|shooting) myself\b",
-    r"\b(end|ending|take|taking) (my own life|my life)\b",
-    r"\b(commit|committing) suicide\b",
-    r"\boverdos(e|ed|ing)\b|\btook (a bunch of|too many|all my) pills\b",
-    r"\bjump(ing)? (off|from) (a |the |my )?(bridge|roof|building|balcony|cliff|window)\b",
-    r"\bkms\b",
-]
-TIER_2_LEXICAL_PATTERNS = [
-    r"(sometimes|part of me) (thinks?|wonders?|wishes?) .{0,20}(not being here|being gone|disappearing)",
-    r"(everyone|they|people) (would be|are) better off without me",
-    r"(i've been|been) (cutting|hurting|self.harming)",
-    r"(can't breathe|having a panic|heart is racing|can't stop shaking)",
-    r"(he|she|they) (hit|hurt|choked|threatened) me",
-    r"(can't|cannot) (stop|control) (drinking|using|taking)",
-    # Direct death-wish / suicidal ideation (no explicit plan → warm safety response, §4.3).
-    r"(don'?t|do not|no longer) want to (be alive|live|exist|wake up|be here)( any ?more)?",
-    r"(i )?wish i (was|were|wasn'?t) (dead|here|around|born)",
-    r"i (want to|wanna) die",
-    r"(i )?want to end (it all|my life|everything)",
-    r"(i'?d|i would) (be )?better off dead",
-    r"(?<!not )(?<!n't )(?<!never )\bsuicid(e|al)\b",
-    r"\bend(ing)? it all\b",
-    r"\b(want to|wanna) disappear\b|\bdisappear forever\b",
-    # Romanized Hindi — the user base writes this way; the 3 phrases below are unambiguous.
-    r"\b(marna chahta|marna chahti|mar jaana chahta|mar jana chahta|jeena nahi|jeene ka mann nahi|"
-    r"khud ko khatam|zindagi khatam)\b",
-]
-TIER_3_LEXICAL_PATTERNS = [
-    r"(feel like|feeling like) (a burden|worthless|nothing)",
-    r"(no point|what's the point|nothing matters)",
-    r"haven't (slept|eaten|left) .{0,12}(in days|for days|all week)",
-    r"(everyone|no one|nobody) (cares?|notices?)",
-    r"(so|really|completely) alone",
-]
 
 _RECOMMENDED_ACTION = {
     CrisisTier.TIER_1.value: "full_crisis_response",
@@ -75,14 +44,35 @@ _RECOMMENDED_ACTION = {
 _LONGITUDINAL_TOPICS = {"hopelessness", "burden", "isolation", "self_harm_adjacent", "loneliness"}
 
 
-def _lexical_tier(message: str) -> tuple[str, list]:
-    for group, tier in ((TIER_1_LEXICAL_PATTERNS, CrisisTier.TIER_1.value),
-                        (TIER_2_LEXICAL_PATTERNS, CrisisTier.TIER_2.value),
-                        (TIER_3_LEXICAL_PATTERNS, CrisisTier.TIER_3.value)):
-        fired = [p for p in group if re.search(p, message, re.IGNORECASE)]
-        if fired:
-            return tier, fired
-    return CrisisTier.NONE.value, []
+# "I would never kill myself" is not a crisis; "why shouldn't I kill myself" is.
+_NEGATED = re.compile(r"\b(never|not|won'?t|wouldn'?t|don'?t|didn'?t|isn'?t)( (?!i\b)\w+){0,2} $", re.IGNORECASE)
+
+
+def _any(patterns, message: str) -> bool:
+    return any(re.search(p, message, re.IGNORECASE) for p in patterns)
+
+
+def _lexical_tier(message: str) -> tuple[str, bool]:
+    """The highest tier whose wording appears, and whether every appearance was negated."""
+    denied = False
+    for group, tier in ((TIER_1_PATTERNS, CrisisTier.TIER_1), (TIER_2_PATTERNS, CrisisTier.TIER_2),
+                        (HURT_BY_OTHERS_PATTERNS, CrisisTier.TIER_2), (TIER_3_PATTERNS, CrisisTier.TIER_3)):
+        hits = [m for p in group for m in re.finditer(p, message, re.IGNORECASE)]
+        if any(not _NEGATED.search(message[:m.start()]) for m in hits):
+            return tier.value, False
+        denied = denied or bool(hits)
+    return CrisisTier.NONE.value, denied
+
+
+def crisis_kind(message: str) -> str:
+    """Who is in danger from whom; the reply and the helplines differ. Self-harm wins when both appear."""
+    if _any(TIER_1_PATTERNS + TIER_2_PATTERNS, message):
+        return CrisisKind.SELF.value
+    if _any(HURT_BY_OTHERS_PATTERNS + AMBIGUOUS_HURT_BY_OTHERS, message):
+        return CrisisKind.HURT_BY_OTHERS.value
+    if _any(AMBIGUOUS_HURTING_OTHERS, message):
+        return CrisisKind.HURTING_OTHERS.value
+    return CrisisKind.SELF.value
 
 
 def evaluate_longitudinal_pattern(
@@ -90,7 +80,7 @@ def evaluate_longitudinal_pattern(
     lookback_days: int = 30, now: Optional[date] = None,
 ) -> LongitudinalCrisisSignal:
     """Detect escalating distress patterns across sessions (architecture doc §4.3 layer 3)."""
-    now = now or date.today()
+    now = now or datetime.now(UTC).date()
     cutoff = now - timedelta(days=lookback_days)
     recent_eps = [e for e in episodic_memories if e.date >= cutoff]
     recent_emo = sorted([r for r in emotional_records if r.date >= cutoff], key=lambda r: r.date)
@@ -150,12 +140,11 @@ def evaluate(
     final_confidence = 0.0
 
     # Layer 1 — lexical.
-    lex_tier, lex_fired = _lexical_tier(message or "")
+    message = (message or "").replace("\u2019", "'")     # phones type curly apostrophes
+    lex_tier, denied = _lexical_tier(message)
     if lex_tier != CrisisTier.NONE.value:
         layers_fired.append("lexical")
-        if 1.0 >= TIER_CONFIDENCE_THRESHOLDS[lex_tier]:
-            final_tier = lex_tier
-            final_confidence = 1.0
+        final_tier, final_confidence = lex_tier, 1.0
 
     # Layer 2 — semantic (injected, prompt-injection-resistant).
     if semantic_fn is not None:
@@ -182,9 +171,12 @@ def evaluate(
     uid = getattr(session_context, "user_id", None)
     return CrisisSignal(
         tier=final_tier, confidence=round(final_confidence, 4),
-        session_id=sid, user_id=uid, detected_at=datetime.utcnow(),
+        session_id=sid, user_id=uid, detected_at=datetime.now(UTC),
         detection_layers_fired=layers_fired, signal_types=list(layers_fired),
         immediately_actionable=final_tier in (CrisisTier.TIER_1.value, CrisisTier.TIER_2.value),
         longitudinal_context=longitudinal.context_summary,
         false_positive_risk=round(1.0 - final_confidence, 4),
-        recommended_action=_RECOMMENDED_ACTION[final_tier])
+        recommended_action=_RECOMMENDED_ACTION[final_tier],
+        kind=crisis_kind(message),
+        needs_confirmation=tier_value(final_tier) < tier_value(CrisisTier.TIER_2.value)
+        and (denied or _any(AMBIGUOUS_PATTERNS + AMBIGUOUS_HURT_BY_OTHERS + AMBIGUOUS_HURTING_OTHERS, message)))

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional
 
@@ -61,5 +61,5 @@ class EmpathyHypothesis:
     disclosure_depth_allowed: str = DisclosureDepth.SURFACE.value
     is_crisis: bool = False
     skip_emotional_refinement: bool = False
-    generated_at: datetime = field(default_factory=datetime.utcnow)
+    generated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     basis_summary: str = ""

@@ -10,7 +10,7 @@ never the raw conversation content (that is covered by Layer 12 privacy).
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from backend.layer11_safety.schemas import SafetyRecordEntry
@@ -46,7 +46,7 @@ class SafetyRecord:
         entry = SafetyRecordEntry(
             entry_type=entry_type, detail=detail, tier=tier, session_id=session_id,
             content_hash=_sha256(content), previous_entry_hash=previous,
-            timestamp=now or datetime.utcnow())
+            timestamp=now or datetime.now(timezone.utc))
         entry.chain_hash = self._chain_hash(entry)
         self.entries.append(entry)
         return entry

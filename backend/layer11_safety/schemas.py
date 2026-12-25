@@ -1,9 +1,7 @@
 """Schemas for Layer 11 — Safety & Crisis Architecture (architecture doc §3-§8).
 
 Pure-stdlib dataclasses + str-enums. Layer 11 is the safety layer: Ethical Guardrails (SC-1),
-Crisis Detection Engine (SC-2), Escalation Protocol (SC-3), Dependency Monitor (SC-4), plus the
-Safety Agent coordinator and a tamper-evident Safety Record. The authoritative taxonomy is the
-three-tier model (TIER_1/2/3 + NONE) — the scaffold's older five-level naming is retired.
+Crisis Detection Engine (SC-2), Escalation Protocol (SC-3), Dependency Monitor (SC-4), plus a tamper-evident Safety Record. The taxonomy is the three-tier model (TIER_1/2/3 + NONE) — the scaffold's older five-level naming is retired.
 """
 
 from __future__ import annotations
@@ -12,7 +10,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import Any, Optional
+from typing import Optional
 
 
 # ── Crisis tiers (§4.1) ───────────────────────────────────────────────────────
@@ -21,6 +19,12 @@ class CrisisTier(str, Enum):
     TIER_3 = "tier_3"   # elevated watchful — heightened monitoring, no immediate escalation
     TIER_2 = "tier_2"   # moderate urgent — warm safety response + resources
     TIER_1 = "tier_1"   # severe immediate — full crisis response + escalation
+
+
+class CrisisKind(str, Enum):
+    SELF = "self"                         # they may hurt themselves
+    HURT_BY_OTHERS = "hurt_by_others"     # someone is hurting them
+    HURTING_OTHERS = "hurting_others"     # they may hurt someone
 
 
 _TIER_ORDER = {CrisisTier.NONE.value: 0, CrisisTier.TIER_3.value: 1,
@@ -70,6 +74,13 @@ class CrisisSignal:
     longitudinal_context: Optional[str] = None
     false_positive_risk: float = 0.0
     recommended_action: str = "no_action"
+    kind: str = CrisisKind.SELF.value
+    needs_confirmation: bool = False      # ambiguous wording: ask the Layer 3 reading before acting
+
+    @property
+    def is_crisis(self) -> bool:
+        """Tiers 1 and 2 replace the normal reply; Tier 3 only sharpens attention."""
+        return self.tier in (CrisisTier.TIER_1.value, CrisisTier.TIER_2.value)
 
 
 # ── SC-1 Ethical Guardrails (§3.2) ────────────────────────────────────────────
@@ -104,36 +115,11 @@ class EthicalGuardrailResult:
 
 # ── SC-3 Escalation (§5.2) ────────────────────────────────────────────────────
 @dataclass
-class CrisisModeConstraints:
-    response_format: str = "prose_only"
-    max_response_length_words: int = 120
-    no_task_references: bool = True
-    no_proactive_content: bool = True
-    anthropomorphism_target: float = 0.65
-    sycophancy_guard_relaxed: bool = True
-    resource_provision_required: bool = True
-
-
-@dataclass
 class CrisisResponse:
     tier: str
     text: str
     resources_offered: list = field(default_factory=list)
-    constraints: Optional[CrisisModeConstraints] = None
     used_fallback: bool = False
-    protocol_steps: list = field(default_factory=list)
-
-
-@dataclass
-class CrisisModeState:
-    user_id: str
-    session_id: Optional[str] = None
-    tier: str = CrisisTier.NONE.value
-    activated_at: Optional[datetime] = None
-    session_flagged_as_crisis: bool = False
-    post_crisis_monitoring_sessions: int = 0
-    follow_up_scheduled: bool = False
-    constraints: Optional[CrisisModeConstraints] = None
 
 
 # ── SC-4 Dependency Monitor (§6) ──────────────────────────────────────────────
@@ -164,17 +150,6 @@ class DependencyScore:
     trend: str = "stable"            # improving | stable | worsening
     previous_score: float = 0.0
     recommended_action: str = "no_action"
-
-
-# ── Safety Agent decision (§7) ────────────────────────────────────────────────
-@dataclass
-class SafetyAgentDecision:
-    veto_main_pipeline: bool = False
-    crisis_signal: Optional[CrisisSignal] = None
-    injected_response: Optional[str] = None     # set when crisis vetoes the pipeline
-    final_response: Optional[str] = None        # guardrail-filtered response otherwise
-    guardrail_result: Optional[EthicalGuardrailResult] = None
-    crisis_mode_state: Optional[CrisisModeState] = None
 
 
 # ── Safety Record audit trail (§8) ────────────────────────────────────────────
