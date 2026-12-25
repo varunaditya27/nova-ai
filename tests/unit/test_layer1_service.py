@@ -98,7 +98,7 @@ def test_returning_user_temporal_context():
     assert packet.is_new_session is True
     assert packet.gap_vs_baseline_ratio == 2.0
     assert packet.circadian_band == "evening"
-    assert packet.fuzzy_label_for_timestamp(NOW - timedelta(days=2)) == "a couple of days ago"
+    assert packet.fuzzy_label_for_timestamp(NOW - timedelta(days=2)) == f"on {NOW - timedelta(days=2):%A}"
 
 
 def test_latency_signal_computed_from_client_metadata():

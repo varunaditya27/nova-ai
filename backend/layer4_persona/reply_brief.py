@@ -22,6 +22,9 @@ class ReplyBrief:
     people: list[str] = field(default_factory=list)     # "Priya (sister)"
     ongoing: list[str] = field(default_factory=list)    # what is going on in their life
     memories: list[str] = field(default_factory=list)   # "a few weeks ago: ..."
+    looking_back: list[str] = field(default_factory=list)   # what they are asking her to remember
+    last_times: list[str] = field(default_factory=list)     # "yesterday: they were ..."
+    earlier: str = ""                                   # the part of this conversation that is out of view
     nova_self: list[str] = field(default_factory=list)  # Nova's own beliefs
     moment: list[str] = field(default_factory=list)     # what this message calls for
     asked_length: str = ""                              # "short" | "long" when they asked for it
@@ -90,6 +93,10 @@ def build_system_prompt(brief: ReplyBrief) -> str:
     known += _section("People in their life", brief.people)
     known += _section("Going on in their life", brief.ongoing)
     known += _section("What this brings back (things they told you before)", brief.memories)
+    known += _section("They are asking about the past. This is what you have; answer from it, and say so if it isn't there",
+                      brief.looking_back)
+    known += _section("Your log of the last times you talked", brief.last_times)
+    known += _section("Earlier in this same conversation", [brief.earlier])
     prompt += known or f"\n\n{_NOTHING_KNOWN}"
     return prompt
 

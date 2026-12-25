@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 
+from api import sittings
 from api.steps import onboarding
 from api.writers import bookkeeping, goals, keeping, self_model, transcript
 
@@ -14,7 +15,7 @@ logger = logging.getLogger("nova.api")
 
 _NOW = (transcript.write_messages, transcript.write_session, transcript.write_safety, transcript.close_loops)
 _LATER = (keeping.keep, bookkeeping.reinforce, goals.follow, bookkeeping.know_them_better,
-          onboarding.settle_in, self_model.reconsider)
+          onboarding.settle_in, self_model.reconsider, sittings.catch_up)
 
 
 def forgotten(app, ctx) -> bool:

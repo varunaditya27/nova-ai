@@ -15,7 +15,6 @@ import infra.db.models as m
 from backend.layer2_memory.schemas import (
     EpisodicMemory,
     IdentityMemory,
-    Memory,
     SemanticMemory,
     UserWorldModel,
 )
@@ -134,7 +133,7 @@ class PostgresMemoryStore:
             return [from_jsonable(IdentityMemory, r.payload) for r in rows]
 
     # ── Recall candidates ────────────────────────────────────────────────
-    def candidate_memories(self, user_id) -> list[Memory]:
+    def candidate_memories(self, user_id) -> list[EpisodicMemory]:
         """Everything not forgotten, faded episodes included: the arbiter lets those through only on
         a strong cue. Facts are not recalled, they are simply known (``facts_for``)."""
         with session_scope(self._sf) as s:

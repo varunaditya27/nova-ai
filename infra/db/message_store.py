@@ -7,28 +7,11 @@ from typing import Optional
 
 import infra.db.models as m
 from infra.db.engine import session_scope
+from infra.db.message_search import MessageSearch, row_to_dict
 from infra.db.message_signals import MessageSignals
 
 
-def _row_to_dict(r) -> dict:
-    payload = dict(r.payload or {})
-    return {
-        "row_id": r.id, "message_id": r.message_id, "session_key": r.session_key,
-        "role": r.role, "content": r.content, "created_at": r.created_at,
-        "bookmarked": r.bookmarked, "is_milestone": r.is_milestone,
-        "echoes": list(payload.get("echoes", [])),
-        "bookmark_category": payload.get("bookmark_category"),
-        "milestone_label": payload.get("milestone_label"),
-        "mode": payload.get("mode"), "cognitive_system": payload.get("cognitive_system"),
-        "crisis_active": payload.get("crisis_active", False),
-        "tool_invoked": payload.get("tool_invoked", False),
-        "proactive_item_id": payload.get("proactive_item_id"),
-        "client_message_id": payload.get("client_message_id"),
-        "redacted": payload.get("redacted", False),
-    }
-
-
-class PostgresMessageStore(MessageSignals):
+class PostgresMessageStore(MessageSignals, MessageSearch):
     def __init__(self, session_factory, user_id) -> None:
         self._sf = session_factory
         self._uid = str(user_id)
@@ -55,7 +38,7 @@ class PostgresMessageStore(MessageSignals):
             if before_id is not None:
                 q = q.filter(m.ConversationMessage.id < before_id)
             rows = q.order_by(m.ConversationMessage.id.desc()).limit(max(1, min(limit, 200))).all()
-            return [_row_to_dict(r) for r in rows]
+            return [row_to_dict(r) for r in rows]
 
     def last_was_outreach(self) -> bool:
         """Whether the newest message is one Nova sent unprompted, so what comes next answers it."""
@@ -119,26 +102,11 @@ class PostgresMessageStore(MessageSignals):
                 if len(kept) != len(echoes):
                     row.payload = {**row.payload, "echoes": kept}
 
-    def search(self, query: str = "", start: Optional[datetime] = None,
-               end: Optional[datetime] = None, limit: int = 50) -> list[dict]:
-        with session_scope(self._sf) as s:
-            q = s.query(m.ConversationMessage).filter_by(user_id=self._uid)
-            if query:
-                # Escape LIKE wildcards so a literal % or _ in the query matches literally.
-                safe = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-                q = q.filter(m.ConversationMessage.content.ilike(f"%{safe}%", escape="\\"))
-            if start is not None:
-                q = q.filter(m.ConversationMessage.created_at >= start)
-            if end is not None:
-                q = q.filter(m.ConversationMessage.created_at <= end)
-            rows = q.order_by(m.ConversationMessage.id.desc()).limit(max(1, min(limit, 200))).all()
-            return [_row_to_dict(r) for r in rows]
-
     def get(self, message_id: str) -> Optional[dict]:
         with session_scope(self._sf) as s:
             r = s.query(m.ConversationMessage).filter_by(
                 user_id=self._uid, message_id=message_id).one_or_none()
-            return _row_to_dict(r) if r is not None else None
+            return row_to_dict(r) if r is not None else None
 
     def _set_flag(self, message_id: str, *, bookmarked=None, is_milestone=None,
                   category=None, label=None) -> bool:
@@ -167,7 +135,7 @@ class PostgresMessageStore(MessageSignals):
         with session_scope(self._sf) as s:
             q = s.query(m.ConversationMessage).filter_by(user_id=self._uid, bookmarked=True)
             rows = q.order_by(m.ConversationMessage.id.desc()).limit(limit).all()
-            out = [_row_to_dict(r) for r in rows]
+            out = [row_to_dict(r) for r in rows]
         return [d for d in out if category is None or d["bookmark_category"] == category]
 
     def list_milestones(self, limit: int = 100) -> list[dict]:
@@ -175,7 +143,7 @@ class PostgresMessageStore(MessageSignals):
             rows = (s.query(m.ConversationMessage)
                     .filter_by(user_id=self._uid, is_milestone=True)
                     .order_by(m.ConversationMessage.id.asc()).limit(limit).all())
-            return [_row_to_dict(r) for r in rows]
+            return [row_to_dict(r) for r in rows]
 
     def count(self) -> int:
         with session_scope(self._sf) as s:
@@ -185,7 +153,7 @@ class PostgresMessageStore(MessageSignals):
         with session_scope(self._sf) as s:
             r = (s.query(m.ConversationMessage).filter_by(user_id=self._uid)
                  .order_by(m.ConversationMessage.id.asc()).first())
-            return _row_to_dict(r) if r is not None else None
+            return row_to_dict(r) if r is not None else None
 
     def last_message_meta(self) -> Optional[tuple[datetime, str]]:
         """(created_at, session_key) of the newest message in the thread, or None if empty."""

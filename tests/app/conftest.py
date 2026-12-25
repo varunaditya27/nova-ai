@@ -43,6 +43,7 @@ class ScriptedModel:
         self.goal: dict = {"goal_detected": False}
         self.steps: dict = {"milestones": [], "habits": []}
         self.journal: dict = {}
+        self.verdict = "both"
         self.doubts: dict = {"contradictions": []}
         self.written = "Noted."
         self.down = False
@@ -55,10 +56,10 @@ class ScriptedModel:
         question = self._question(system or "")
         self.calls.append((question, system or "", list(history or []), prompt))
         answer = {"reading": {**CALM, **self.reading}, "notes": self.notes, "journal": self.journal,
-                  "doubts": self.doubts, "goal": self.goal if "goal extraction" in prompt else self.steps}
+                  "doubts": self.doubts, "verdict": {"verdict": self.verdict}, "goal": self.goal if "goal extraction" in prompt else self.steps}
         if question == "reply":
             return self.reply(prompt) if callable(self.reply) else self.reply
-        if question == "written":
+        if question in ("written", "log"):
             return self.written
         return "not json" if answer[question] is None else json.dumps(answer[question])
 
@@ -76,7 +77,8 @@ class ScriptedModel:
     def _question(system: str) -> str:
         for mark, question in (("You are Nova, writing in the journal", "journal"), ("You are Nova, ", "reply"),
                                ("You keep the memory notes", "notes"), ("holds the beliefs about herself", "doubts"),
-                               ("You extract structured data", "goal"), ("primary_label", "reading")):
+                               ("You extract structured data", "goal"),
+                               ("Two notes about one person", "verdict"), ("You keep a private log", "log"), ("primary_label", "reading")):
             if mark in system:
                 return question
         return "written"

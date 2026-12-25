@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Optional
 
-from api import outreach
+from api import outreach, sittings
 from background import (
     consolidation_job,
     dependency_monitor_job,
@@ -39,6 +39,7 @@ _MINUTE, _HOUR, _DAY = timedelta(minutes=1), timedelta(hours=1), timedelta(days=
 JOBS: dict[str, Job] = {
     "reminders": Job(reminders_job.run, _MINUTE),
     "proactive_check": Job(outreach.check, 15 * _MINUTE, thinks=True),
+    "sitting_notes": Job(sittings.run, 10 * _MINUTE, thinks=True),
     "memory_consolidation": Job(consolidation_job.run, 6 * _HOUR, thinks=True),
     "index_rebuild": Job(index_job.run, _DAY),
     "integrity_check": Job(integrity_check_job.run, _DAY),

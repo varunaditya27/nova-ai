@@ -145,48 +145,32 @@ def gap_vs_baseline_ratio(gap_seconds: float, profile: UserTemporalProfile) -> f
 
 
 # ── Fuzzy temporal labeling ──────────────────────────────────────────────────
-def make_fuzzy_labeler(
-    now: datetime, timezone_offset_hours: float = 0.0
-) -> Callable[[datetime], str]:
-    """Return a closure that converts absolute timestamps to fuzzy labels (§3.6).
+_COUNTS = ("", "a", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven")
 
-    The LLM never sees raw timestamps — this utility is the only path by which temporal
-    information enters the response pipeline. The closure captures ``now`` so a single
-    reference instant is used for the whole turn. The same-day/yesterday distinction is a *local*
-    calendar-date question, so it applies ``timezone_offset_hours`` (see §17 in
-    docs/layer-1-architecture.md — both ``now`` and ``ts`` are stored/passed as UTC).
-    """
+
+def _time_words(then: datetime, now: datetime) -> str:
+    """Both local. Days are calendar days: thirty hours ago is "yesterday", not "a couple of days ago"."""
+    if (now - then).total_seconds() < 1800:            # or ahead of the clock
+        return "a moment ago"
+    days = (now.date() - then.date()).days
+    if days <= 1:
+        return ("earlier today", "yesterday")[days]
+    if days < 7:
+        return f"on {then:%A}"
+    if days < 12:
+        return "about a week ago"
+    if days < 45:
+        weeks = round(days / 7)
+        return f"{_COUNTS[weeks]} weeks ago" if weeks < 5 else "about a month ago"
+    months = (now.year - then.year) * 12 + now.month - then.month
+    if months < 12:
+        return f"{_COUNTS[max(months, 2)]} months ago, in {then:%B}" if months > 1 else f"last month, in {then:%B}"
+    years = months // 12
+    return f"{'a year' if years == 1 else f'{years} years'} ago, in {then:%B %Y}"
+
+
+def make_fuzzy_labeler(now: datetime, timezone_offset_hours: float = 0.0) -> Callable[[datetime], str]:
+    """Turns stored UTC moments into how a person would say it (§3.6). The model never sees a timestamp; this is the only
+    way time reaches it. ``now`` is fixed, so one turn uses one present."""
     offset = timedelta(hours=timezone_offset_hours)
-
-    def label(ts: datetime) -> str:
-        delta = now - ts
-        secs = delta.total_seconds()
-        if secs < 1800:                      # future or < 30 min
-            return "a moment ago"
-        if secs < 4 * 3600:                  # < 4 hrs
-            return "earlier today"
-        if secs < 24 * 3600:                 # < 24 hrs — disambiguate by local calendar date
-            same_day = (now + offset).date() == (ts + offset).date()
-            return "earlier today" if same_day else "yesterday"
-        days = secs / 86400
-        if days < 3:
-            return "a couple of days ago"
-        if days < 7:
-            return "earlier this week"
-        if days < 14:
-            return "about a week ago"
-        if days < 30:
-            return "a few weeks ago"
-        if days < 60:
-            return "last month"
-        if days < 120:
-            return "a couple of months ago"
-        if days < 240:
-            return "a while back"
-        if days < 420:
-            return f"back in {ts.strftime('%B')}"
-        if days < 730:
-            return "about a year ago"
-        return f"back in {ts.year}"
-
-    return label
+    return lambda then: _time_words(then + offset, now + offset)

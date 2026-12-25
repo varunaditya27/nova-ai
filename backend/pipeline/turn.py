@@ -26,6 +26,7 @@ class TurnContext:
     # Layers 1-3
     input_packet: Any = None
     recalled_memories: list = field(default_factory=list)    # ScoredMemory, for the brief and echoes
+    looking_back: list = field(default_factory=list)         # lines answering "how was my October?", "what did I say"
     emotion_intent: Any = None
     conversation_mode: str = "casual"
     # Layers 13, 8, 4, 5

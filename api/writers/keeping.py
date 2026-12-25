@@ -11,6 +11,7 @@ from api.when import anchored, day_named
 from api.writers.people import note_people
 from backend.layer1_input.schemas import ImportanceTier, NarrativeThread, ThreadStatus, ThreadType
 from backend.layer2_memory import (
+    cosine_similarity,
     current_situations,
     decay_rate,
     end_situation,
@@ -35,9 +36,17 @@ _LIFE_EVENT_SIGNIFICANCE = 0.8
 _SAME_THREAD = 0.8
 
 
+def _facts_in_question(app, ctx, facts) -> list:
+    """The facts this message could be changing: the ones closest to it, not the ones learned last."""
+    if len(facts) <= _KNOWN_FACTS:
+        return facts
+    cue = app.embedder.embed(ctx.message)
+    return sorted(facts, key=lambda f: cosine_similarity(f.embedding, cue), reverse=True)[:_KNOWN_FACTS]
+
+
 def _known(app, ctx, facts, situations, threads) -> tuple[dict[str, str], dict[str, object]]:
     text, items = {}, {}
-    for prefix, rows, words in (("F", facts[-_KNOWN_FACTS:], lambda f: f.statement),
+    for prefix, rows, words in (("F", _facts_in_question(app, ctx, facts), lambda f: f.statement),
                                 ("S", situations, lambda s: s.description),
                                 ("T", threads[-_KNOWN_THREADS:], lambda t: t.summary)):
         for n, row in enumerate(rows, 1):

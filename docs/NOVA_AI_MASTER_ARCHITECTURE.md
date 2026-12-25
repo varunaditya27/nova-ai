@@ -132,7 +132,8 @@ tried again within the hour.
 |---|---|---|
 | `reminders` | minute | Says a reminder at its time |
 | `proactive_check` | 15 min | Perhaps writes first |
-| `memory_consolidation` | 6 h | Decays, merges, lets go |
+| `sitting_notes` | 10 min | Writes down what a finished sitting was about |
+| `memory_consolidation` | 6 h | Lets moments fade, turns repeated ones into a fact, merges and retires facts |
 | `index_rebuild` | day | Makes Chroma match Postgres |
 | `integrity_check` | day | Verifies the three chains |
 | `distress_gap` | day | Notices silence after a hard conversation |

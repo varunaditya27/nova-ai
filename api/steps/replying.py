@@ -26,6 +26,7 @@ _STILL_TALKING = timedelta(hours=1)
 _SELF_BELIEFS = 3
 _PEOPLE = 6
 _ONGOING = 5
+_NOTES = 6                         # about somebody they are talking about right now
 _FAMILIARITY = {
     "new": "You've only just met. Be warm, but don't act like old friends.",
     "acquaintance": "You've talked a few times and are still getting to know each other.",
@@ -72,13 +73,22 @@ def _people_lines(app, ctx) -> list[str]:
     for node in people[:_PEOPLE]:
         relation = node.relationship_subtype or node.relationship_type.replace("_", " ")
         about = "" if relation == "unknown" else f" ({relation})"
-        lines.append(f"{node.display_name}{about}" + (f": {node.notes[-1].text}" if node.notes else ""))
+        named = any(a.lower() in said for a in [node.display_name, *node.name_aliases] if a)
+        notes = "; ".join(n.text for n in node.notes[-_NOTES if named else -1:])
+        lines.append(f"{node.display_name}{about}" + (f": {notes}" if notes else ""))
     return lines
 
 
 def _last_spoke(app, ctx) -> str:
     last = as_utc(app.messages.last_from("user"))
     return "" if last is None or ctx.now - last < _STILL_TALKING else app.clock.ago(last, ctx.now)
+
+
+def _log(app, ctx) -> tuple[list[str], str]:
+    """The last few sittings, oldest first, and the part of this one that has slid out of view."""
+    now = app.sittings.get(ctx.session_id)
+    past = app.sittings.noted(but=ctx.session_id)
+    return [f"{app.clock.ago(s.ended, ctx.now)}: {s.note}" for s in reversed(past)], now.note if now else ""
 
 
 def build_brief(app, ctx) -> ReplyBrief:
@@ -91,6 +101,7 @@ def build_brief(app, ctx) -> ReplyBrief:
         known.append(f"What helps them: {uwm.psychological_model.preferred_support_style}")
     if uwm:
         known += [f"Avoid: {t.description}" for t in uwm.psychological_model.known_triggers[-4:]]
+    last_times, earlier = _log(app, ctx)
     asked = PostgresFormatProfileStore(app.session_factory, ctx.user_id).load().asked_length
     return ReplyBrief(
         name=display_name(app), now=app.clock.in_words(ctx.now), last_spoke=_last_spoke(app, ctx),
@@ -99,6 +110,7 @@ def build_brief(app, ctx) -> ReplyBrief:
         facts=known, people=_people_lines(app, ctx),
         ongoing=[s.description for s in current_situations(uwm, ctx.now)[:_ONGOING]],
         memories=[f"{s.fuzzy_temporal_label}: {s.memory.summary}" for s in ctx.recalled_memories],
+        looking_back=ctx.looking_back, last_times=last_times, earlier=earlier,
         nova_self=[b.statement for b in _self_beliefs(app)],
         moment=moment_lines(app, ctx), asked_length=asked,
         max_chars=voice.max_response_length_chars + (400 if asked == "long" else 0))

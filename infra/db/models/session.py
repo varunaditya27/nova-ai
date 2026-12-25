@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import DateTime, Integer, String
+from sqlalchemy import DateTime, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from infra.db.base import Base
@@ -19,3 +19,6 @@ class Session(UserScopedMixin, Base):
     # post-turn state writer and read back by perceive() on the next turn.
     last_delivered_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True),
                                                                     nullable=True)
+    # Nova's note of what this sitting was about, and the last message it covers (api/sittings.py).
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    noted_through: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

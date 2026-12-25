@@ -17,6 +17,7 @@ from .schemas import SemanticMemory
 # Cosine at which two facts are about the same thing. Measured with nomic-embed-text: rewordings and
 # negations of one fact score 0.85-0.95, different facts of the same shape at most 0.71.
 SAME_SUBJECT = 0.85
+_RELATED = 0.6               # close enough to be worth asking whether both can be true
 # A person has one of each of these at a time, so a new one replaces the old one.
 _ONE_AT_A_TIME = ("lives in ", "lives with ", "works at ", "works as ", "studies at ", "goes by ")
 
@@ -54,6 +55,22 @@ def reword(fact: SemanticMemory, text: str, embedding: list[float], now: datetim
 def retire(fact: SemanticMemory, now: datetime) -> None:
     fact.is_deprecated = True
     fact.last_contradicted_at = now
+
+
+def worth_comparing(facts: list[SemanticMemory], since: Optional[datetime]) -> list[tuple[SemanticMemory, SemanticMemory]]:
+    """(older, newer) pairs that may say the same thing twice or contradict each other, closest first: each fact learned
+    since the last look, against the fact nearest to it."""
+    pairs = {}
+    for fact in facts:
+        if not fact.embedding or (since is not None and fact.last_confirmed_at <= since):
+            continue
+        others = [f for f in facts if f is not fact and f.embedding]
+        near = max(others, key=lambda f: cosine_similarity(f.embedding, fact.embedding), default=None)
+        if near is None or (about := cosine_similarity(near.embedding, fact.embedding)) < _RELATED:
+            continue
+        older, newer = sorted((fact, near), key=lambda f: f.last_confirmed_at)
+        pairs[older.memory_id, newer.memory_id] = (about, older, newer)
+    return [(older, newer) for _, older, newer in sorted(pairs.values(), key=lambda p: p[0], reverse=True)]
 
 
 def facts_for(facts: list[SemanticMemory], query_embedding: list[float],

@@ -1,15 +1,25 @@
-"""Layer 2 on the live path: which memories come to mind for this message."""
+"""Layer 2 on the live path: what comes to mind for this message.
+
+Three ways to remember. By meaning, for every message. By time, when it names a stretch of the past: "how was my
+October?" is about no topic, so no search by meaning finds it. And word for word, when they ask Nova to remember and the
+answer may be a detail she never noted down."""
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 
+from api.clock import as_utc
+from api.looking_back import asks_to_remember, period
+from api.transcript import VISIBLE_TURNS
 from backend.layer2_memory import recall_memories
-from backend.layer2_memory.schemas import ConversationMode, EmotionVector
+from backend.layer2_memory.schemas import EmotionVector
 
 logger = logging.getLogger("nova.api")
 
 _NEIGHBOURS = 24
 _SHORT = 6            # words; "it went badly" only means something next to what Nova just asked
+_ASKED_CAP = 5        # when they ask her to remember, a little more is welcome
+_SITTINGS, _MOMENTS, _QUOTES = 6, 5, 3
 
 
 def _cue(app, ctx) -> str:
@@ -36,15 +46,37 @@ def _candidates(app, ctx, cue: list[float]) -> list:
     return app.memories.candidate_memories(ctx.user_id)
 
 
+def _that_time(app, ctx) -> list[str]:
+    """What Nova has on the stretch of time they named, in the order it happened."""
+    when = period(ctx.message, app.clock.today(ctx.now))
+    if when is None:
+        return []
+    start, end = app.clock.at(when.start, 0), app.clock.at(when.end + timedelta(days=1), 0)
+    dated = [(s.began, s.note) for s in app.sittings.noted(start=start, end=end, but=ctx.session_id, limit=_SITTINGS)]
+    moments = [m for m in app.memories.candidate_memories(ctx.user_id) if start <= as_utc(m.created_at) < end]
+    moments.sort(key=lambda m: m.importance_score, reverse=True)
+    dated += [(as_utc(m.created_at), m.summary) for m in moments[:_MOMENTS]]
+    if not dated:
+        return [f"You have nothing noted from {when.name}. Say so instead of guessing."]
+    return [f"{when.name}, {app.clock.day_words(at)}: {text}" for at, text in sorted(dated)]
+
+
+def _their_words(app, ctx) -> list[str]:
+    """What they said back then, for a detail nobody wrote down. Earlier questions about it are not answers."""
+    visible = app.messages.history(limit=VISIBLE_TURNS)
+    before = as_utc(visible[-1]["created_at"]) if visible else ctx.now
+    said = [r for r in app.messages.said_about(ctx.message, before, limit=_QUOTES * 3) if not asks_to_remember(r["content"])]
+    return [f'{app.clock.ago(r["created_at"], ctx.now)} they said: "{r["content"][:240]}"' for r in said[:_QUOTES]]
+
+
 def recall(app, ctx) -> list:
-    emotion = ctx.emotion_intent.primary_emotion
+    emotion, asked = ctx.emotion_intent.primary_emotion, asks_to_remember(ctx.message)
     try:
+        ctx.looking_back = [*_that_time(app, ctx), *(_their_words(app, ctx) if asked else [])]
         cue = app.embedder.embed(_cue(app, ctx))
         return recall_memories(
-            _candidates(app, ctx, cue), cue,
-            EmotionVector(valence=emotion.valence, arousal=emotion.arousal, dominant_label=emotion.primary_label),
-            ConversationMode(ctx.conversation_mode), ctx.now,
-            min_semantic=app.setting("memory", "recall_min_semantic", 0.5),
+            _candidates(app, ctx, cue), cue, EmotionVector(valence=emotion.valence, arousal=emotion.arousal),
+            min_semantic=app.setting("memory", "recall_min_semantic", 0.55), cap=_ASKED_CAP if asked else 3,
             label=lambda then: app.clock.ago(then, ctx.now))
     except Exception:              # a reply without memories is worse than one with, better than none
         logger.exception("recall failed; replying from what is always known")

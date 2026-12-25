@@ -6,8 +6,8 @@ from datetime import timedelta
 
 from api.clock import as_utc
 
-_TURNS = 14
-_CHARS = 6000
+VISIBLE_TURNS = 20
+_CHARS = 7000
 _USER_CHARS, _NOVA_CHARS = 1500, 700
 _OLD_TURNS = 6                      # how much of a *previous* sitting still counts as "just now"
 _SITTING = timedelta(hours=3)
@@ -16,7 +16,7 @@ _SITTING = timedelta(hours=3)
 def recent_history(app, ctx) -> list[dict]:
     """The latest exchanges, oldest first, as chat turns. Fewer of them once a sitting is over: the
     model treats history as the present, and yesterday's jokes are not the present."""
-    rows = [r for r in app.messages.history(limit=_TURNS) if r["content"] and not r["redacted"]]
+    rows = [r for r in app.messages.history(limit=VISIBLE_TURNS) if r["content"] and not r["redacted"]]
     if rows and ctx.now - as_utc(rows[0]["created_at"]) > _SITTING:
         rows = rows[:_OLD_TURNS]
     history, used = [], 0

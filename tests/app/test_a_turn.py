@@ -34,7 +34,7 @@ def test_it_says_how_long_it_has_been(say, model):
     say("hey")
     assert "You last spoke" not in model.last_brief
     say("hey again", days=5, session="s2")
-    assert "You last spoke earlier this week" in model.last_brief
+    assert "You last spoke on Monday" in model.last_brief
 
 
 def test_with_nothing_known_it_is_told_not_to_invent(say, model):

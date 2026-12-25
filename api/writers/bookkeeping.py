@@ -22,7 +22,7 @@ def reinforce(app, ctx) -> None:
         memory = app.memories.get_episodic(scored.memory.memory_id)
         if memory is None or cosine_similarity(reply, memory.embedding) < used_at:
             continue
-        signal = max(0.0, min(1.0, scored.effective_score))
+        signal = max(0.0, min(1.0, scored.score))
         memory.S_current = min(2.0, stronger(memory.S_current, signal))
         memory.reinforcement_count += 1
         memory.is_archived = False

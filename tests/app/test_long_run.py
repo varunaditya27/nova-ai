@@ -1,0 +1,110 @@
+"""Months and years: what still comes back, what a sitting leaves behind, and how facts stay straight."""
+from datetime import timedelta
+
+from api import sittings
+from background import consolidation_job
+from tests.app.conftest import NOON
+
+BRUNO = {"moment": {"summary": "Their dog Bruno got lost at the lake and came home by himself", "topics": ["bruno"], "importance": 2}}
+
+
+def moment(summary, importance=3):
+    return {"moment": {"summary": summary, "topics": ["t"], "importance": importance}}
+
+
+def test_what_the_message_is_about_beats_what_happened_lately(say, model):
+    say("bruno got lost at the lake but he came home by himself!", notes=BRUNO)
+    for day in range(300, 310):
+        say(f"mess lunch number {day} was bad and I felt low", days=day, session=f"s{day}",
+            notes=moment(f"Mess lunch number {day} was bad and they felt low", 5), reading={"valence": -0.6, "arousal": 0.6})
+    turn = say("Bruno got lost at the lake again", days=311, session="z", reading={"valence": -0.6, "arousal": 0.6})
+    assert "Bruno" in turn.recalled_memories[0].memory.summary
+    assert "months ago, in December" in model.last_brief
+
+
+def test_asking_about_a_stretch_of_time(say, model, nova):
+    say("we lost the robotics final", notes=moment("They lost the robotics final"))
+    say("I got the scholarship!!", days=60, session="s2", notes=moment("They got the scholarship"))
+    say("how was my december?", days=70, session="s3")                    # it is March; December is last year's
+    assert "They lost the robotics final" in model.last_brief.split("asking about the past")[1]
+    assert "scholarship" not in model.last_brief.split("asking about the past")[1].split("What you have")[0]
+    say("what did we talk about last august?", days=71, session="s4")
+    assert "nothing noted from August" in model.last_brief
+
+
+def test_a_detail_nobody_noted_is_found_in_their_own_words(say, model):
+    say("the physio is called Dr. Shenoy, clinic near Malleshwaram circle")
+    for day in range(1, 14):
+        say(f"day {day} was fine", days=day, session=f"s{day}")
+    say("what was the name of my physio again?", days=40, session="y")
+    assert "Dr. Shenoy" in model.last_brief
+    say("what was the name of my physio?", days=80, session="z")
+    assert model.last_brief.count("what was the name of my physio again") == 0, "an old question is not an answer"
+
+
+def _talk(say, day, session, turns, about="graphs"):
+    for n in range(turns):
+        say(f"message {n} about {about}", days=day, minutes=n, session=session)
+
+
+def test_the_next_conversation_picks_up_where_the_last_one_stopped(say, model, nova):
+    _talk(say, 0, "s1", 4)
+    model.written = "They were stuck on Dijkstra and wanted to try it again tomorrow."
+    assert sittings.run(nova, now=NOON + timedelta(minutes=10)) == {"noted": 0}, "they are still talking"
+    assert sittings.run(nova, now=NOON + timedelta(hours=1)) == {"noted": 1}
+    assert sittings.run(nova, now=NOON + timedelta(hours=2)) == {"noted": 0}, "once is enough"
+    say("hey", days=1, session="s2")
+    assert "yesterday: They were stuck on Dijkstra" in model.last_brief
+
+
+def test_hello_and_goodnight_are_not_worth_a_note(say, model, nova):
+    say("hey")
+    assert sittings.run(nova, now=NOON + timedelta(hours=1)) == {"noted": 0}
+
+
+def test_a_long_sitting_does_not_lose_its_beginning(say, model):
+    model.written = "It began with the rent and the landlord."
+    _talk(say, 0, "s1", 24)
+    assert "It began with the rent" in model.last_brief
+    _, history, _ = model.asked("reply")[-1]
+    assert len(history) <= 20
+    log = [prompt for _, _, prompt in model.asked("log")]
+    assert 1 <= len(log) <= 3 and "The log entry so far" in log[-1]
+
+
+def test_a_forgotten_message_leaves_the_log_too(say, model, nova, client):
+    _talk(say, 0, "s1", 4, about="the secret loan")
+    model.written = "They told Nova about the secret loan."
+    sittings.run(nova, now=NOON + timedelta(hours=1))
+    client.delete(f"/messages/{client.get('/messages').json()[1]['message_id']}")
+    say("hey", days=1, session="s2")
+    assert "secret loan." not in model.last_brief
+    model.written = "They talked about something else."
+    assert sittings.run(nova, now=NOON + timedelta(hours=2)) == {"noted": 1}, "written again from what is left"
+
+
+def test_an_old_fact_can_still_change(say, model, nova):
+    say("I play the violin", notes={"facts": ["Plays the violin"]})
+    say("facts", days=1, notes={"facts": [f"Thing{n} owner{n} item{n}" for n in range(40)]})
+    say("I sold my violin, I don't play the violin any more", days=300, session="s2")
+    _, _, prompt = model.asked("notes")[-1]
+    assert "Plays the violin" in prompt
+
+
+def test_somebody_they_are_talking_about_comes_with_more_than_the_latest_note(say, model):
+    for day, note in enumerate(["Lives in Pune", "Is allergic to cats", "Got a new job"]):
+        say(f"Meera news {day}", days=day, notes={"people": [{"name": "Meera", "relationship": "family", "note": note}]})
+    say("what should I get Meera for her birthday?", days=5, session="s2")
+    assert "Lives in Pune; Is allergic to cats; Got a new job" in model.last_brief
+    say("hey", days=6, session="s3")
+    assert "Is allergic to cats" not in model.last_brief
+
+
+def test_facts_that_contradict_or_repeat_are_settled(say, nova, model):
+    say("a", notes={"facts": ["Eats only vegetarian food at home"]})
+    say("b", days=20, session="s2", notes={"facts": ["Eats chicken and vegetarian food at home"]})
+    for day in (21, 22, 23):
+        say("c", days=day, notes=moment(f"Something entirely different {day * 7}"))
+    model.verdict = "replaced"
+    assert consolidation_job.run(nova, NOON + timedelta(days=40))["tidied"] == 1
+    assert [f.statement for f in nova.memories.active_semantic(nova.default_user_id)] == ["Eats chicken and vegetarian food at home"]

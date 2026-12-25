@@ -45,7 +45,7 @@ llm:
       timeout_seconds: 120      # a hung model must fail the call (every caller degrades), not pin a worker thread
 
 memory:
-  recall_min_semantic: 0.5        # cosine floor for recall; tuned against nomic-embed-text
+  recall_min_semantic: 0.55        # cosine floor for recall; tuned against nomic-embed-text
   reinforcement_similarity: 0.6   # how close a reply must be to a memory to count as using it
 
 safety:

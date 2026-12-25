@@ -1,10 +1,28 @@
-"""Sittings: one row per stretch of conversation."""
+"""Sittings: one row per stretch of conversation, with Nova's note of what it was about."""
 from __future__ import annotations
 
+from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import datetime
+from typing import Optional
 
 import infra.db.models as m
 from infra.db.engine import session_scope
+
+
+@dataclass(frozen=True)
+class Sitting:
+    key: str
+    turns: int
+    began: datetime
+    ended: datetime
+    note: str
+    noted_through: int
+
+
+def _sitting(row) -> Sitting:
+    return Sitting(row.session_key, row.turn_count, row.created_at, row.last_delivered_at or row.created_at,
+                   row.note, row.noted_through)
 
 
 def touch_session(session_factory, user_id, session_key: str, now: datetime) -> None:
@@ -22,3 +40,42 @@ def all_sessions(session_factory, user_id) -> list[tuple[str, int]]:
     with session_scope(session_factory) as s:
         rows = s.query(m.Session).filter_by(user_id=str(user_id)).order_by(m.Session.id).all()
         return [(r.session_key, r.turn_count) for r in rows]
+
+
+class Sittings:
+    def __init__(self, session_factory, user_id) -> None:
+        self._sf, self._uid = session_factory, str(user_id)
+
+    def _rows(self, s):
+        return s.query(m.Session).filter_by(user_id=self._uid)
+
+    def get(self, key: str) -> Optional[Sitting]:
+        with session_scope(self._sf) as s:
+            row = self._rows(s).filter_by(session_key=key).one_or_none()
+            return _sitting(row) if row is not None else None
+
+    def noted(self, *, start: Optional[datetime] = None, end: Optional[datetime] = None, but: str = "",
+              limit: int = 3) -> list[Sitting]:
+        """The latest sittings that have a note, newest first."""
+        with session_scope(self._sf) as s:
+            q = self._rows(s).filter(m.Session.note != "", m.Session.session_key != but)
+            if start is not None:
+                q = q.filter(m.Session.last_delivered_at >= start)
+            if end is not None:
+                q = q.filter(m.Session.created_at <= end)
+            return [_sitting(r) for r in q.order_by(m.Session.last_delivered_at.desc()).limit(limit)]
+
+    def ended_since(self, after: datetime, before: datetime) -> list[Sitting]:
+        with session_scope(self._sf) as s:
+            q = self._rows(s).filter(m.Session.last_delivered_at >= after, m.Session.last_delivered_at < before)
+            return [_sitting(r) for r in q.order_by(m.Session.last_delivered_at)]
+
+    def write(self, key: str, note: str, noted_through: int) -> None:
+        with session_scope(self._sf) as s:
+            self._rows(s).filter_by(session_key=key).update({"note": note, "noted_through": noted_through})
+
+    def unwrite(self, keys: Iterable[str]) -> int:
+        """Something in these was forgotten: the note goes, and is written again from what is left."""
+        with session_scope(self._sf) as s:
+            q = self._rows(s).filter(m.Session.session_key.in_(list(keys)), m.Session.note != "")
+            return q.update({"note": "", "noted_through": 0}, synchronize_session=False)

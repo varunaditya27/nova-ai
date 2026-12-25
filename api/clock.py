@@ -14,6 +14,9 @@ _PART_OF_DAY = {"late_night": "late at night", "early_morning": "early morning",
                 "afternoon": "afternoon", "evening": "evening", "night": "night"}
 
 
+_ORDINAL = {1: "st", 2: "nd", 3: "rd"}
+
+
 def as_utc(moment: datetime | None) -> datetime | None:
     """SQLite drops tzinfo on the way back; stored values are always UTC."""
     if moment is None:
@@ -51,8 +54,12 @@ class Clock:
         return f"{now:%A} {_PART_OF_DAY.get(self.band(moment), '')}, {now.day} {now:%B %Y}".replace(" ,", ",")
 
     def ago(self, then: datetime, now: datetime) -> str:
-        """"yesterday", "a few weeks ago"."""
+        """"yesterday", "on Tuesday", "eight months ago, in April"."""
         return make_fuzzy_labeler(as_utc(now), self.offset_hours(now))(as_utc(then))
+
+    def day_words(self, moment: datetime) -> str:
+        day = self.local(moment)
+        return f"{day:%A} the {day.day}{_ORDINAL.get(day.day if day.day in (11, 12, 13) else day.day % 10, 'th')}"
 
     def calendar(self, moment: datetime | None = None, days: int = 10) -> str:
         """The next days with their weekdays, so "on Wednesday" can be resolved without arithmetic."""

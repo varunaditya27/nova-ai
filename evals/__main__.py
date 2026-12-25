@@ -1,12 +1,12 @@
-"""``python -m evals [reading] [keeping] [talking]``: how the real model does. See README.md."""
+"""``python -m evals [recall] [reading] [keeping] [talking] [years]``: how the real model does. See README.md."""
 from __future__ import annotations
 
 import sys
 import time
 
-from evals import keeping, reading, talking
+from evals import keeping, reading, recall, talking, years
 
-SUITES = {"reading": reading, "keeping": keeping, "talking": talking}
+SUITES = {"recall": recall, "reading": reading, "keeping": keeping, "talking": talking, "years": years}
 
 
 def main(names: list[str]) -> int:

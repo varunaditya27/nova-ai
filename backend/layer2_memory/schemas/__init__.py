@@ -27,7 +27,7 @@ from .enums import (
 from .episodic import EpisodicMemory, RecallEvent
 from .fce import EpisodicCluster
 from .identity import BeliefUpdateEvent, IdentityContradiction, IdentityEvidence, IdentityMemory
-from .recall import Memory, ScoredMemory
+from .recall import ScoredMemory
 from .semantic import SemanticMemory
 from .uwm import (
     CommunicationModel,
@@ -60,7 +60,6 @@ __all__ = [
     "ImportanceCategory",
     "LifeContext",
     "LifeSituation",
-    "Memory",
     "PersonNode",
     "PsychologicalModel",
     "RecallEvent",

@@ -1,56 +1,46 @@
-"""The Memory Arbiter — which memories come to mind (architecture doc §11).
+"""The Memory Arbiter — which moments come to mind (architecture doc §8, §11).
 
-Scores every candidate on the four recall signals, gates it by conversation mode, weighs it by how
-strong the memory still is, and returns at most three. Runs after Layer 3, so mood-congruent recall
-matches the feeling in *this* message. An empty list is a real answer: the reply brief then tells the
-model that nothing relevant is known, which is the confabulation guard.
+What the message is about decides. Mood, how strong the memory still is and how much it mattered only
+settle near-ties. (They used to be 60% of the score. On a year of memories the right one came first for 16
+of 30 cues; ordered by meaning it does for 28. ``python -m evals recall`` measures it.)
+
+An empty list is a real answer: the reply brief then says that nothing relevant is known, which is the
+confabulation guard.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from datetime import datetime
 
-from . import competitive_recall, context_gate, recall_scorer
-from .schemas import ConversationMode, EmotionVector, Memory, ScoredMemory
+from .embedding import cosine_similarity
+from .schemas import EmotionVector, EpisodicMemory, ScoredMemory
 
-# Mood-congruent bypass (§18.3): a distressed user may be reminded of a closely matching past
-# distress even without topical overlap — but only on a near-exact emotional match.
-_DISTRESS_VALENCE = -0.3
-_EMOTIONAL_MATCH = 0.85
-_BYPASS_FLOOR = 0.4          # and never something with nothing at all to do with the message
-# A faded memory comes back only when the message is unmistakably about it.
-STRONG_CUE = 0.72
+MAX_RECALL = 3               # more than this feels like being watched (§8.6)
+_MARGIN = 0.12               # a memory this much further off than the best one is about something else
+_FADED = 0.05                # what has faded needs a slightly plainer cue
+_MOOD, _STRENGTH, _WEIGHT = 0.06, 0.03, 0.03
+_CALM = 0.2                  # below this there is no mood to match
 
 
-def _relevant(components: dict, emotion: EmotionVector, min_semantic: float, archived: bool) -> bool:
-    """Three of the four recall signals are query-independent, so without a semantic floor the
-    user's "most important" memories surface for any message, even "hey"."""
-    semantic = components["semantic"]
-    if archived:
-        return semantic >= max(STRONG_CUE, min_semantic)
-    if semantic >= min_semantic:
-        return True
-    return (emotion.valence <= _DISTRESS_VALENCE and components["emotional"] >= _EMOTIONAL_MATCH
-            and semantic >= _BYPASS_FLOOR)
+def same_mood(memory: EmotionVector, now: EmotionVector) -> float:
+    """Mood-congruent recall: 1 for the same feeling, falling to 0; nothing when they feel nothing much."""
+    distance = (memory.valence - now.valence) ** 2 + (memory.arousal - now.arousal) ** 2
+    return math.exp(-2.0 * distance) * max(0.0, min(1.0, (abs(now.valence) - _CALM) / (1 - _CALM)))
 
 
-def recall_memories(
-    candidates: list[Memory], query_embedding: list[float], emotion: EmotionVector,
-    mode: ConversationMode, now: datetime, *, min_semantic: float,
-    label: Callable[[datetime], str],
-) -> list[ScoredMemory]:
-    """The memories worth having in mind for this message, best first (§11.2, cap in §8.6)."""
-    scored: list[ScoredMemory] = []
+def recall_memories(candidates: list[EpisodicMemory], cue: list[float], emotion: EmotionVector, *,
+                    min_semantic: float, label: Callable[[datetime], str], cap: int = MAX_RECALL) -> list[ScoredMemory]:
+    """The moments worth having in mind for this message, best first."""
+    found = []
     for memory in candidates:
-        score, components = recall_scorer.score_memory(memory, query_embedding, emotion, now)
-        archived = getattr(memory, "is_archived", False)
-        if not _relevant(components, emotion, min_semantic, archived):
+        about = cosine_similarity(memory.embedding, cue)
+        if about < min_semantic + (_FADED if memory.is_archived else 0.0):
             continue
-        gate = context_gate.gate_value(mode, context_gate.memory_gate_kind(memory))
-        strength = max(memory.S_current, STRONG_CUE) if archived else memory.S_current
-        scored.append(ScoredMemory(
-            memory=memory, recall_score=score, gate_value=gate, components=components,
-            effective_score=competitive_recall.effective_score(score, strength, gate),
-            fuzzy_temporal_label=label(memory.created_at) if memory.created_at else ""))
-    return competitive_recall.select_recall(scored)
+        score = (about + _MOOD * same_mood(memory.emotion_vector, emotion)
+                 + _STRENGTH * min(1.0, memory.S_current) + _WEIGHT * memory.importance_score)
+        found.append(ScoredMemory(memory=memory, similarity=about, score=score,
+                                  fuzzy_temporal_label=label(memory.created_at) if memory.created_at else ""))
+    found.sort(key=lambda s: s.score, reverse=True)
+    return [s for s in found[:cap] if s.score >= found[0].score - _MARGIN]

@@ -17,6 +17,7 @@ from infra.db.onboarding_store import PostgresOnboardingStore
 from infra.db.proactive_store import PostgresProactiveQueue
 from infra.db.relationship_store import PostgresRelationshipStore
 from infra.db.safety_store import PostgresSafetyLog
+from infra.db.session_store import Sittings
 from infra.db.settings_store import PostgresSettings
 from infra.db.social_store import PostgresSocialStore
 from infra.db.thread_store import PostgresThreadStore
@@ -54,6 +55,7 @@ class AppState:
     jobs: PostgresJobStore = field(init=False)
     settings: PostgresSettings = field(init=False)
     records: PostgresToolRecords = field(init=False)
+    sittings: Sittings = field(init=False)
 
     def __post_init__(self) -> None:
         sf, uid = self.session_factory, self.default_user_id
@@ -73,6 +75,7 @@ class AppState:
         self.jobs = PostgresJobStore(sf, uid)
         self.settings = PostgresSettings(sf, uid)
         self.records = PostgresToolRecords(sf, uid)
+        self.sittings = Sittings(sf, uid)
 
     def setting(self, section: str, key: str, default):
         return (self.config.get(section) or {}).get(key, default)

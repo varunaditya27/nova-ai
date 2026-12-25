@@ -177,25 +177,16 @@ def test_no_anomaly_for_typical_message():
 
 
 # ── Fuzzy temporal labeling (§3.6) ──────────────────────────────────────────
-@pytest.mark.parametrize(
-    "delta,expected_substr",
-    [
-        (timedelta(minutes=5), "a moment ago"),
-        (timedelta(hours=2), "earlier today"),
-        (timedelta(days=2), "a couple of days ago"),
-        (timedelta(days=5), "earlier this week"),
-        (timedelta(days=10), "about a week ago"),
-        (timedelta(days=20), "a few weeks ago"),
-        (timedelta(days=45), "last month"),
-        (timedelta(days=90), "a couple of months ago"),
-        (timedelta(days=180), "a while back"),
-        (timedelta(days=500), "about a year ago"),
-    ],
-)
-def test_fuzzy_label_buckets(delta, expected_substr):
-    now = datetime(2026, 6, 26, 15, 0, 0)
-    labeler = tr.make_fuzzy_labeler(now)
-    assert labeler(now - delta) == expected_substr
+@pytest.mark.parametrize("delta,words", [
+    (timedelta(minutes=5), "a moment ago"), (timedelta(hours=2), "earlier today"), (timedelta(hours=30), "yesterday"),
+    (timedelta(days=2), "on Wednesday"), (timedelta(days=5), "on Sunday"), (timedelta(days=8), "about a week ago"),
+    (timedelta(days=20), "three weeks ago"), (timedelta(days=40), "about a month ago"),
+    (timedelta(days=50), "last month, in May"), (timedelta(days=90), "three months ago, in March"),
+    (timedelta(days=300), "ten months ago, in August"), (timedelta(days=500), "a year ago, in February 2025"),
+    (timedelta(days=900), "2 years ago, in January 2024")])
+def test_time_is_said_the_way_a_person_would(delta, words):
+    now = datetime(2026, 6, 26, 15, 0, 0)                 # a Friday
+    assert tr.make_fuzzy_labeler(now)(now - delta) == words
 
 
 def test_fuzzy_label_same_day_boundary_applies_timezone_offset():
@@ -210,20 +201,6 @@ def test_fuzzy_label_same_day_boundary_applies_timezone_offset():
 
     assert utc_labeler(ts) == "earlier today"     # same UTC calendar date
     assert ist_labeler(ts) == "yesterday"         # different IST calendar date
-
-
-def test_fuzzy_label_eight_to_fourteen_months_uses_month_name():
-    now = datetime(2026, 6, 26, 15, 0, 0)
-    labeler = tr.make_fuzzy_labeler(now)
-    label = labeler(now - timedelta(days=300))  # ~10 months → "back in <Month>"
-    assert label.startswith("back in")
-
-
-def test_fuzzy_label_two_years_uses_year():
-    now = datetime(2026, 6, 26, 15, 0, 0)
-    labeler = tr.make_fuzzy_labeler(now)
-    target = now - timedelta(days=900)  # ~2.5 years
-    assert labeler(target) == f"back in {target.year}"
 
 
 def test_fuzzy_label_future_timestamp_is_clamped():

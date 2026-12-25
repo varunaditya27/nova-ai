@@ -107,6 +107,11 @@ def _from_story(app, ids: set[str]) -> int:
     return len(gone)
 
 
+def _from_log(app, ids: set[str]) -> int:
+    """The note of a sitting it was said in goes; the job writes it again from what is left."""
+    return app.sittings.unwrite({row["session_key"] for i in ids if (row := app.messages.get(i))})
+
+
 def forget_sources(app, message_ids: Iterable[str], keep_memory: str = "") -> int:
     """The messages, the replies to them, and every note taken from them. Returns how many places."""
     ids = {i for i in message_ids if i}
@@ -114,4 +119,5 @@ def forget_sources(app, message_ids: Iterable[str], keep_memory: str = "") -> in
         return 0
     said = {row["content"] for i in ids if (row := app.messages.get(i))}
     return (_from_memory(app, ids, keep_memory) + _from_world(app, ids) + _from_people(app, ids)
-            + _from_plans(app, ids, said) + _from_story(app, ids) + app.messages.redact_exchange(ids, REDACTED))
+            + _from_plans(app, ids, said) + _from_story(app, ids) + _from_log(app, ids)
+            + app.messages.redact_exchange(ids, REDACTED))
