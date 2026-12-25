@@ -2,10 +2,11 @@
 
 import { Mark } from "@/components/ui/Mark";
 import { useAwake } from "@/lib/hooks/useHealth";
+import { whyResting } from "@/lib/voice";
 
 /** Whether Nova can be reached right now — in plain words, so a failure never reads as a mystery. */
 export function Pulse() {
-  const { awake, checking } = useAwake();
+  const { awake, checking, ready } = useAwake();
   if (checking)
     return (
       <p className="text-[length:var(--text-small)] text-mute">Waking up…</p>
@@ -19,7 +20,7 @@ export function Pulse() {
       <span>
         {awake
           ? "I’m here."
-          : "I’m resting. Your words are safe; try again in a moment."}
+          : whyResting(ready)}
       </span>
     </p>
   );

@@ -1,10 +1,7 @@
-/** Plain names for Nova's tools — the UI never shows `web_search` or `create_reminder`. */
+/** Plain names for Nova's tools — the UI never shows `reminders.create`. */
 const TOOL_NAMES: Record<string, string> = {
-  calendar: "Calendar",
   reminders: "Reminder",
-  email: "Email",
   notes: "Note",
-  web_search: "Web search",
 };
 
 export function toolName(tool: string): string {
@@ -12,18 +9,13 @@ export function toolName(tool: string): string {
 }
 
 const OPERATIONS: Record<string, string> = {
-  create_reminder: "set a reminder",
-  complete_reminder: "mark a reminder done",
-  create_event: "add an event",
-  delete_event: "remove an event",
-  find_free_time: "look for free time",
-  draft: "draft an email",
-  send: "send an email",
-  create_note: "write a note",
-  search: "search the web",
+  create: "added",
+  complete: "ticked off",
+  delete: "removed",
+  clear: "cleared",
 };
 
-/** "set a reminder", "draft an email" — what Nova did, as a verb phrase. */
+/** "Reminder · added": what Nova did, in a word. */
 export function operationPhrase(operation: string): string {
   return OPERATIONS[operation] ?? operation.replace(/_/g, " ");
 }

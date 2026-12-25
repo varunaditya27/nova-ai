@@ -16,7 +16,7 @@ import {
 const ROWS: { title: string; body: string; specimen: ReactNode }[] = [
   {
     title: "It remembers what matters",
-    body: "Not every word. The news, the worries and the plans worth keeping. You can read all of it on the Memory page, and ask Nova to forget any of it.",
+    body: "Not every word. The news, the worries and the plans worth keeping. You can read all of it on the Memory page, put it right, or have Nova forget it.",
     specimen: <MemorySpecimen />,
   },
   {
@@ -31,7 +31,7 @@ const ROWS: { title: string; body: string; specimen: ReactNode }[] = [
   },
   {
     title: "It keeps your story",
-    body: "Each week becomes a short chapter, written from what you shared. Months later you can read how things actually went, not just how you remember them.",
+    body: "Every week gets a page, and the big turns in your life start a new chapter. Months later you can read how things actually went, not just how you remember them.",
     specimen: <StorySpecimen />,
   },
   {
@@ -40,8 +40,8 @@ const ROWS: { title: string; body: string; specimen: ReactNode }[] = [
     specimen: <PeopleSpecimen />,
   },
   {
-    title: "It does errands, with your say-so",
-    body: "Reminders, calendar events, notes. Nova always asks first, tells you whether it can be undone, and keeps a record of what it did.",
+    title: "It holds things for you",
+    body: "Say “remind me” or “take a note” and it’s kept. Reminders arrive in the conversation, on time. Everything can be undone, and there’s a record of what it did.",
     specimen: <ErrandSpecimen />,
   },
 ];

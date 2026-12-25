@@ -1,152 +1,166 @@
-export type Chore = { name: string; title: string; what: string; when: string };
+/** Nova's background housekeeping, in plain words. `name` is the backend job id (background/jobs.py). */
+export type Chore = {
+  name: string;
+  title: string;
+  what: string;
+  /** What came of it, in a sentence. */
+  tell: (result: Record<string, unknown>) => string;
+};
 
-/** Nova's background housekeeping, in plain words. `name` is the backend job id. */
+const n = (v: unknown) => (typeof v === "number" ? v : 0);
+const count = (v: unknown, one: string, many: string) => `${n(v)} ${n(v) === 1 ? one : many}`;
+const sentence = (parts: (string | false)[], otherwise: string) => {
+  const said = parts.filter(Boolean).join(", ");
+  return said ? `${said.charAt(0).toUpperCase()}${said.slice(1)}.` : otherwise;
+};
+
+/** Why nothing was sent. The keys are the reasons Layer 6's timing gate gives. */
+const HELD_BACK: Record<string, string> = {
+  "nothing due": "Nothing worth bringing up right now.",
+  "still getting to know each other": "Still getting to know you, so I’m staying quiet for now.",
+  late_night_block: "Something is waiting, but not at this hour.",
+  active_session: "We’re talking already.",
+  daily_cap_reached: "I’ve written to you once today. That’s enough.",
+  min_gap_not_met: "I wrote recently. I’ll give it a rest.",
+  post_crisis_sensitivity: "Giving you some quiet after a hard moment.",
+  relationship_too_new: "Too soon. We’ve only just met.",
+  user_quiet_period: "You asked for quiet, so I’m keeping it.",
+  user_disabled_all_proactive: "You’ve asked me not to write first, so I won’t.",
+};
+
 export const CHORES: Chore[] = [
   {
     name: "memory_consolidation",
     title: "Tidy memories",
-    what: "I let small details fade, merge similar memories, and write down what stays true about you.",
-    when: "Every couple of hours",
+    what: "I let small details fade, and when the same thing keeps coming up I write it down as something I know.",
+    tell: (r) =>
+      sentence(
+        [
+          n(r.faded) > 0 && `${count(r.faded, "small memory has", "small memories have")} faded`,
+          n(r.expired) > 0 && `${count(r.expired, "memory", "memories")} let go, on the date you set`,
+          n(r.patterns) > 0 && `${count(r.patterns, "thing", "things")} I now simply know`,
+        ],
+        "Everything was already in order.",
+      ),
   },
   {
     name: "proactive_check",
-    title: "Decide what to bring up",
-    what: "I work out whether there’s something worth reaching out about, and when.",
-    when: "Every half hour",
+    title: "Decide whether to write to you",
+    what: "I work out whether there’s something worth bringing up, and whether now is a decent time.",
+    tell: (r) =>
+      n(r.sent) > 0
+        ? "I wrote to you. It’s in our conversation."
+        : (HELD_BACK[String(r.reason)] ?? "Something is waiting for a better moment."),
+  },
+  {
+    name: "reminders",
+    title: "Say your reminders",
+    what: "I check whether anything you asked to be reminded about has come due.",
+    tell: (r) => (n(r.said) > 0 ? `Said ${count(r.said, "reminder", "reminders")}.` : "Nothing due."),
   },
   {
     name: "longitudinal_summary",
-    title: "Write this week’s chapter",
-    what: "I write up the week as a short chapter for Our story.",
-    when: "Weekly",
+    title: "Write up the week",
+    what: "Once a week is over, I write a short account of it for Our story.",
+    tell: (r) =>
+      r.written
+        ? "Last week is written up in Our story."
+        : r.reason === "already written"
+          ? "Last week is already written up."
+          : "We didn’t talk last week, so there’s nothing to write.",
   },
   {
     name: "narrative_arc",
-    title: "Update the story so far",
-    what: "I rebuild the current chapter of your life from what has happened.",
-    when: "Weekly",
+    title: "Write the chapter you’re in",
+    what: "I go back over what has happened and write the current chapter of your life again.",
+    tell: (r) =>
+      n(r.chapters) > 0
+        ? `Your story has ${count(r.chapters, "chapter", "chapters")} so far.`
+        : "There’s nothing to write from yet.",
+  },
+  {
+    name: "life_calendar",
+    title: "Keep the anniversaries",
+    what: "I keep track of milestones and anniversaries, and write a look-back when one comes round.",
+    tell: (r) =>
+      n(r.retrospectives) > 0
+        ? `Wrote ${count(r.retrospectives, "look-back", "look-backs")}. See Our story.`
+        : `Watching ${count(r.entries, "date", "dates")}. None are due.`,
+  },
+  {
+    name: "distress_gap",
+    title: "Notice when you go quiet",
+    what: "If you left after a hard conversation and haven’t been back, I plan a gentle check-in.",
+    tell: (r) => (r.queued ? "I’ll check in on you soon." : "No need right now."),
+  },
+  {
+    name: "goal_staleness",
+    title: "Look over your goals",
+    what: "Goals nobody has mentioned in a long while quietly step aside. Mention one and it’s back.",
+    tell: (r) =>
+      sentence(
+        [`Looked over ${count(r.scanned, "goal", "goals")}`, n(r.changed) > 0 && `${n(r.changed)} moved`],
+        "No goals to look over.",
+      ),
   },
   {
     name: "pattern_detection",
     title: "Spot patterns in your days",
-    what: "I look for things that keep repeating: when you’re stressed, what helps.",
-    when: "Weekly",
+    what: "I look for things that keep repeating: which days are hard, what comes before a good one.",
+    tell: (r) =>
+      n(r.patterns) > 0
+        ? `I see ${count(r.patterns, "pattern", "patterns")}, ${n(r.new_patterns)} of them new.`
+        : "Nothing clear enough to call a pattern.",
   },
   {
     name: "social_pattern_detection",
     title: "Spot patterns with your people",
-    what: "I look for repeating themes in your relationships.",
-    when: "Weekly",
-  },
-  {
-    name: "goal_staleness",
-    title: "Check on stalled goals",
-    what: "I notice goals you haven’t mentioned in a while and mark them as slipping.",
-    when: "Weekly",
+    what: "I look for themes that repeat in your relationships.",
+    tell: (r) =>
+      n(r.patterns) > 0
+        ? `I see ${count(r.patterns, "pattern", "patterns")}. Look under People.`
+        : "Nothing clear enough to call a pattern.",
   },
   {
     name: "dependency_monitor",
     title: "Check the balance",
-    what: "I make sure I’m a help in your life rather than something you lean on too heavily.",
-    when: "Weekly",
+    what: "I make sure I’m a help in your life and not a stand-in for the people in it.",
+    tell: (r) =>
+      r.tier === "healthy"
+        ? "All well."
+        : "You may be leaning on me a lot. I’ll nudge you toward your people a little more.",
   },
   {
-    name: "life_calendar",
-    title: "Update milestones and look-backs",
-    what: "I mark anniversaries and moments, and write look-backs when they come due.",
-    when: "Daily",
-  },
-  {
-    name: "distress_gap",
-    title: "Check in after hard days",
-    what: "If you had a rough patch and then went quiet, I line up a gentle check-in.",
-    when: "Daily",
+    name: "index_rebuild",
+    title: "Reshelve memories",
+    what: "I make sure every memory can be found quickly.",
+    tell: (r) =>
+      r.connected === false
+        ? "The fast index isn’t running, so finding memories takes a little longer. Nothing is missing."
+        : n(r.indexed) > 0
+          ? `Reshelved ${count(r.indexed, "memory", "memories")}.`
+          : "Every memory is on its shelf.",
   },
   {
     name: "integrity_check",
     title: "Verify nothing was altered",
     what: "I check that my records haven’t been tampered with.",
-    when: "Daily",
+    tell: (r) =>
+      r.status === "INTACT"
+        ? "Everything checks out: nothing was altered."
+        : "Something doesn’t add up. Open Privacy to look closer.",
   },
 ];
 
-const LABELS: Record<string, string> = {
-  swept: "Memories reviewed",
-  deleted: "Faded away",
-  archived: "Set aside",
-  clusters_detected: "Themes found",
-  semantic_memories_created: "Lessons written down",
-  episodes_consolidated: "Memories merged",
-  episodes: "Memories looked at",
-  sessions: "Conversations looked at",
-  patterns: "Patterns found",
-  new_patterns: "New patterns",
-  nodes: "People considered",
-  events: "Events looked at",
-  chapters: "Chapters",
-  life_events: "Life events found",
-  entries: "Dates tracked",
-  fired: "Dates that came due",
-  retrospectives: "Look-backs written",
-  scanned: "Goals checked",
-  changed: "Goals updated",
-  episodes_scanned: "Memories checked",
-  queued: "Check-in queued",
-  score: "Reliance level",
-  trend: "Direction",
-  tier: "Overall",
-};
-
-const SKIPS: Record<string, string> = {
-  cold_start_active:
-    "Skipped. I’m still getting to know you, so I’m staying quiet for now.",
-};
-
-const HIDDEN = new Set([
-  "summary_id",
-  "new_semantic_summaries",
-  "changes",
-  "dominant_signals",
-]);
-
-function plainValue(key: string, v: unknown): string {
-  if (typeof v === "boolean") return v ? "Yes" : "No";
-  if (key === "tier" && typeof v === "string")
-    return v === "healthy" ? "Healthy" : v.replace(/_/g, " ");
-  if (typeof v === "number")
-    return Number.isInteger(v) ? String(v) : v.toFixed(2);
-  return String(v).replace(/_/g, " ");
+/** The backend records `{error: true}` when a job failed on its own schedule. */
+export function outcome(chore: Chore, result: Record<string, unknown>): string {
+  return result.error ? "That didn’t work last time. I’ll try again within the hour." : chore.tell(result);
 }
 
-/** A job's raw result as plain rows. Unknown keys are tidied, never shown as code. */
-export function describeResult(
-  result: Record<string, unknown>,
-): { label: string; value: string }[] {
-  if (typeof result.skipped === "string")
-    return [
-      {
-        label: "Result",
-        value:
-          SKIPS[result.skipped] ??
-          `Skipped — ${result.skipped.replace(/_/g, " ")}.`,
-      },
-    ];
-  if (typeof result.status === "string") {
-    const ok = result.status === "INTACT";
-    return [
-      {
-        label: "Result",
-        value: ok
-          ? "Everything checks out — nothing was altered."
-          : "Something doesn’t add up. Open Privacy to look closer.",
-      },
-    ];
-  }
-  return Object.entries(result)
-    .filter(([k, v]) => !HIDDEN.has(k) && v !== null && typeof v !== "object")
-    .map(([k, v]) => ({
-      label:
-        LABELS[k] ?? k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()),
-      value: plainValue(k, v),
-    }));
+/** "every minute", "every 6 hours", "once a week". */
+export function howOften(minutes: number): string {
+  if (minutes >= 7 * 1440) return "once a week";
+  if (minutes >= 1440) return "once a day";
+  if (minutes >= 60) return minutes === 60 ? "every hour" : `every ${Math.round(minutes / 60)} hours`;
+  return minutes === 1 ? "every minute" : `every ${minutes} minutes`;
 }

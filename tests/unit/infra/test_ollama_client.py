@@ -33,3 +33,16 @@ def test_embed_returns_one_vector_per_text(mocker):
     client = OllamaClient(model="nomic-embed-text", base_url="http://ollama:11434")
     vecs = client.embed(["a", "b"])
     assert vecs == [[0.1, 0.2], [0.3, 0.4]]
+
+
+@pytest.mark.parametrize("model,pulled,trouble", [
+    ("qwen2.5:7b", ["qwen2.5:7b"], None), ("nomic-embed-text", ["nomic-embed-text:latest"], None),
+    ("qwen2.5:7b", ["llama3:8b"], "missing")])
+def test_says_when_the_model_was_never_pulled(mocker, model, pulled, trouble):
+    sdk = mocker.patch("infra.llm.ollama_client.ollama")
+    sdk.Client.return_value.list.return_value.models = [mocker.Mock(model=m) for m in pulled]
+    assert OllamaClient(model=model, base_url="http://ollama:11434").trouble() == trouble
+
+
+def test_says_when_ollama_is_not_running():
+    assert OllamaClient(model="m", base_url="http://127.0.0.1:9", timeout=2).trouble() == "unreachable"

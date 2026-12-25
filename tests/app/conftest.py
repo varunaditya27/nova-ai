@@ -62,6 +62,11 @@ class ScriptedModel:
             return self.written
         return "not json" if answer[question] is None else json.dumps(answer[question])
 
+    model = "scripted"
+
+    def trouble(self):
+        return "unreachable" if self.down else None
+
     def embed(self, texts):
         if self.down:
             raise ModelDown("connection refused")

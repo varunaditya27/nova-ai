@@ -7,9 +7,10 @@ import {
   getGoal,
   getGoals,
   getOnboarding,
-  getProactive,
+  getNovaFirst,
   getRelationship,
   getSessions,
+  reachMilestone,
   updateGoal,
 } from "@/lib/api/client";
 
@@ -56,8 +57,19 @@ export function useRelationship() {
   return useQuery({ queryKey: ["relationship"], queryFn: getRelationship });
 }
 
-export function useProactive() {
-  return useQuery({ queryKey: ["proactive"], queryFn: () => getProactive(8) });
+export function useWaitingForYou() {
+  return useQuery({ queryKey: ["nova-first"], queryFn: getNovaFirst });
+}
+
+export function useReachMilestone() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { goalId: string; milestoneId: string }) => reachMilestone(v.goalId, v.milestoneId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["goals"] });
+      qc.invalidateQueries({ queryKey: ["goal"] });
+    },
+  });
 }
 
 export function useOnboarding() {

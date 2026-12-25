@@ -5,6 +5,7 @@ import { NOTES } from "@/lib/voice";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
+import { Known } from "@/components/memory/Known";
 import { MemorySheet } from "@/components/memory/MemorySheet";
 import { Page } from "@/components/ui/Page";
 import { Tabs } from "@/components/ui/Tabs";
@@ -14,14 +15,7 @@ import { useIntegrity, useMemoryAudit } from "@/lib/hooks/useVault";
 import { relativeTime } from "@/lib/time";
 import type { MemoryOut } from "@/lib/api/types";
 
-type Tab = "events" | "learned";
-
-/** How sure Nova is of something it has learned, in words. */
-function sureness(confidence: number): string {
-  if (confidence >= 0.8) return "I’m quite sure";
-  if (confidence >= 0.5) return "I think so";
-  return "I’m guessing";
-}
+type Tab = "known" | "events";
 
 function Entry({ m, onOpen }: { m: MemoryOut; onOpen: (id: string) => void }) {
   return (
@@ -36,6 +30,7 @@ function Entry({ m, onOpen }: { m: MemoryOut; onOpen: (id: string) => void }) {
           {m.topic_tags.length > 0
             ? ` · ${m.topic_tags.slice(0, 3).join(", ")}`
             : ""}
+          {m.kept_for_good ? " · kept for good" : m.faded ? " · faded" : ""}
         </p>
       </button>
     </li>
@@ -134,70 +129,56 @@ function MemoryPage() {
   const router = useRouter();
   const params = useSearchParams();
   const audit = useMemoryAudit();
-  const [tab, setTab] = useState<Tab>("events");
+  const [tab, setTab] = useState<Tab>("known");
   const open = params.get("open");
   const setOpen = (id: string | null) =>
     router.replace(id ? `/memory?open=${id}` : "/memory", { scroll: false });
 
   const events = audit.data?.episodic ?? [];
-  const learned = audit.data?.semantic ?? [];
 
   return (
     <Page
       title="Memory"
       note={NOTES.memory}
-      intro="What I remember, in my own words. Open a memory to read it in full, or to make me forget it."
+      intro="Everything I know about you, and everything I remember. Change any of it, or make me forget it."
       actions={
         <Tabs
           label="Kind of memory"
           value={tab}
           onChange={setTab}
           items={[
+            { value: "known", label: "What I know" },
             {
               value: "events",
               label: "Things that happened",
               count: events.length,
             },
-            {
-              value: "learned",
-              label: "What I’ve learned",
-              count: learned.length,
-            },
           ]}
         />
       }
     >
-      <Ask onOpen={setOpen} />
-      {audit.isLoading ? (
-        <Skeleton lines={4} />
-      ) : audit.isError ? (
-        <Trouble
-          what="My memory couldn’t be read just now."
-          onRetry={() => audit.refetch()}
-        />
-      ) : tab === "events" ? (
-        events.length === 0 ? (
-          <Empty kind="memoryEvents" />
-        ) : (
-          <ul className="flex max-w-3xl flex-col">
-            {events.map((m) => (
-              <Entry key={m.memory_id} m={m} onOpen={setOpen} />
-            ))}
-          </ul>
-        )
-      ) : learned.length === 0 ? (
-        <Empty kind="memoryLearned" />
+      {tab === "known" ? (
+        <Known />
       ) : (
-        <ul className="flex max-w-3xl flex-col gap-6">
-          {learned.map((s) => (
-            <li key={s.memory_id} className="rule-top pt-5">
-              <p className="read">{s.statement}</p>
-              <p className="text-[length:var(--text-small)] text-ink-soft">
-                {sureness(s.confidence)}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <>
+          <Ask onOpen={setOpen} />
+          {audit.isLoading ? (
+            <Skeleton lines={4} />
+          ) : audit.isError ? (
+            <Trouble
+              what="My memory couldn’t be read just now."
+              onRetry={() => audit.refetch()}
+            />
+          ) : events.length === 0 ? (
+            <Empty kind="memoryEvents" />
+          ) : (
+            <ul className="flex max-w-3xl flex-col">
+              {events.map((m) => (
+                <Entry key={m.memory_id} m={m} onOpen={setOpen} />
+              ))}
+            </ul>
+          )}
+        </>
       )}
       <Integrity />
       <MemorySheet id={open} onClose={() => setOpen(null)} />

@@ -94,7 +94,7 @@ export const NAV: NavGroup[] = [
       {
         href: "/errands",
         label: "Errands",
-        about: "Things I can do for you, with your say-so",
+        about: "Reminders and notes I’m holding for you",
         icon: HandHelping,
       },
       {

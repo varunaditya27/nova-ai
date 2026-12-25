@@ -13,7 +13,7 @@ const STAGES: { label: string; light: Light; knows: string[]; acts: string }[] =
       label: "The first day",
       light: "dawn",
       knows: ["Only what you’ve just said."],
-      acts: "Nova listens more than it talks. It asks very little, doesn’t bring up the past, and won’t message you first while it learns how you like to talk.",
+      acts: "Nova listens more than it talks. It gets to know you one question at a time, and won’t message you first while it learns how you like to talk.",
     },
     {
       label: "Three weeks in",
@@ -29,9 +29,9 @@ const STAGES: { label: string; light: Light; knows: string[]; acts: string }[] =
       label: "Six months in",
       light: "dusk",
       knows: [
-        "Around twenty-five weekly chapters of your story.",
-        "That you talk most on Sunday evenings.",
-        "That you’re happier in the weeks you go running.",
+        "Around twenty-five weeks of your story, a page for each.",
+        "That Sundays are your hardest day.",
+        "That the exam comes up again and again.",
       ],
       acts: "Nova starts to notice patterns, and mentions them gently, as something it has seen rather than a verdict.",
     },

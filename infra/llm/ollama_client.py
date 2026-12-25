@@ -34,5 +34,12 @@ class OllamaClient(LLMClient):
             options=self._options(temperature, max_tokens), **extra)
         return resp["message"]["content"]
 
+    def trouble(self) -> str | None:
+        try:
+            pulled = {m.model for m in self._client.list().models}
+        except Exception:                  # refused, timed out, not Ollama: the user's answer is the same
+            return "unreachable"
+        return None if {self._model, f"{self._model}:latest"} & pulled else "missing"
+
     def embed(self, texts: list[str]) -> list[list[float]]:
         return [self._client.embeddings(model=self._model, prompt=t)["embedding"] for t in texts]

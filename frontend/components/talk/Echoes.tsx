@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { Mark } from "@/components/ui/Mark";
 import type { Echo } from "@/lib/api/types";
@@ -34,7 +35,16 @@ export function Echoes({ echoes }: { echoes: Echo[] }) {
         <ul className="mt-3 flex flex-col gap-3">
           {echoes.map((e, i) => (
             <li key={i} className="tone px-5 py-3">
-              <p className="italic">“{e.summary}”</p>
+              {e.memory_id ? (
+                <Link
+                  href={`/memory?open=${e.memory_id}`}
+                  className="italic underline decoration-1 underline-offset-4"
+                >
+                  “{e.summary}”
+                </Link>
+              ) : (
+                <p className="italic">“{e.summary}”</p>
+              )}
               {e.when && (
                 <p className="mt-1 text-[length:var(--text-small)] text-mute">
                   {e.when}

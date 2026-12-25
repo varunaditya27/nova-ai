@@ -19,6 +19,14 @@ class LLMClient(ABC):
     @abstractmethod
     def embed(self, texts: list[str]) -> list[list[float]]: ...
 
+    @abstractmethod
+    def trouble(self) -> str | None:
+        """Why this model can't answer: ``unreachable``, ``missing``, or None when it can."""
+
+    @property
+    def model(self) -> str:
+        return self._model
+
     @staticmethod
     def _messages(prompt: str, system: str | None, history: list[dict] | None = None) -> list[dict]:
         head = [{"role": "system", "content": system}] if system else []

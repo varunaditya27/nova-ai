@@ -10,19 +10,16 @@ import { Search } from "lucide-react";
 import { Composer } from "@/components/talk/Composer";
 import { Thread } from "@/components/talk/Thread";
 import { PendingCard } from "@/components/errands/PendingCard";
+import { messageId, type Outgoing } from "@/lib/api/client";
 import { useCommandMenu } from "@/components/shell/CommandMenu";
 import { Skeleton } from "@/components/ui/States";
-import { markProactiveDelivered } from "@/lib/api/client";
 import { TypingTracker } from "@/lib/chat/typingSignals";
 import { useChatStream } from "@/lib/hooks/useChatStream";
 import { useHome } from "@/lib/hooks/useHome";
 import { useMessages } from "@/lib/hooks/useMessages";
-import { useProactiveStream } from "@/lib/hooks/useProactiveStream";
-import { useProactive } from "@/lib/hooks/useNovaState";
 import { usePendingTools } from "@/lib/hooks/useTools";
 import { useVoice } from "@/lib/hooks/useVoice";
 import { useReducedMotionSafe } from "@/lib/motion";
-import { mergeProactiveItems } from "@/lib/proactive/merge";
 import type { MessageOut } from "@/lib/api/types";
 
 const STARTERS = [
@@ -48,16 +45,13 @@ function Talk() {
   const stream = useChatStream();
   const voice = useVoice();
   const errands = usePendingTools().data ?? [];
-  const polled = useProactive().data;
-  const live = useProactiveStream();
 
   const typing = useRef(new TypingTracker());
   const [value, setValue] = useState("");
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<Outgoing | null>(null);
   const [sessionId, setSessionId] = useState<string | undefined>();
   const [readAloud, setReadAloud] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
-  const [dismissed, setDismissed] = useState<string[]>([]);
   const streaming = stream.state.phase === "streaming";
 
   // Nova's cursor turns into handwriting while a reply is being written.
@@ -98,38 +92,38 @@ function Talk() {
       return !v;
     });
 
-  // Nova speaks first, when it has something worth saying: a live push, else what's queued.
-  const openingItem =
-    mergeProactiveItems(polled ?? [], live).find(
-      (i) => !dismissed.includes(i.item_id),
-    ) ?? null;
-  const openingId = openingItem?.item_id;
-  useEffect(() => {
-    if (openingId) markProactiveDelivered(openingId).catch(() => undefined);
-  }, [openingId]);
-
-  const onSend = async () => {
-    const text = value.trim();
-    if (!text || streaming) return;
-    const signals = {
-      ...typing.current.snapshot(text),
-      ...(openingItem ? { is_reply_to_proactive: true } : {}),
-    };
-    if (openingItem) setDismissed((d) => [...d, openingItem.item_id]);
-    setValue("");
-    setPending(text);
-
-    const result = await stream.send(text, sessionId, signals);
+  const deliver = async (outgoing: Outgoing) => {
+    const result = await stream.send(outgoing);
     if (result.sessionId) setSessionId(result.sessionId);
-    if (result.phase === "error") return; // leave the turn and the plain-language error visible
+    if (result.phase === "error") return; // the message stays on screen, with a way to send it again
 
     if (readAloud && result.text)
       voice.speak(result.text, result.meta?.conversation_mode ?? "casual");
-
-    // The stream carries no echoes or ids; refetch so the persisted turn lands, then drop overlays.
+    // Fetch the stored turn (it has ids and echoes), then drop the live copy.
     await qc.invalidateQueries({ queryKey: ["messages"] });
-    qc.invalidateQueries({ queryKey: ["tools"] });
-    qc.invalidateQueries({ queryKey: ["goals"] });
+    setPending(null);
+    stream.reset();
+    // Notes from this turn are still being written; let the other pages catch up.
+    for (const key of ["tools", "goals", "home", "nova-first", "knowledge", "people"])
+      qc.invalidateQueries({ queryKey: [key] });
+  };
+
+  const onSend = () => {
+    const text = value.trim();
+    if (!text || streaming) return;
+    const outgoing: Outgoing = {
+      message: text,
+      client_message_id: messageId(),
+      session_id: sessionId,
+      ...typing.current.snapshot(text),
+    };
+    setValue("");
+    setPending(outgoing);
+    deliver(outgoing);
+  };
+
+  const onTakeBack = () => {
+    if (pending) setValue((v) => (v ? `${pending.message}\n${v}` : pending.message));
     setPending(null);
     stream.reset();
   };
@@ -234,12 +228,10 @@ function Talk() {
         ) : (
           <Thread
             messages={messages}
-            pendingUser={pending}
+            pendingUser={pending?.message ?? null}
             streaming={stream.state}
-            opening={openingItem?.message ?? null}
-            onDismissOpening={() =>
-              openingItem && setDismissed((d) => [...d, openingItem.item_id])
-            }
+            onTryAgain={() => pending && deliver(pending)}
+            onTakeBack={onTakeBack}
             hasOlder={Boolean(hasNextPage)}
             loadingOlder={isFetchingNextPage}
             onLoadOlder={() => fetchNextPage()}

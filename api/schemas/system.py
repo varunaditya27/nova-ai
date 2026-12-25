@@ -1,9 +1,15 @@
 """Tools, safety, and the machinery."""
 from __future__ import annotations
 
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel
+
+
+class ReadyOut(BaseModel):
+    status: Literal["ready", "not_ready"]
+    missing: Optional[Literal["database", "ollama", "model"]] = None
+    model: Optional[str] = None          # which one to pull
 
 
 class ToolConfirmationOut(BaseModel):

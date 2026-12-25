@@ -4,21 +4,21 @@ import { Empty, Skeleton, Trouble } from "@/components/ui/States";
 import { useSummaries } from "@/lib/hooks/useLife";
 import { weekRange } from "@/lib/time";
 
-/** Each week, written up as a chapter: its theme, and what happened, in Nova's voice. */
-export function Chapters() {
+/** Each week, written up: its theme, and what happened, in Nova's voice. */
+export function Weeks() {
   const q = useSummaries();
   if (q.isLoading) return <Skeleton lines={4} />;
   if (q.isError)
     return (
       <Trouble
-        what="Your chapters couldn’t be loaded just now."
+        what="Your weeks couldn’t be loaded just now."
         onRetry={() => q.refetch()}
       />
     );
   const chapters = q.data ?? [];
   if (chapters.length === 0) {
     return (
-      <Empty kind="chapters" />
+      <Empty kind="weeks" />
     );
   }
   return (

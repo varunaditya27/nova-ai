@@ -16,11 +16,11 @@ const QA = [
   },
   {
     q: "Can I see what it remembers?",
-    a: "Yes. The Memory page lists everything, and you can search it by meaning as well as by exact words.",
+    a: "Yes. The Memory page lists everything in plain words. You can correct any of it, and download a copy to keep.",
   },
   {
     q: "Can I make it forget something?",
-    a: "Yes. Choose a memory, ask Nova to forget it, and confirm. It can never bring it up again, and you get a signed receipt.",
+    a: "Yes: a fact, a person, a message or a whole evening. Nova can never bring it up again, and you get a signed receipt. You can also erase everything at once.",
   },
   {
     q: "What if I’m in a really bad place?",

@@ -1,12 +1,13 @@
 /*
  * API response types, transcribed from docs/API_REFERENCE.md. The backend is the source of truth;
- * when it changes, mirror it here. All requests go same-origin through /api/* (Next rewrites).
+ * when it changes, mirror it here. All requests go same-origin through /api/* (app/api/[...path]/route.ts).
  */
 
 /** A memory Nova recalled while writing a reply — the one permitted ambient element. */
 export type Echo = {
+  memory_id: string | null;
   summary: string;
-  when: string;
+  when: string | null;
   created_at: string | null;
 };
 
@@ -19,8 +20,6 @@ export type ConversationMode =
   | "goal_planning"
   | "social_coaching"
   | "life_review";
-
-export type CognitiveSystem = "system1" | "system2";
 
 /** GET /home — the Digital Desk. */
 export type HomeOut = {
@@ -52,6 +51,10 @@ export type MessageOut = {
   bookmark_category: string | null;
   is_milestone: boolean;
   milestone_label: string | null;
+  /** Nova wrote this without being asked. */
+  from_nova_first: boolean;
+  /** You asked her to forget it; the words are gone. */
+  redacted: boolean;
 };
 
 /** GET /memory/search — semantic episodic hits. */
@@ -61,18 +64,19 @@ export type MemoryOut = {
   importance: number;
   created_at: string | null;
   topic_tags: string[];
+  kept_for_good: boolean;
+  faded: boolean;
+  forget_on: string | null;
 };
 
 /** POST /chat — the non-streamed full turn (also the streaming fallback). */
 export type ChatResponse = {
   response: string;
+  message_id: string | null;
   conversation_mode: ConversationMode;
-  cognitive_system: CognitiveSystem;
   crisis_active: boolean;
   crisis_tier: string | null;
-  refined: boolean;
   tool_invoked: boolean;
-  confabulation_guard: boolean;
   echoes: Echo[];
   session_id: string;
 };
@@ -80,28 +84,16 @@ export type ChatResponse = {
 /** POST /chat/stream — the `meta` frame payload. */
 export type ChatMeta = {
   session_id: string;
+  message_id: string | null;
   conversation_mode: ConversationMode;
-  cognitive_system: CognitiveSystem;
   crisis_active: boolean;
-  refined: boolean;
-  confabulation_guard: boolean;
 };
 
 /** POST /chat/stream — a `token` frame payload. Concatenated tokens == the delivered text. */
-export type ChatTokenFrame = {
-  token: string;
-  delay_ms: number;
-};
+export type ChatTokenFrame = { token: string; delay_ms: number };
 
 /** POST /chat/stream — the `done` frame payload (carries the final echoes). */
-export type ChatDone = {
-  session_id: string;
-  conversation_mode: ConversationMode;
-  cognitive_system: CognitiveSystem;
-  crisis_active: boolean;
-  refined: boolean;
-  echoes?: Echo[];
-};
+export type ChatDone = ChatMeta & { tool_invoked: boolean; echoes: Echo[] };
 
 /** GET /longitudinal/summaries, /longitudinal/latest — a week's chapter (Layer 10). */
 export type LongitudinalSummary = {
@@ -111,6 +103,27 @@ export type LongitudinalSummary = {
   session_count: number;
   dominant_theme: string;
   week_narrative: string;
+};
+
+/** GET /longitudinal/chapters — a stretch of your life, between two things that changed it. */
+export type LifeChapter = {
+  chapter_id: string;
+  title: string;
+  start_date: string;
+  end_date: string | null;
+  is_current: boolean;
+  narrative: string;
+  growth: string[];
+};
+
+/** GET /longitudinal/lookbacks — an anniversary, a milestone, or a whole year. */
+export type LookBack = {
+  packet_id: string;
+  kind: string;
+  headline: string;
+  narrative: string;
+  questions: string[];
+  reference_date: string | null;
 };
 
 /** GET /calendar — per-day message counts for a heatmap. */
@@ -137,7 +150,12 @@ export type Goal = {
   description: string;
   deadline: string | null;
   deadline_description: string | null;
-  milestones: { title: string; target_date: string | null; status: string }[];
+  milestones: {
+    milestone_id: string;
+    title: string;
+    target_date: string | null;
+    status: string;
+  }[];
   habits: {
     title: string;
     frequency: string;
@@ -165,6 +183,10 @@ export type PersonOut = {
   person_id: string;
   display_name: string;
   relationship_type: string;
+  /** The word you used: "sister", "lab partner". */
+  role: string | null;
+  /** What you have said about them. */
+  notes: string[];
   relationship_valence: number;
   valence_trend: number;
   interaction_frequency: string;
@@ -197,24 +219,13 @@ export type PersonDetailOut = PersonOut & {
   active_patterns: SocialPattern[];
 };
 
-/** GET /proactive (Layer 6) — a thought Nova is holding. */
-export type ProactiveItem = {
-  item_id: string;
-  item_type: string;
-  status: string;
-  content_basis: string;
-  /** The real SC-4-generated delivery text — what Nova would actually say. Empty until the
-   *  background job has produced one; render this, never content_basis (an internal fragment). */
-  message: string;
-  current_priority: number;
-};
-
-/** One `item` event from GET /proactive/stream. */
-export type ProactiveStreamItem = {
+/** GET /proactive, and each `message` event of GET /proactive/stream: something Nova wrote first. */
+export type NovaFirst = {
   item_id: string;
   item_type: string;
   message: string;
-  current_priority: number;
+  message_id: string;
+  sent_at: string | null;
 };
 
 /** GET /memory/audit (Layer 2). */
@@ -222,6 +233,8 @@ export type SemanticMemory = {
   memory_id: string;
   statement: string;
   confidence: number;
+  learned_at: string | null;
+  times_confirmed: number;
 };
 export type MemoryAuditOut = {
   episodic: MemoryOut[];
@@ -236,12 +249,38 @@ export type IntegrityOut = {
   safety_chain_ok: boolean;
 };
 
-/** DELETE /memory/{id} — a signed "forget". */
-export type MemoryDeletion = {
-  deleted: number;
-  memory_id: string;
-  certificate: string;
-  cascade: string;
+/** GET /knowledge — everything Nova holds as things she simply knows. */
+export type Knowledge = {
+  name: string | null;
+  facts: SemanticMemory[];
+  ongoing: { situation_id: string; description: string; stressful: boolean; started_at: string | null }[];
+  helps: string[];
+  upsets: { trigger_id: string; description: string }[];
+  nova_believes: string[];
+};
+
+/** Every forgetting answers with a signed receipt. It proves something went without saying what. */
+export type Forgotten = { receipt: string };
+
+/** POST /memory/receipt. */
+export type ReceiptCheck = { genuine: boolean; kind: string | null; places: number; at: string | null };
+
+/** GET/PUT /settings. */
+export type Settings = {
+  outreach_enabled: boolean;
+  outreach_quiet_until: string | null;
+  timezone: string;
+};
+
+/** GET /tools/records/{reminders|notes}. */
+export type ToolRecord = { record_id: string; kind: string; text: string; due_at: string | null };
+
+/** GET /admin/jobs. */
+export type JobStatus = {
+  job: string;
+  every_minutes: number;
+  last_run: string | null;
+  last_result: Record<string, unknown>;
 };
 
 /** GET /sync/status (Layer 12 zero-knowledge relay). */
@@ -318,4 +357,11 @@ export class ApiError extends Error {
     super(detail);
     this.name = "ApiError";
   }
+}
+
+/** GET /health/ready */
+export interface Ready {
+  status: "ready" | "not_ready";
+  missing?: "database" | "ollama" | "model" | null;
+  model?: string | null;
 }

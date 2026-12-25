@@ -18,6 +18,8 @@ function msg(cursor: number, content: string): MessageOut {
     bookmark_category: null,
     is_milestone: false,
     milestone_label: null,
+    from_nova_first: false,
+    redacted: false,
   };
 }
 

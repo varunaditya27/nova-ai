@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { HandHelping } from "lucide-react";
 import { Mark } from "@/components/ui/Mark";
@@ -12,6 +12,7 @@ import type { MessageOut } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { Echoes } from "./Echoes";
 import { MessageActions } from "./MessageActions";
+import { Prose } from "./Prose";
 
 function clock(iso: string | null): string {
   if (!iso) return "";
@@ -25,6 +26,16 @@ function clock(iso: string | null): string {
 function arrivedJustNow(iso: string | null): boolean {
   if (!iso) return false;
   return Date.now() - new Date(iso).getTime() < 8000;
+}
+
+/** A reply can take a minute on a small machine, so the line changes while you wait. */
+function Thinking({ seed }: { seed: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setN((v) => v + 1), 9000);
+    return () => clearInterval(timer);
+  }, []);
+  return thinkingLine(seed + n);
 }
 
 /** Nova's name on a reply, sitting on the thread. */
@@ -46,6 +57,19 @@ function Row({
   onSpeak: (m: MessageOut) => void;
 }) {
   const mine = message.role === "user";
+
+  if (message.redacted)
+    return (
+      <p
+        id={`msg-${message.message_id}`}
+        className={cn(
+          "pl-10 italic text-mute sm:pl-14",
+          mine && "text-right",
+        )}
+      >
+        {mine ? "Something you asked me to forget." : "My answer, forgotten too."}
+      </p>
+    );
   const crisis = !mine && message.crisis_active;
 
   if (mine) {
@@ -76,14 +100,16 @@ function Row({
       <NovaMark mood={arrivedJustNow(message.created_at) ? "happy" : "calm"} />
       <div className={cn(crisis && "tone-sunk px-6 py-5")}>
         <p className="mb-1 text-[length:var(--text-small)] text-mute">
-          {crisis ? "I’m staying with you" : "Nova"}{" "}
+          {crisis
+            ? "I’m staying with you"
+            : message.from_nova_first
+              ? "Nova wrote first"
+              : "Nova"}{" "}
           <time className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
             · {clock(message.created_at)}
           </time>
         </p>
-        <p className="read max-w-[62ch] whitespace-pre-wrap">
-          {message.content}
-        </p>
+        <Prose text={message.content} />
         {crisis && (
           <p className="mt-3 text-[length:var(--text-small)] text-ink-soft">
             If you want someone to talk to right now,{" "}
@@ -127,8 +153,8 @@ export function Thread({
   messages,
   pendingUser,
   streaming,
-  opening,
-  onDismissOpening,
+  onTryAgain,
+  onTakeBack,
   hasOlder,
   loadingOlder,
   onLoadOlder,
@@ -138,9 +164,8 @@ export function Thread({
   messages: MessageOut[];
   pendingUser: string | null;
   streaming: StreamState;
-  /** Something Nova wants to say first; shown at the end of the thread. */
-  opening: string | null;
-  onDismissOpening: () => void;
+  onTryAgain: () => void;
+  onTakeBack: () => void;
   hasOlder: boolean;
   loadingOlder: boolean;
   onLoadOlder: () => void;
@@ -152,9 +177,12 @@ export function Thread({
   const showStreaming =
     streaming.phase === "streaming" || streaming.phase === "error";
 
+  // Follow the end of the conversation, and only that: turning back to older pages changes how many
+  // messages there are, and must not throw you back down to the newest one.
+  const newest = messages.at(-1)?.message_id;
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
-  }, [messages.length, pendingUser, streaming.text, streaming.phase, opening]);
+  }, [newest, pendingUser, streaming.text, streaming.phase]);
 
   return (
     <div className="relative">
@@ -225,38 +253,39 @@ export function Thread({
             aria-live="polite"
             aria-busy={streaming.phase === "streaming"}
           >
-            <NovaMark mood={streaming.text ? "calm" : "thinking"} />
+            <NovaMark
+              mood={
+                streaming.phase === "error"
+                  ? "lost"
+                  : streaming.text
+                    ? "calm"
+                    : "thinking"
+              }
+            />
             <p className="mb-1 text-[length:var(--text-small)] text-mute">
-              {streaming.text ? "Nova" : thinkingLine(messages.length)}
+              {streaming.text || streaming.phase === "error"
+                ? "Nova"
+                : <Thinking seed={messages.length} />}
             </p>
             {streaming.text && (
-              <p className="read max-w-[62ch] whitespace-pre-wrap">
-                {streaming.text}
-              </p>
+              <Prose text={streaming.text} />
             )}
-            {streaming.phase === "error" && streaming.error && (
-              <p className="mt-2 text-ink-soft">{streaming.error}</p>
+            {streaming.phase === "error" && (
+              <div role="alert">
+                <p className="read max-w-[62ch]">{streaming.error}</p>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <Button onClick={onTryAgain}>Try again</Button>
+                  <Button variant="quiet" onClick={onTakeBack}>
+                    Change it first
+                  </Button>
+                </div>
+              </div>
             )}
-          </article>
-        )}
-
-        {opening && !pendingUser && !showStreaming && (
-          <article className="relative pl-10 sm:pl-14">
-            <NovaMark mood="happy" />
-            <p className="mb-1 text-[length:var(--text-small)] text-mute">
-              I wanted to start this one
-            </p>
-            <p className="read max-w-[62ch] whitespace-pre-wrap">{opening}</p>
-            <button
-              onClick={onDismissOpening}
-              className="mt-3 min-h-9 fold-sm bg-sunk px-4 text-[length:var(--text-small)] text-ink-soft hover:text-ink"
-            >
-              Not now
-            </button>
           </article>
         )}
       </div>
-      <div ref={bottom} className="h-2" />
+      {/* The composer floats over the end of the page; leave room for it when scrolling here. */}
+      <div ref={bottom} className="h-2 scroll-mb-64 lg:scroll-mb-44" />
     </div>
   );
 }

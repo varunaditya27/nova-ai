@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { NOTES } from "@/lib/voice";
 import { Check, TriangleAlert } from "lucide-react";
+import { CheckReceipt } from "@/components/privacy/CheckReceipt";
+import { WritingFirst } from "@/components/privacy/WritingFirst";
+import { YourData } from "@/components/privacy/YourData";
 import { Page } from "@/components/ui/Page";
 import { Button } from "@/components/ui/Button";
 import { Skeleton, Trouble } from "@/components/ui/States";
@@ -22,7 +25,7 @@ const PROMISES = [
   {
     line: "You can make it forget.",
     detail:
-      "Open any memory and ask Nova to forget it. It’s erased, and you get a signed receipt proving it happened.",
+      "Ask Nova to forget a memory, a fact, a person or a message. Everything written because of it goes too, and you get a signed receipt proving it happened.",
   },
 ];
 
@@ -60,7 +63,7 @@ export default function Privacy() {
     <Page
       title="Privacy"
       note={NOTES.privacy}
-      intro="What Nova promises about your data, and a live check that it holds."
+      intro="What Nova promises about your data, a live check that it holds, and the switches that are yours."
     >
       <ul className="mb-20 grid gap-10 lg:grid-cols-3">
         {PROMISES.map((p) => (
@@ -158,8 +161,12 @@ export default function Privacy() {
         </section>
       </div>
 
+      <CheckReceipt />
+      <WritingFirst />
+      <YourData />
+
       <p className="read mt-20 max-w-2xl">
-        Want something gone?{" "}
+        Want one thing gone?{" "}
         <Link
           href="/memory"
           className="text-accent underline underline-offset-4"

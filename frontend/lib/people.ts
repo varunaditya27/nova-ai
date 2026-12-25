@@ -39,6 +39,14 @@ export function relationshipLabel(type: string): string {
   return RELATIONSHIP[type] ?? tidy(type);
 }
 
+/** Every kind, for a picker. */
+export const RELATIONSHIPS = Object.entries(RELATIONSHIP);
+
+/** "Your sister", when you have said so; else the kind of relationship. */
+export function whoTheyAre(p: Pick<PersonOut, "role" | "relationship_type">): string {
+  return p.role ? `Your ${p.role}` : relationshipLabel(p.relationship_type);
+}
+
 const FREQUENCY: Record<string, string> = {
   daily: "You talk about them nearly every day.",
   weekly: "You mention them most weeks.",

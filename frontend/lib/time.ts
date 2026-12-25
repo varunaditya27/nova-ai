@@ -1,7 +1,7 @@
 /** Human-relative time ("yesterday", "3 days ago") — the UI never shows raw ISO to the user. */
 export function relativeTime(iso: string | null): string {
   if (!iso) return "";
-  const then = new Date(iso).getTime();
+  const then = at(iso).getTime();
   if (Number.isNaN(then)) return "";
   const diff = then - Date.now();
   const abs = Math.abs(diff);
@@ -46,6 +46,11 @@ function startOfDay(d: Date): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
+/** A plain date ("2026-12-21") means that day here, not midnight in London. */
+export function at(iso: string): Date {
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00` : iso);
+}
+
 /** Whole calendar days from `from` to `to` (negative when `to` is earlier). */
 export function dayDiff(to: Date, from: Date = new Date()): number {
   return Math.round((startOfDay(to) - startOfDay(from)) / 86_400_000);
@@ -54,7 +59,7 @@ export function dayDiff(to: Date, from: Date = new Date()): number {
 /** "Today evening", "Yesterday morning", "Tuesday night", "12 October" — how people say it. */
 export function humanDay(iso: string | null, now: Date = new Date()): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = at(iso);
   if (Number.isNaN(d.getTime())) return "";
   const diff = dayDiff(d, now);
   const part = partOfDay(d);
@@ -67,14 +72,14 @@ export function humanDay(iso: string | null, now: Date = new Date()): string {
 
 export function longDate(iso: string | null): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = at(iso);
   return Number.isNaN(d.getTime()) ? "" : LONG_DATE_YEAR.format(d);
 }
 
 /** "38 days to go", "Tomorrow", "Today", "3 days overdue". */
 export function countdown(iso: string | null, now: Date = new Date()): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = at(iso);
   if (Number.isNaN(d.getTime())) return "";
   const diff = dayDiff(d, now);
   if (diff === 0) return "Today";
@@ -95,11 +100,22 @@ const DAY_MONTH_SHORT = new Intl.DateTimeFormat("en", {
 /** "12–18 October" when within one month, "29 Sep – 5 Oct" across two. */
 export function weekRange(start: string | null, end: string | null): string {
   if (!start) return "";
-  const s = new Date(start);
-  const e = end ? new Date(end) : s;
+  const s = at(start);
+  const e = end ? at(end) : s;
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return "";
   if (s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear()) {
     return `${s.getDate()}–${DAY_MONTH.format(e)}`;
   }
   return `${DAY_MONTH_SHORT.format(s)} – ${DAY_MONTH_SHORT.format(e)}`;
+}
+
+const CLOCK = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" });
+
+/** "Tomorrow at 9:00 AM", "Monday at 6:30 PM", "4 January at 10:00 AM". */
+export function dueWords(iso: string, now: Date = new Date()): string {
+  const d = at(iso);
+  const diff = dayDiff(d, now);
+  const day =
+    diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff > 1 && diff < 7 ? WEEKDAY.format(d) : LONG_DATE.format(d);
+  return `${day} at ${CLOCK.format(d)}`;
 }

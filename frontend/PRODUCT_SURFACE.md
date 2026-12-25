@@ -21,24 +21,23 @@ tables in `lib/*.ts`, each tested).
 
 | Route | Screen | Endpoints |
 |---|---|---|
-| `/welcome` | Cinematic product landing page (see "Landing page" below). Shown once on first run, reachable by address afterwards. No sidebar. | none (static; the first-run redirect on `/` reads `GET /home`) |
-| `/` | **Talk** — history, streamed replies, echoes, read-aloud, jump-to-message, Nova's opening line | `GET /home`, `GET /messages`, `POST /chat/stream` (direct to API), `POST /voice`, `POST /voice/transcribe`, `GET /proactive`, `GET /proactive/stream`, `POST /proactive/{id}/delivered`, `GET /tools/pending`, `POST /messages/{id}/bookmark\|milestone` (+`DELETE`) |
+| `/welcome` | The landing page (below). Shown once, reachable by address afterwards. No sidebar | none; the redirect on `/` reads `GET /home` |
+| `/` | **Talk**: the conversation, replies as they arrive, what a reply brought back, read aloud, save, mark, forget an exchange, try again when it fails | `GET /messages`, `POST /chat/stream` (`POST /chat` when a stream breaks), `POST /voice`, `POST /voice/transcribe`, `GET /tools/pending`, `/messages/{id}/bookmark`, `/milestone`, `DELETE /messages/{id}` |
+| Everywhere | A message from Nova arrives while the app is open; whether she can answer, and what is missing if not | `GET /proactive/stream`, `GET /health/ready` |
 | Search (Ctrl/⌘K) | Jump to a page, find exact words, or search by meaning | `GET /messages/search`, `GET /memory/search` |
-| `/today` | What's on Nova's mind, what's coming up | `GET /home`, `GET /proactive`, `GET /goals`, `GET /people` |
-| `/story` | Chapters / Days / Firsts | `GET /longitudinal/summaries`, `GET /longitudinal/latest`, `GET /calendar`, `GET /museum` |
-| `/keepsakes` | Moments that mattered / Saved messages | `GET /milestones`, `GET /bookmarks`, `DELETE /messages/{id}/milestone\|bookmark` |
-| `/memory` | What Nova remembers; two-step forget with a signed receipt | `GET /memory/audit`, `GET /memory/{id}`, `GET /memory/search`, `DELETE /memory/{id}` |
-| `/people`, `/people/[id]` | People Nova has come to know; their events and patterns | `GET /people`, `GET /people/{id}` |
-| `/goals`, `/goals/[id]` | Goals, milestones, habits; add / pause / complete / remove | `GET /goals`, `GET /goals/{id}`, `POST /goals`, `PATCH /goals/{id}`, `DELETE /goals/{id}` |
-| `/errands` | Pending confirmations, history, undo | `GET /tools/pending`, `POST /tools/confirm\|deny/{id}`, `GET /tools/history`, `POST /tools/undo/{id}` |
-| `/us` | How well Nova knows you; learned communication style; chat sessions | `GET /relationship`, `GET /onboarding`, `GET /sessions` |
+| `/today` | What is on Nova's mind, what is coming up | `GET /home`, `/proactive`, `/goals`, `/people`, `/tools/records/reminders` |
+| `/story` | Chapters, weeks, days, firsts, looking back | `GET /longitudinal/*`, `/calendar`, `/museum` |
+| `/keepsakes` | Moments that mattered, saved messages | `GET /milestones`, `/bookmarks` |
+| `/memory` | What Nova knows, and things that happened. Correct, tell, keep for good, forget with a receipt | `/knowledge/*`, `/memory/*` |
+| `/people`, `/people/[id]` | The people in your life; put one right, or forget them | `/people/*` |
+| `/goals`, `/goals/[id]` | Goals, steps, habits | `/goals/*` |
+| `/errands` | Reminders and notes, by hand; what Nova did, and undo | `/tools/*` |
+| `/us` | How well Nova knows you, how you like to talk | `GET /relationship`, `/onboarding`, `/sessions` |
 | `/care` | Times Nova checked in on you, and who to call | `GET /safety/events` |
-| `/privacy` | Both tamper-evident chains, sync status | `GET /memory/integrity`, `GET /sync/status` |
-| `/upkeep` | Nova's housekeeping jobs, run by hand; service health | `POST /admin/jobs/{name}`, `GET /health/ready` |
+| `/privacy` | Nothing altered; check a receipt; when Nova may write first; take it all away, bring it back, erase it | `/memory/integrity`, `/memory/receipt`, `/settings`, `/export`, `/import`, `/wipe` |
+| `/upkeep` | What Nova does by herself, when it last ran, do it now | `/admin/jobs` |
 
-Backend is single-user with no auth; the Next server proxies `/api/*` to the FastAPI app
-(`next.config.ts`). The two streaming calls (`/chat/stream`, `/proactive/stream`) go direct to
-`NEXT_PUBLIC_API_BASE` because the dev proxy buffers SSE.
+There is no sign-in. The Next server passes `/api/*` on, streams included, and refuses other sites (`lib/api/door.ts`).
 
 ## Landing page (`/welcome`)
 
@@ -79,5 +78,4 @@ no smooth scroll, no pinning, no scrubbing, a static opening, content simply sit
   allowed ambient element; they're small and dismissible.
 - **Empty states are the product.** Day one has nothing to remember; every page is written for empty
   and grows richer with time.
-- **Not built (needs backend first):** attachments/media gallery (no storage or vision model), a
-  life-graph visualisation.
+- **Not built:** pictures and documents (no vision model and nowhere to keep them).

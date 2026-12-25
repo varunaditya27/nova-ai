@@ -1,6 +1,6 @@
 /*
- * The typed API client. Every call is same-origin against /api/* (Next rewrites to FastAPI).
- * JSON/blob endpoints live here; the SSE stream is read directly in useChatStream (Task 8).
+ * The typed API client. Every call is same-origin against /api/* (app/api/[...path]/route.ts).
+ * JSON and blob endpoints live here; the two streams are read in useChatStream and useNovaFirst.
  */
 import type { TypingSignals } from "@/lib/chat/typingSignals";
 import {
@@ -11,16 +11,25 @@ import {
   type HomeOut,
   type IntegrityOut,
   type JobRunOut,
+  type JobStatus,
+  type Knowledge,
+  type LifeChapter,
+  type LookBack,
+  type Forgotten,
+  type ReceiptCheck,
+  type SemanticMemory,
+  type Settings,
+  type ToolRecord,
   type LongitudinalSummary,
   type MemoryAuditOut,
-  type MemoryDeletion,
   type MemoryOut,
   type MessageOut,
   type MuseumOut,
   type OnboardingOut,
   type PersonDetailOut,
   type PersonOut,
-  type ProactiveItem,
+  type Ready,
+  type NovaFirst,
   type RelationshipOut,
   type SafetyEvent,
   type SessionOut,
@@ -45,8 +54,16 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(res.status, detail);
   }
-  return (await res.json()) as T;
+  return (res.status === 204 ? undefined : await res.json()) as T;
 }
+
+const id = encodeURIComponent;
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
 
 const jsonPost = (body: unknown): RequestInit => ({
   method: "POST",
@@ -88,16 +105,6 @@ export function getSummaries(limit = 10): Promise<LongitudinalSummary[]> {
   return requestJson<LongitudinalSummary[]>(
     `/longitudinal/summaries?limit=${limit}`,
   );
-}
-
-/** Latest weekly chapter. Resolves to null on 404 (none generated yet). */
-export async function getLatestSummary(): Promise<LongitudinalSummary | null> {
-  try {
-    return await requestJson<LongitudinalSummary>("/longitudinal/latest");
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return null;
-    throw e;
-  }
 }
 
 export function getCalendar(
@@ -162,18 +169,14 @@ export function getPerson(personId: string): Promise<PersonDetailOut> {
   );
 }
 
-export function getProactive(limit = 5): Promise<ProactiveItem[]> {
-  return requestJson<ProactiveItem[]>(`/proactive?limit=${limit}`);
+/** What Nova wrote first and has not heard back about. */
+export function getNovaFirst(): Promise<NovaFirst[]> {
+  return requestJson<NovaFirst[]>("/proactive");
 }
 
-/** SC-5: call the moment a client actually shows a proactive item to the user, so the next reply
- *  can be attributed to it via ChatRequest.is_reply_to_proactive. */
-export function markProactiveDelivered(
-  itemId: string,
-): Promise<{ item_id: string; status: string }> {
-  return requestJson(`/proactive/${encodeURIComponent(itemId)}/delivered`, {
-    method: "POST",
-  });
+/** Forget one exchange and everything Nova took from it. */
+export function forgetMessage(messageId: string): Promise<Forgotten> {
+  return requestJson<Forgotten>(`/messages/${id(messageId)}`, { method: "DELETE" });
 }
 
 /** One memory in full — the detail view behind an echo or a list entry. */
@@ -181,9 +184,9 @@ export function getMemory(memoryId: string): Promise<MemoryOut> {
   return requestJson<MemoryOut>(`/memory/${encodeURIComponent(memoryId)}`);
 }
 
-/** Readiness: is the database up? Nova's "awake / resting" pulse. */
-export function getReady(): Promise<{ status: string }> {
-  return requestJson<{ status: string }>("/health/ready");
+/** Could Nova answer right now, and if not, what is missing? A 503 here is an answer, not an error. */
+export async function getReady(): Promise<Ready> {
+  return (await (await fetch(`${BASE}/health/ready`)).json()) as Ready;
 }
 
 export function getMemoryAudit(): Promise<MemoryAuditOut> {
@@ -194,12 +197,106 @@ export function getIntegrity(): Promise<IntegrityOut> {
   return requestJson<IntegrityOut>("/memory/integrity");
 }
 
-/** Layer-12 selective "forget" — content/embedding zeroed, row kept for proof. */
-export function deleteMemory(memoryId: string): Promise<MemoryDeletion> {
-  return requestJson<MemoryDeletion>(
-    `/memory/${encodeURIComponent(memoryId)}`,
-    { method: "DELETE" },
-  );
+/** Forget a memory: the note, what was written from it and, if asked, the messages it came from. */
+export function deleteMemory(memoryId: string, andMessages: boolean): Promise<Forgotten> {
+  return requestJson<Forgotten>(`/memory/${id(memoryId)}?and_messages=${andMessages}`, { method: "DELETE" });
+}
+
+export function correctMemory(
+  memoryId: string,
+  correction: { correction_type: "edit" | "anchor" | "downgrade" | "expire"; new_content?: string; expiry_date?: string },
+): Promise<MemoryOut> {
+  return requestJson<MemoryOut>(`/memory/${id(memoryId)}/correct`, jsonPost(correction));
+}
+
+export function checkReceipt(receipt: string): Promise<ReceiptCheck> {
+  return requestJson<ReceiptCheck>("/memory/receipt", jsonPost({ receipt }));
+}
+
+export function getKnowledge(): Promise<Knowledge> {
+  return requestJson<Knowledge>("/knowledge");
+}
+export function setName(name: string): Promise<void> {
+  return requestJson<void>("/knowledge/name", json("PUT", { name }));
+}
+export function addFact(text: string): Promise<SemanticMemory> {
+  return requestJson<SemanticMemory>("/knowledge/facts", jsonPost({ text }));
+}
+export function editFact(factId: string, text: string): Promise<void> {
+  return requestJson<void>(`/knowledge/facts/${id(factId)}`, json("PUT", { text }));
+}
+export function forgetFact(factId: string): Promise<Forgotten> {
+  return requestJson<Forgotten>(`/knowledge/facts/${id(factId)}`, { method: "DELETE" });
+}
+export function endSituation(situationId: string): Promise<void> {
+  return requestJson<void>(`/knowledge/ongoing/${id(situationId)}/over`, { method: "POST" });
+}
+export function forgetSituation(situationId: string): Promise<Forgotten> {
+  return requestJson<Forgotten>(`/knowledge/ongoing/${id(situationId)}`, { method: "DELETE" });
+}
+export function forgetUpset(triggerId: string): Promise<void> {
+  return requestJson<void>(`/knowledge/upsets/${id(triggerId)}`, { method: "DELETE" });
+}
+export function forgetHelps(): Promise<void> {
+  return requestJson<void>("/knowledge/helps", { method: "DELETE" });
+}
+
+export function editPerson(
+  personId: string,
+  patch: { display_name?: string; role?: string; relationship_type?: string },
+): Promise<PersonOut> {
+  return requestJson<PersonOut>(`/people/${id(personId)}`, json("PATCH", patch));
+}
+export function forgetPerson(personId: string, andMessages: boolean): Promise<Forgotten> {
+  return requestJson<Forgotten>(`/people/${id(personId)}?and_messages=${andMessages}`, { method: "DELETE" });
+}
+
+export function getChapters(): Promise<LifeChapter[]> {
+  return requestJson<LifeChapter[]>("/longitudinal/chapters");
+}
+export function getLookBacks(): Promise<LookBack[]> {
+  return requestJson<LookBack[]>("/longitudinal/lookbacks");
+}
+
+export function getSettings(): Promise<Settings> {
+  return requestJson<Settings>("/settings");
+}
+export function changeSettings(change: { outreach_enabled?: boolean; quiet_days?: number }): Promise<Settings> {
+  return requestJson<Settings>("/settings", json("PUT", change));
+}
+
+/** A plain link target: the browser downloads the whole of Nova's memory as one file. */
+export const EXPORT_URL = `${BASE}/export`;
+
+export function importNova(file: File): Promise<{ restored: Record<string, number> }> {
+  const form = new FormData();
+  form.append("file", file);
+  return requestJson("/import", { method: "POST", body: form });
+}
+export function wipeNova(confirm: string): Promise<void> {
+  return requestJson<void>("/wipe", jsonPost({ confirm }));
+}
+
+export function getToolRecords(kind: "reminders" | "notes"): Promise<ToolRecord[]> {
+  return requestJson<ToolRecord[]>(`/tools/records/${kind}`);
+}
+export function addToolRecord(kind: "reminders" | "notes", text: string, dueAt?: string): Promise<ToolResult> {
+  return requestJson<ToolResult>(`/tools/records/${kind}`, jsonPost({ text, due_at: dueAt }));
+}
+export function changeToolRecord(
+  kind: "reminders" | "notes",
+  recordId: string,
+  operation: "complete" | "delete",
+): Promise<ToolResult> {
+  return requestJson<ToolResult>(`/tools/records/${kind}/${id(recordId)}/${operation}`, { method: "POST" });
+}
+
+export function reachMilestone(goalId: string, milestoneId: string): Promise<Goal> {
+  return requestJson<Goal>(`/goals/${id(goalId)}/milestones/${id(milestoneId)}/reached`, { method: "POST" });
+}
+
+export function getJobs(): Promise<JobStatus[]> {
+  return requestJson<JobStatus[]>("/admin/jobs");
 }
 
 export function getSyncStatus(): Promise<SyncStatus> {
@@ -301,17 +398,20 @@ export function removeMilestone(messageId: string): Promise<MessageOut> {
   });
 }
 
-/** Non-streamed full turn — also the fallback when the SSE stream fails. */
-export function postChat(
-  message: string,
-  sessionId?: string,
-  signals?: TypingSignals,
-): Promise<ChatResponse> {
-  return requestJson<ChatResponse>(
-    "/chat",
-    jsonPost({ message, session_id: sessionId, ...signals }),
-  );
+/** One message on its way to Nova. `client_message_id` is made once per message, so sending it again
+ *  after a dropped connection fetches the answer that was missed instead of starting a second turn. */
+export type Outgoing = { message: string; client_message_id: string; session_id?: string } & Partial<TypingSignals>;
+
+/** `crypto.randomUUID` exists only on https and localhost; this works on a home network too. */
+export function messageId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+export function postChat(outgoing: Outgoing): Promise<ChatResponse> {
+  return requestJson<ChatResponse>("/chat", jsonPost(outgoing));
+}
+
+export const chatStreamRequest = (outgoing: Outgoing): RequestInit => jsonPost(outgoing);
 
 /** Synthesize speech. Throws (any non-200, incl. 503) so the caller can quietly stay text. */
 export async function postVoice(

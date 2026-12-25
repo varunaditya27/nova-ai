@@ -7,7 +7,7 @@ import { Page } from "@/components/ui/Page";
 import { Avatar } from "@/components/ui/Bits";
 import { Empty, Skeleton, Trouble } from "@/components/ui/States";
 import { usePeople } from "@/lib/hooks/usePeople";
-import { feeling, relationshipLabel } from "@/lib/people";
+import { feeling, whoTheyAre } from "@/lib/people";
 import { relativeTime } from "@/lib/time";
 
 /** The people in your life, as Nova has come to know them from what you've said. */
@@ -45,7 +45,7 @@ export default function People() {
                     {p.display_name}
                   </span>
                   <span className="block text-ink-soft">
-                    {relationshipLabel(p.relationship_type)} · mentioned{" "}
+                    {whoTheyAre(p)} · mentioned{" "}
                     {p.mention_count} {p.mention_count === 1 ? "time" : "times"}
                     {p.last_mentioned
                       ? `, last ${relativeTime(p.last_mentioned)}`

@@ -1,160 +1,147 @@
 "use client";
 
 import { useState } from "react";
-import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
+import { FIELD } from "@/components/ui/EditableLine";
+import { ForgetConfirm } from "@/components/ui/ForgetConfirm";
+import { Receipt } from "@/components/ui/Receipt";
+import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton, Trouble } from "@/components/ui/States";
-import { useDeleteMemory, useMemoryDetail } from "@/lib/hooks/useVault";
+import { useCorrectMemory, useDeleteMemory, useMemoryDetail } from "@/lib/hooks/useVault";
 import { useToast } from "@/lib/hooks/useToast";
 import { longDate, relativeTime } from "@/lib/time";
-import type { MemoryDeletion } from "@/lib/api/types";
+import type { MemoryOut } from "@/lib/api/types";
 
-/** A short, readable number for a long signed receipt: first and last characters. */
-export function receiptNumber(certificate: string): string {
-  return certificate.length <= 16
-    ? certificate
-    : `${certificate.slice(0, 8)}…${certificate.slice(-6)}`.toUpperCase();
+/** How a memory is faring, in a sentence rather than a decimal. */
+export function standing(m: Pick<MemoryOut, "kept_for_good" | "faded" | "importance">): string {
+  if (m.kept_for_good) return "I’m keeping this one for good.";
+  if (m.faded) return "This has faded. I’ll still remember if you bring it up.";
+  if (m.importance >= 0.95) return "This is one of the big ones. It won’t fade.";
+  if (m.importance >= 0.7) return "This matters. I’ll hold on to it for a long time.";
+  return "A small thing. It will fade if it never comes up again.";
 }
 
-/** What Nova stores about how much a memory matters, in a word rather than a decimal. */
-function weight(importance: number): string {
-  if (importance >= 0.75) return "Nova treats this as very important";
-  if (importance >= 0.45) return "Nova treats this as fairly important";
-  return "I treat this as a passing detail";
+function Reword({ memory, onDone }: { memory: MemoryOut; onDone: () => void }) {
+  const [text, setText] = useState(memory.summary);
+  const correct = useCorrectMemory();
+  const { toast } = useToast();
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        correct.mutate(
+          { id: memory.memory_id, correction: { correction_type: "edit", new_content: text.trim() } },
+          {
+            onSuccess: () => {
+              toast("Corrected. I’ll remember it your way.");
+              onDone();
+            },
+            onError: () => toast("That didn’t stick.", "Nothing was changed. Please try again."),
+          },
+        );
+      }}
+    >
+      <label htmlFor="reword" className="text-ink-soft">
+        How it really was
+      </label>
+      <textarea
+        id="reword"
+        autoFocus
+        rows={4}
+        maxLength={500}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        className={`read ${FIELD}`}
+      />
+      <div className="flex gap-3">
+        <Button type="submit" disabled={!text.trim() || correct.isPending}>
+          Keep these words
+        </Button>
+        <Button type="button" variant="quiet" onClick={onDone}>
+          Never mind
+        </Button>
+      </div>
+    </form>
+  );
 }
 
-/** One memory in full, and the only place that can make Nova forget it — in two deliberate steps. */
-export function MemorySheet({
-  id,
-  onClose,
-}: {
-  id: string | null;
-  onClose: () => void;
-}) {
+/** One memory in full: read it, put it right, keep it for good, or make Nova forget it. */
+export function MemorySheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   const q = useMemoryDetail(id);
   const forget = useDeleteMemory();
+  const correct = useCorrectMemory();
   const { toast } = useToast();
-  const [confirming, setConfirming] = useState(false);
-  const [receipt, setReceipt] = useState<MemoryDeletion | null>(null);
+  const [doing, setDoing] = useState<null | "reword" | "forget">(null);
+  const [receipt, setReceipt] = useState<string | null>(null);
 
   const close = () => {
-    setConfirming(false);
+    setDoing(null);
     setReceipt(null);
     onClose();
   };
+  const m = q.data;
+  const keep = (kind: "anchor" | "downgrade", said: string) =>
+    m && correct.mutate({ id: m.memory_id, correction: { correction_type: kind } }, { onSuccess: () => toast(said) });
 
   return (
-    <Sheet
-      open={Boolean(id)}
-      onClose={close}
-      title={receipt ? "Forgotten" : "A memory"}
-    >
+    <Sheet open={Boolean(id)} onClose={close} title={receipt ? "Forgotten" : "A memory"}>
       {receipt ? (
-        <div className="flex flex-col gap-5">
-          <p className="read">
-            I can no longer recall this, and my words about it are erased. The signed receipt below proves it happened and can’t be forged.
-          </p>
-          {receipt.cascade && (
-            <p className="text-ink-soft">
-              <span className="text-ink">Also tidied up: </span>
-              {receipt.cascade}
-            </p>
-          )}
-          <p className="tone-sunk px-5 py-4">
-            <span className="block text-[length:var(--text-small)] text-ink-soft">
-              Receipt number
-            </span>
-            <span
-              className="text-[length:var(--text-read)]"
-              aria-label="Receipt number"
-            >
-              {receiptNumber(receipt.certificate)}
-            </span>
-          </p>
-          <div className="flex gap-3">
-            <Button
-              variant="quiet"
-              onClick={() =>
-                navigator.clipboard
-                  ?.writeText(receipt.certificate)
-                  .then(() =>
-                    toast(
-                      "Receipt copied.",
-                      "Keep it somewhere safe — it proves this memory was erased.",
-                    ),
-                  )
-              }
-            >
-              Copy full receipt
-            </Button>
-            <Button onClick={close}>Done</Button>
-          </div>
-        </div>
+        <Receipt receipt={receipt} onDone={close} />
       ) : q.isLoading ? (
         <Skeleton lines={4} />
-      ) : q.isError || !q.data ? (
+      ) : q.isError || !m ? (
         <Trouble
           what="That memory couldn’t be opened. It may already have been forgotten."
           onRetry={() => q.refetch()}
         />
       ) : (
         <div className="flex flex-col gap-6">
-          <p className="read whitespace-pre-wrap">{q.data.summary}</p>
+          {doing === "reword" ? (
+            <Reword memory={m} onDone={() => setDoing(null)} />
+          ) : (
+            <p className="read whitespace-pre-wrap">{m.summary}</p>
+          )}
           <p className="text-ink-soft">
-            From {longDate(q.data.created_at)} (
-            {relativeTime(q.data.created_at)}). {weight(q.data.importance)}.
+            From {longDate(m.created_at)} ({relativeTime(m.created_at)}). {standing(m)}
           </p>
-          {q.data.topic_tags.length > 0 && (
+          {m.topic_tags.length > 0 && (
             <p className="text-ink-soft">
-              About:{" "}
-              <span className="text-ink">{q.data.topic_tags.join(", ")}</span>
+              About: <span className="text-ink">{m.topic_tags.join(", ")}</span>
             </p>
           )}
 
-          {!confirming ? (
-            <div className="pt-4">
-              <Button variant="quiet" onClick={() => setConfirming(true)}>
-                Ask me to forget this
+          {doing === null && (
+            <div className="flex flex-wrap gap-3 pt-4">
+              <Button variant="quiet" onClick={() => setDoing("reword")}>
+                That’s not quite right
+              </Button>
+              {!m.kept_for_good && (
+                <Button variant="quiet" onClick={() => keep("anchor", "Pinned. This one stays.")}>
+                  Keep this for good
+                </Button>
+              )}
+              <Button variant="quiet" onClick={() => setDoing("forget")}>
+                Forget this
               </Button>
             </div>
-          ) : (
-            <div
-              role="alertdialog"
-              aria-label="Confirm forgetting"
-              className="tone-sunk flex flex-col gap-4 px-6 py-6"
-            >
-              <h3 className="text-[length:var(--text-read)]">
-                Forget this for good?
-              </h3>
-              <p>
-                I’ll erase what I remember about this and never bring it up again. You’ll get a signed receipt.
-              </p>
-              <p className="text-ink-soft">
-                The original messages stay in your conversation history, and
-                this can’t be undone.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  variant="danger"
-                  disabled={forget.isPending}
-                  onClick={() =>
-                    forget.mutate(q.data.memory_id, {
-                      onSuccess: (r) => setReceipt(r),
-                      onError: () =>
-                        toast(
-                          "I couldn’t forget that",
-                          "Nothing was changed. Please try again.",
-                        ),
-                    })
-                  }
-                >
-                  {forget.isPending ? "Forgetting…" : "Yes, forget it"}
-                </Button>
-                <Button variant="quiet" onClick={() => setConfirming(false)}>
-                  Keep it
-                </Button>
-              </div>
-            </div>
+          )}
+          {doing === "forget" && (
+            <ForgetConfirm
+              what="this memory"
+              askAboutMessages
+              busy={forget.isPending}
+              onKeep={() => setDoing(null)}
+              onForget={(andMessages) =>
+                forget.mutate(
+                  { id: m.memory_id, andMessages },
+                  {
+                    onSuccess: (r) => setReceipt(r.receipt),
+                    onError: () => toast("I couldn’t forget that", "Nothing was changed. Please try again."),
+                  },
+                )
+              }
+            />
           )}
         </div>
       )}

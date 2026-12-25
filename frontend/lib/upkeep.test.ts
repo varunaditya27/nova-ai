@@ -1,31 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { CHORES, describeResult } from "./upkeep";
+import { CHORES, howOften, outcome } from "./upkeep";
+
+const chore = (name: string) => CHORES.find((c) => c.name === name)!;
 
 describe("upkeep copy", () => {
-  it("covers every backend job with a plain title", () => {
-    expect(CHORES).toHaveLength(11);
-    for (const c of CHORES) expect(c.title).not.toMatch(/[_]/);
+  it("never shows a code, whatever a job reports", () => {
+    for (const c of CHORES)
+      for (const result of [{}, { error: true }, { reason: "some_new_gate", tier: "concerning", status: "X" }])
+        expect(outcome(c, result)).not.toMatch(/_|undefined|NaN|true|false/);
   });
-  it("turns raw results into readable rows", () => {
-    expect(
-      describeResult({
-        swept: 12,
-        semantic_memories_created: 2,
-        new_semantic_summaries: [],
-      }),
-    ).toEqual([
-      { label: "Memories reviewed", value: "12" },
-      { label: "Lessons written down", value: "2" },
-    ]);
-    expect(describeResult({ skipped: "cold_start_active" })[0].value).toContain(
-      "getting to know you",
+  it("says what happened", () => {
+    expect(outcome(chore("memory_consolidation"), { faded: 2, patterns: 1 })).toBe(
+      "2 small memories have faded, 1 thing I now simply know.",
     );
-    expect(
-      describeResult({ status: "INTACT", audit_chain_ok: true })[0].value,
-    ).toContain("nothing was altered");
-    expect(describeResult({ some_new_thing: true })[0]).toEqual({
-      label: "Some new thing",
-      value: "Yes",
-    });
+    expect(outcome(chore("memory_consolidation"), {})).toBe("Everything was already in order.");
+    expect(outcome(chore("proactive_check"), { sent: 0, reason: "late_night_block" })).toContain("not at this hour");
+    expect(outcome(chore("proactive_check"), { sent: 1, reason: "sent" })).toContain("I wrote to you");
+    expect(outcome(chore("integrity_check"), { status: "TAMPER_DETECTED" })).toContain("doesn’t add up");
+  });
+  it("says how often", () => {
+    expect([1, 15, 60, 360, 1440, 10080].map(howOften)).toEqual([
+      "every minute", "every 15 minutes", "every hour", "every 6 hours", "once a day", "once a week",
+    ]);
   });
 });

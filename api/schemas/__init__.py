@@ -59,6 +59,7 @@ from api.schemas.system import (  # noqa: F401
     JobStatusOut,
     OnboardingOut,
     ProactiveItemOut,
+    ReadyOut,
     SafetyEventOut,
     SessionOut,
     ToolActionOut,

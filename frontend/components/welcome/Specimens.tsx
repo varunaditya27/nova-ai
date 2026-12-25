@@ -234,14 +234,14 @@ export function ErrandSpecimen() {
   const done = n === 2;
   return (
     <Frame frame={ref}>
-      <p className={small}>Calendar · Nova would like to</p>
+      <p className={small}>You · just now</p>
       <p className="read">
-        Add “Study group” to your calendar on Friday at 4 pm.
+        Remind me about study group on Friday at 4.
       </p>
       <p className={small}>
         {done
-          ? "Done. It’s on your calendar, and you can undo it."
-          : "You can undo this afterwards."}
+          ? "Done. I’ll say it here on Friday at 4 pm. You can undo this."
+          : "Nova is writing it down…"}
       </p>
       <div className="flex gap-3">
         <motion.span

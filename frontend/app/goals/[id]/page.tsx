@@ -11,6 +11,7 @@ import { Skeleton, Trouble } from "@/components/ui/States";
 import {
   useDeleteGoal,
   useGoal,
+  useReachMilestone,
   useUpdateGoal,
 } from "@/lib/hooks/useNovaState";
 import { useToast } from "@/lib/hooks/useToast";
@@ -30,6 +31,7 @@ export default function GoalDetail() {
   const q = useGoal(id);
   const update = useUpdateGoal();
   const del = useDeleteGoal();
+  const reach = useReachMilestone();
   const { toast } = useToast();
   const [confirming, setConfirming] = useState(false);
   const [draft, setDraft] = useState<number | null>(null);
@@ -138,7 +140,7 @@ export default function GoalDetail() {
               {g.milestones.map((m) => {
                 const reached = m.status === "reached";
                 return (
-                  <li key={m.title} className="relative">
+                  <li key={m.milestone_id} className="relative">
                     <span
                       aria-hidden
                       className={cn(
@@ -153,6 +155,22 @@ export default function GoalDetail() {
                         ? ` · ${reached ? "" : `${countdown(m.target_date)}, `}${longDate(m.target_date)}`
                         : ""}
                     </p>
+                    {!reached && !done && (
+                      <Button
+                        variant="text"
+                        className="min-h-9 text-[length:var(--text-small)]"
+                        aria-label={`Done: ${m.title}`}
+                        disabled={reach.isPending}
+                        onClick={() =>
+                          reach.mutate(
+                            { goalId: g.goal_id, milestoneId: m.milestone_id },
+                            { onSuccess: () => toast("One step closer.") },
+                          )
+                        }
+                      >
+                        I’ve done this one
+                      </Button>
+                    )}
                   </li>
                 );
               })}

@@ -19,7 +19,8 @@ export function worthShowing(events: SafetyEvent[]): SafetyEvent[] {
   return events.filter((e) => describeCheckIn(e.tier) !== "");
 }
 
-/** Real people to call. Kept identical to the numbers Nova itself offers during a crisis. */
+/** Real people to call in India (checked 2026-12-25). The same numbers Nova offers during a crisis:
+ *  backend/layer11_safety/escalation_engine.py is the source. */
 export const HELPLINES: {
   name: string;
   phone: string;
@@ -27,22 +28,28 @@ export const HELPLINES: {
   when: string;
 }[] = [
   {
-    name: "iCall",
-    phone: "9152987821",
-    tel: "9152987821",
-    when: "Monday to Saturday, 8am–10pm",
+    name: "Tele-MANAS",
+    phone: "14416",
+    tel: "14416",
+    when: "Free, day and night, in 20 languages",
   },
   {
     name: "Vandrevala Foundation",
-    phone: "1860-2662-345",
-    tel: "18602662345",
-    when: "Any time, every day",
+    phone: "9999 666 555",
+    tel: "+919999666555",
+    when: "Call or WhatsApp, day and night",
   },
   {
-    name: "NIMHANS",
-    phone: "080-46110007",
-    tel: "08046110007",
-    when: "Any time, every day",
+    name: "iCall",
+    phone: "9152987821",
+    tel: "9152987821",
+    when: "Monday to Saturday, in the daytime",
+  },
+  {
+    name: "Women Helpline",
+    phone: "181",
+    tel: "181",
+    when: "If someone is hurting you. Free, day and night",
   },
   {
     name: "Emergency services",

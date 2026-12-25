@@ -1,120 +1,99 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { postChat } from "@/lib/api/client";
-import type { TypingSignals } from "@/lib/chat/typingSignals";
+import { chatStreamRequest, getReady, postChat, type Outgoing } from "@/lib/api/client";
 import {
   initialStreamState,
   parseSSE,
   streamReducer,
+  type StreamFrame,
   type StreamState,
 } from "@/lib/chat/streamReducer";
+import { OOPS, whyResting } from "@/lib/voice";
 
-// Streaming goes DIRECT to the backend, not through Next's /api rewrite: the dev proxy buffers SSE
-// (holds the whole response until close), which would kill token-by-token typing. The backend's
-// CORS already allows the frontend origin. JSON endpoints still use the same-origin /api proxy.
-const STREAM_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://127.0.0.1:8000";
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** The server says how long each word should wait. Nobody waits for a page they are not looking at. */
+function wait(frame: StreamFrame): Promise<void> | null {
+  if (frame.type !== "token" || frame.data.delay_ms <= 0 || document.hidden) return null;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  return pause(frame.data.delay_ms);
+}
 
 /**
- * Drives one streamed Nova reply. Reads the SSE body frame-by-frame into a live `text`; on a
- * terminal `error` frame or any transport failure it transparently falls back to the non-streamed
- * POST /chat so the turn still completes. The optimistic user turn is owned by the caller.
+ * One reply at a time. The stream can break (a proxy, a laptop lid) while Nova is still writing; the
+ * same message is then asked for again by its id, and she answers with the reply she already wrote.
  */
 export function useChatStream() {
   const [state, setState] = useState<StreamState>(initialStreamState);
-  const abortRef = useRef<AbortController | null>(null);
+  const current = useRef<AbortController | null>(null);
 
   const reset = useCallback(() => setState(initialStreamState), []);
 
-  const fallback = useCallback(
-    async (
-      message: string,
-      sessionId?: string,
-      signals?: TypingSignals,
-    ): Promise<StreamState> => {
+  const fail = useCallback(async () => {
+    const ready = await getReady().catch(() => undefined);
+    const error = ready?.missing ? `${whyResting(ready)} Your message isn’t lost.` : OOPS.reply;
+    const failed: StreamState = { ...initialStreamState, phase: "error", error };
+    setState(failed);
+    return failed;
+  }, []);
+
+  const askAgain = useCallback(
+    async (outgoing: Outgoing): Promise<StreamState> => {
       try {
-        const resp = await postChat(message, sessionId, signals);
+        const r = await postChat(outgoing);
         const next: StreamState = {
           phase: "done",
-          text: resp.response,
-          echoes: resp.echoes ?? [],
-          sessionId: resp.session_id,
-          meta: {
-            session_id: resp.session_id,
-            conversation_mode: resp.conversation_mode,
-            cognitive_system: resp.cognitive_system,
-            crisis_active: resp.crisis_active,
-            refined: resp.refined,
-            confabulation_guard: resp.confabulation_guard,
-          },
+          text: r.response,
+          echoes: r.echoes,
+          sessionId: r.session_id,
+          meta: r,
         };
         setState(next);
         return next;
       } catch {
-        const errored: StreamState = {
-          phase: "error",
-          text: "",
-          echoes: [],
-          error: "I lost the thread there — try again?",
-        };
-        setState(errored);
-        return errored;
+        return fail();
       }
     },
-    [],
+    [fail],
   );
 
   const send = useCallback(
-    async (
-      message: string,
-      sessionId?: string,
-      signals?: TypingSignals,
-    ): Promise<StreamState> => {
-      abortRef.current?.abort();
+    async (outgoing: Outgoing): Promise<StreamState> => {
+      current.current?.abort();
       const controller = new AbortController();
-      abortRef.current = controller;
-      // Mirror the reducer locally so we can RETURN the terminal state (session id, text) without a
-      // stale-closure read of React state after the await.
+      current.current = controller;
       let local: StreamState = { ...initialStreamState, phase: "streaming" };
       setState(local);
-
       try {
-        const res = await fetch(`${STREAM_BASE}/chat/stream`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, session_id: sessionId, ...signals }),
+        const res = await fetch("/api/chat/stream", {
+          ...chatStreamRequest(outgoing),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
-
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
-        let sawError = false;
-
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
-          const { frames, buffer: next } = parseSSE(
-            decoder.decode(value, { stream: true }),
-            buffer,
-          );
-          buffer = next;
-          for (const frame of frames) {
-            if (frame.type === "error") sawError = true;
+          const parsed = parseSSE(decoder.decode(value, { stream: true }), buffer);
+          buffer = parsed.buffer;
+          for (const frame of parsed.frames) {
+            await wait(frame);
             local = streamReducer(local, frame);
             setState(local);
           }
         }
-
-        if (sawError) return fallback(message, sessionId, signals);
+        if (local.phase === "error") return fail(); // she tried and could not; asking again now won't help
+        if (local.phase !== "done") throw new Error("stream ended early");
         return local;
       } catch (err) {
         if ((err as Error).name === "AbortError") return local;
-        return fallback(message, sessionId, signals);
+        return askAgain(outgoing);
       }
     },
-    [fallback],
+    [askAgain, fail],
   );
 
   return { state, send, reset };

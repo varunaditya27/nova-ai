@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { SmoothScroll } from "@/components/brand/SmoothScroll";
+import { useNovaFirst } from "@/lib/hooks/useNovaFirst";
 import { CommandMenuProvider } from "./CommandMenu";
 import { MobileNav } from "./MobileNav";
 import { SideNav } from "./SideNav";
@@ -13,6 +14,7 @@ const BARE = ["/welcome"];
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const bare = BARE.includes(pathname);
+  useNovaFirst();
 
   return (
     <CommandMenuProvider>

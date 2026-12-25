@@ -60,3 +60,10 @@ def test_voice_is_optional(client):
     assert client.post("/voice", json={"text": "hello"}).status_code == 503
     assert client.post("/voice", json={"text": " "}).status_code == 422
     assert client.post("/voice/transcribe", files={"file": ("a.webm", b"x", "audio/webm")}).status_code == 503
+
+
+def test_ready_says_what_is_missing(client, model):
+    assert client.get("/health/ready").json()["status"] == "ready"
+    model.down = True
+    answer = client.get("/health/ready")
+    assert (answer.status_code, answer.json()["missing"]) == (503, "ollama")

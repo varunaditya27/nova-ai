@@ -13,11 +13,9 @@ describe("streamReducer", () => {
         type: "meta",
         data: {
           session_id: "s1",
+          message_id: "m1",
           conversation_mode: "casual",
-          cognitive_system: "system1",
           crisis_active: false,
-          refined: false,
-          confabulation_guard: false,
         },
       },
       { type: "token", data: { token: "Hey ", delay_ms: 30 } },
@@ -27,12 +25,12 @@ describe("streamReducer", () => {
         type: "done",
         data: {
           session_id: "s1",
+          message_id: "m1",
           conversation_mode: "casual",
-          cognitive_system: "system1",
           crisis_active: false,
-          refined: false,
+          tool_invoked: false,
           echoes: [
-            { summary: "the hackathon", when: "last week", created_at: null },
+            { memory_id: "e1", summary: "the hackathon", when: "last week", created_at: null },
           ],
         },
       },

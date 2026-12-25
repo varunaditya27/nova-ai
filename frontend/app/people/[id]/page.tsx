@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Page } from "@/components/ui/Page";
+import { PersonEditor } from "@/components/people/PersonEditor";
 import { Avatar } from "@/components/ui/Bits";
 import { Skeleton, Trouble } from "@/components/ui/States";
 import { usePerson } from "@/lib/hooks/usePeople";
@@ -12,7 +13,7 @@ import {
   howOften,
   patternSureness,
   plainEvent,
-  relationshipLabel,
+  whoTheyAre,
 } from "@/lib/people";
 import { humanDay } from "@/lib/time";
 
@@ -49,7 +50,7 @@ export default function Person() {
     <Page
       title={p.display_name}
       intro={[
-        relationshipLabel(p.relationship_type) + ".",
+        whoTheyAre(p) + ".",
         feeling(p),
         howOften(p.interaction_frequency),
       ]
@@ -84,7 +85,16 @@ export default function Person() {
           >
             What’s happened
           </h2>
-          {events.length === 0 ? (
+          {p.notes.length > 0 && (
+            <ul className="mb-8 flex flex-col gap-2">
+              {p.notes.map((n) => (
+                <li key={n} className="read">
+                  {n}
+                </li>
+              ))}
+            </ul>
+          )}
+          {events.length === 0 && p.notes.length > 0 ? null : events.length === 0 ? (
             <p className="text-ink-soft">
               Nothing specific yet — just that you’ve mentioned them.
             </p>
@@ -128,6 +138,10 @@ export default function Person() {
           )}
         </section>
       </div>
+
+      <section aria-label={`Change what I know about ${p.display_name}`} className="mt-16 max-w-2xl">
+        <PersonEditor person={p} />
+      </section>
     </Page>
   );
 }

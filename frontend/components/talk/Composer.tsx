@@ -76,6 +76,7 @@ export function Composer({
             }
           }}
           rows={1}
+          maxLength={8000}
           placeholder={placeholder}
           aria-describedby="say-hint"
           className="read max-h-[220px] min-h-11 flex-1 resize-none overflow-y-hidden bg-transparent py-2 outline-none placeholder:text-mute"

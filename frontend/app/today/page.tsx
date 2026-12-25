@@ -9,13 +9,13 @@ import { Skeleton, Trouble } from "@/components/ui/States";
 import { useHome } from "@/lib/hooks/useHome";
 import {
   useGoals,
-  useProactive,
+  useWaitingForYou,
   useRelationship,
 } from "@/lib/hooks/useNovaState";
 import { usePeople } from "@/lib/hooks/usePeople";
 import { usePendingTools } from "@/lib/hooks/useTools";
 import { rise, stagger } from "@/lib/motion";
-import { relationshipLabel } from "@/lib/people";
+import { whoTheyAre } from "@/lib/people";
 import { stageById, toNextStage } from "@/lib/stages";
 import { countdown, humanDay, relativeTime } from "@/lib/time";
 import { hello } from "@/lib/voice";
@@ -36,7 +36,7 @@ export default function Today() {
   const goals = useGoals();
   const people = usePeople();
   const rel = useRelationship();
-  const polled = useProactive().data;
+  const waiting = useWaitingForYou().data;
   const errands = usePendingTools().data ?? [];
 
   if (home.isLoading) {
@@ -59,7 +59,7 @@ export default function Today() {
 
   const h = home.data;
   const onMind =
-    h.top_proactive ?? polled?.find((i) => i.message)?.message ?? null;
+    waiting?.[0]?.message ?? h.top_proactive ?? null;
   const active = (goals.data ?? []).filter(
     (g) => g.status !== "completed" && g.status !== "abandoned",
   );
@@ -114,7 +114,7 @@ export default function Today() {
             I’m still getting to know you
           </h2>
           <p className="mt-2 text-ink-soft">
-            For the first few conversations I stay gentle: I ask little, bring up nothing from the past, and won’t reach out first. That changes as I learn your rhythm.
+            For the first few conversations I stay gentle: I ask little, bring up nothing from the past, and won’t write to you first. That changes as I learn your rhythm.
           </p>
         </motion.section>
       )}
@@ -163,8 +163,8 @@ export default function Today() {
             <p className="read">{h.current_chapter}</p>
           ) : (
             <p className="text-ink-soft">
-              I write a chapter for each week. The first one turns up after
-              we’ve been talking for a few days. No spoilers.
+              The first chapter turns up after we’ve been talking for a few
+              days. No spoilers.
             </p>
           )}
           <Link
@@ -267,7 +267,7 @@ export default function Today() {
                   <span>
                     <span className="block">{p.display_name}</span>
                     <span className="block text-[length:var(--text-small)] text-ink-soft">
-                      {relationshipLabel(p.relationship_type)}
+                      {whoTheyAre(p)}
                     </span>
                   </span>
                 </Link>
