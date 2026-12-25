@@ -2,18 +2,20 @@
 
 Records durable, ordered entries (consent changes, deletions) in the ``privacy_audit`` table with a
 hash chain (each entry commits to the previous ``entry_hash``), so the deletion log itself cannot be
-silently rewritten. Constructed per user; loads the last head on init to continue across restarts.
+silently rewritten.
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from datetime import UTC, datetime
 
 import infra.db.models as m
 from infra.db.engine import session_scope
 
 GENESIS_HASH = "0" * 64
+_APPENDING = threading.Lock()
 
 
 def _entry_hash(prev_hash: str, action: str, detail: dict, ts: str) -> str:
@@ -26,22 +28,17 @@ class PostgresPrivacyAudit:
     def __init__(self, session_factory, user_id) -> None:
         self._sf = session_factory
         self._user_id = str(user_id)
-        self._head = self._load_head()
-
-    def _load_head(self) -> str:
-        with session_scope(self._sf) as s:
-            row = (s.query(m.PrivacyAudit).filter_by(user_id=self._user_id)
-                   .order_by(m.PrivacyAudit.id.desc()).first())
-            return row.entry_hash if row else GENESIS_HASH
 
     def append(self, action: str, detail: dict) -> str:
         ts = datetime.now(UTC).isoformat()
-        h = _entry_hash(self._head, action, detail, ts)
-        with session_scope(self._sf) as s:
+        with _APPENDING, session_scope(self._sf) as s:
+            last = (s.query(m.PrivacyAudit).filter_by(user_id=self._user_id)
+                    .order_by(m.PrivacyAudit.id.desc()).first())
+            head = last.entry_hash if last else GENESIS_HASH
+            h = _entry_hash(head, action, detail, ts)
             s.add(m.PrivacyAudit(user_id=self._user_id, action=action,
                                  detail=json.dumps({"detail": detail, "ts": ts}, sort_keys=True),
-                                 prev_hash=self._head, entry_hash=h))
-        self._head = h
+                                 prev_hash=head, entry_hash=h))
         return h
 
     def entries(self) -> list[dict]:

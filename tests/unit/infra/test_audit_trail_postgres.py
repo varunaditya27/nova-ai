@@ -33,8 +33,7 @@ def test_append_builds_verifiable_chain():
 
 def test_chain_continues_across_restart():
     f = _factory()
-    PostgresAuditTrail(f, "u1").append(_event("first"))
-    first_hash = PostgresAuditTrail(f, "u1")._head
+    first_hash = PostgresAuditTrail(f, "u1").append(_event("first")).content_hash
     # A brand-new trail object over the same DB continues the chain.
     e2 = PostgresAuditTrail(f, "u1").append(_event("second"))
     assert e2.prev_event_hash == first_hash

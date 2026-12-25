@@ -1,9 +1,7 @@
-"""Postgres-backed tamper-evident audit trail — a drop-in for Layer 2's AuditTrail.
-
-Persists the SHA-256 hash chain to the ``memory_audit`` JSONB table. Constructed per user; loads
-the last persisted ``entry_hash`` on init so the chain continues across process restarts.
-"""
+"""The memory audit trail in Postgres: a SHA-256 hash chain in the ``memory_audit`` table (Layer 2 SC-8)."""
 from __future__ import annotations
+
+import threading
 
 import infra.db.models as m
 from backend.layer2_memory.audit_trail import GENESIS_HASH, compute_event_hash
@@ -17,28 +15,31 @@ def _event_type_value(event: AuditEvent) -> str:
     return et.value if hasattr(et, "value") else str(et)
 
 
+_APPENDING = threading.Lock()         # jobs, the post-turn worker and requests all write here
+
+
 class PostgresAuditTrail:
     def __init__(self, session_factory, user_id) -> None:
         self._sf = session_factory
         self._user_id = str(user_id)
-        self._head = self._load_head()
 
-    def _load_head(self) -> str:
-        with session_scope(self._sf) as s:
-            row = (s.query(m.MemoryAudit).filter_by(user_id=self._user_id)
-                   .order_by(m.MemoryAudit.id.desc()).first())
-            return row.entry_hash if row else GENESIS_HASH
+    def _head(self, s) -> str:
+        row = (s.query(m.MemoryAudit).filter_by(user_id=self._user_id)
+               .order_by(m.MemoryAudit.id.desc()).first())
+        return row.entry_hash if row else GENESIS_HASH
 
     def append(self, event: AuditEvent) -> AuditEvent:
+        """Seal an event to the one before it. It is hashed in the form it will be read back in: an id
+        that changes shape on the way through JSON would otherwise look like tampering for ever."""
+        event = from_jsonable(AuditEvent, to_jsonable(event))
         event.user_id = event.user_id or self._user_id
-        event.prev_event_hash = self._head
-        event.content_hash = compute_event_hash(event)
-        with session_scope(self._sf) as s:
+        with _APPENDING, session_scope(self._sf) as s:
+            event.prev_event_hash = self._head(s)
+            event.content_hash = compute_event_hash(event)
             s.add(m.MemoryAudit(
                 user_id=self._user_id, entry_hash=event.content_hash,
                 prev_hash=event.prev_event_hash, event_type=_event_type_value(event),
                 payload=to_jsonable(event)))
-        self._head = event.content_hash
         return event
 
     def verify(self) -> bool:

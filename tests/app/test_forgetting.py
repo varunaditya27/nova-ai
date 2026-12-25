@@ -123,3 +123,33 @@ def test_take_it_all_away_bring_it_back_or_have_none_of_it(say, nova, client):
     assert client.get("/knowledge").json()["name"] == "Asha" and len(client.get("/messages").json()) == 2
     with nova.session_factory() as s:
         assert s.query(m.ConversationMessage).count() == 2
+    client.post("/knowledge/facts", json={"text": "Never drinks coffee"})
+    assert client.get("/memory/integrity").json()["status"] == "INTACT", "a new life is not tampering"
+
+
+def test_nothing_the_user_does_looks_like_tampering(say, nova, client):
+    say(f"I {SECRET}", notes=NOTES, reply="Oh no.")
+    say("Rohan has my bike", minutes=5, notes={"people": [{"name": "Rohan", "relationship": "friend", "note": "Has the bike"}],
+                                              "ongoing": [{"what": "Bike is with Rohan", "stressful": False}]})
+    memory = client.get("/memory/audit").json()["episodic"][0]["memory_id"]
+    person = client.get("/people").json()[-1]["person_id"]
+    known = client.get("/knowledge").json()
+    for call in (lambda: client.post(f"/memory/{memory}/correct", json={"correction_type": "edit", "new_content": "Another"}),
+                 lambda: client.delete(f"/people/{person}"),
+                 lambda: client.delete(f"/knowledge/ongoing/{known['ongoing'][0]['situation_id']}"),
+                 lambda: client.delete(f"/knowledge/facts/{known['facts'][0]['memory_id']}"),
+                 lambda: client.delete(f"/memory/{memory}"),
+                 lambda: client.delete(f"/messages/{client.get('/messages').json()[1]['message_id']}")):
+        assert call().status_code == 200
+        assert client.get("/memory/integrity").json()["status"] == "INTACT"
+
+
+def test_many_hands_writing_at_once_keep_one_chain(nova):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from backend.layer2_memory.schemas import AuditEvent, AuditEventType
+    from tests.app.conftest import NOON
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda n: nova.audit.append(AuditEvent(
+            event_type=AuditEventType.MEMORY_CREATED, timestamp=NOON, reason=f"r{n}")), range(40)))
+    assert nova.audit.verify()

@@ -8,6 +8,7 @@ that feeds SC-4's dependency monitor) -- this is the formal, verifiable accounta
 """
 from __future__ import annotations
 
+import threading
 from typing import Optional
 
 import infra.db.models as m
@@ -15,6 +16,8 @@ from backend.layer11_safety.safety_record import SafetyRecord
 from backend.layer11_safety.schemas import SafetyRecordEntry
 from infra.db.engine import session_scope
 from infra.db.memory_serde import from_jsonable, to_jsonable
+
+_APPENDING = threading.Lock()
 
 
 class PostgresSafetyRecordStore:
@@ -32,12 +35,12 @@ class PostgresSafetyRecordStore:
 
     def append(self, entry_type: str, detail: str = "", tier: Optional[str] = None,
                session_id: Optional[str] = None, content: str = "", now=None) -> SafetyRecordEntry:
-        record = self._load()
-        entry = record.append(entry_type, detail=detail, tier=tier, session_id=session_id,
-                              content=content, now=now)
-        with session_scope(self._sf) as s:
-            s.add(m.SafetyRecordEntry(
-                user_id=self._user_id, entry_id=entry.entry_id, payload=to_jsonable(entry)))
+        with _APPENDING:
+            entry = self._load().append(entry_type, detail=detail, tier=tier, session_id=session_id,
+                                        content=content, now=now)
+            with session_scope(self._sf) as s:
+                s.add(m.SafetyRecordEntry(
+                    user_id=self._user_id, entry_id=entry.entry_id, payload=to_jsonable(entry)))
         return entry
 
     def verify_chain(self) -> bool:
