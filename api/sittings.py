@@ -10,8 +10,9 @@ from typing import Optional
 
 from api.session_resolver import DEFAULT_GAP_MINUTES
 from api.transcript import VISIBLE_TURNS
+from backend.layer2_memory.keeper import worth_reading
 
-_WORTH_A_NOTE = 3                    # turns; "hey" and "good night" are not a conversation
+_WORTH_A_NOTE = 40                   # characters of theirs that say something; "he passed away on friday" is two messages
 _BEHIND = 10                         # rows that slid out of view before the running note is brought up to date
 _LOOK_BACK = timedelta(days=4)       # the computer may have been off
 _CHARS = 7000
@@ -30,6 +31,11 @@ def _lines(rows: list[dict]) -> list[str]:
             continue
         lines.append(f"{'Them' if row['role'] == 'user' else 'Nova'}: {row['content'][:500]}")
     return lines
+
+
+def _said_something(rows: list[dict]) -> bool:
+    theirs = [r["content"] for r in rows if r["role"] == "user" and not r["redacted"] and worth_reading(r["content"])]
+    return sum(map(len, theirs)) >= _WORTH_A_NOTE
 
 
 def write_note(app, key: str, rows: list[dict], so_far: str = "") -> None:
@@ -58,10 +64,8 @@ def run(app, now: Optional[datetime] = None) -> dict:
     over = now - timedelta(minutes=app.setting("system", "session_gap_minutes", DEFAULT_GAP_MINUTES))
     written = 0
     for sitting in app.sittings.ended_since(over - _LOOK_BACK, over):
-        if sitting.turns < _WORTH_A_NOTE:
-            continue
         rows = app.messages.in_sitting(sitting.key, after=sitting.noted_through)
-        if rows:
+        if _said_something(rows):
             write_note(app, sitting.key, rows, sitting.note)
             written += 1
     return {"noted": written}

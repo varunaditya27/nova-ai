@@ -61,6 +61,9 @@ ignore = [
 "migrations/baseline_tables.py" = ["E501"]
 # Prompts and pattern tables read better unwrapped.
 "api/sittings.py" = ["E501"]
+"api/steps/crisis.py" = ["E501"]
+"api/steps/noticing.py" = ["E501"]
+"backend/layer2_memory/keeper.py" = ["E501"]
 "backend/layer2_memory/keeper_prompt.py" = ["E501"]
 "backend/layer2_memory/identity.py" = ["E501"]
 "backend/layer2_memory/context_gate.py" = ["E501"]

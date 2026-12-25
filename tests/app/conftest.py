@@ -50,6 +50,7 @@ class ScriptedModel:
         self.steps: dict = {"milestones": [], "habits": []}
         self.journal: dict = {}
         self.verdict = "both"
+        self.danger = True
         self.doubts: dict = {"contradictions": []}
         self.written = "Noted."
         self.down = False
@@ -64,7 +65,7 @@ class ScriptedModel:
         history, self.shown_examples = _without_examples(list(history or []))
         self.calls.append((question, system or "", history, prompt))
         answer = {"reading": {**CALM, **self.reading}, "notes": self.notes, "journal": self.journal,
-                  "doubts": self.doubts, "verdict": {"verdict": self.verdict}, "goal": self.goal if "goal extraction" in prompt else self.steps}
+                  "doubts": self.doubts, "verdict": {"verdict": self.verdict}, "danger": {"danger": self.danger}, "goal": self.goal if "goal extraction" in prompt else self.steps}
         if question == "reply":
             return self.reply(prompt) if callable(self.reply) else self.reply
         if question in ("written", "log"):
@@ -86,7 +87,7 @@ class ScriptedModel:
         for mark, question in (("You are Nova, writing in the journal", "journal"), ("You are Nova, ", "reply"),
                                ("You keep the memory notes", "notes"), ("holds the beliefs about herself", "doubts"),
                                ("You extract structured data", "goal"),
-                               ("Two notes about one person", "verdict"), ("You keep a private log", "log"), ("primary_label", "reading")):
+                               ("Two notes about one person", "verdict"), ("Read this one message", "danger"), ("You keep a private log", "log"), ("primary_label", "reading")):
             if mark in system:
                 return question
         return "written"

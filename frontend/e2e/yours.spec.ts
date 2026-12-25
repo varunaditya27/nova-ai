@@ -42,6 +42,18 @@ test("the story has chapters, weeks and look-backs", async ({ page }) => {
   await expect(page.locator("main h2").first()).toBeVisible();
 });
 
+test("what a conversation was about can be read, corrected and reopened", async ({ page }) => {
+  await page.goto("/story");
+  await page.getByRole("tab", { name: "Conversations" }).click();
+  const first = page.locator("main li").first();
+  await first.getByRole("button", { name: /^Change this note/ }).click();
+  await first.getByLabel("New words for this note").fill("They got the offer and told Amma.");
+  await first.getByRole("button", { name: "Keep", exact: true }).click();
+  await expect(page.getByText("They got the offer and told Amma.")).toBeVisible();
+  await first.getByRole("link", { name: /Read it again/ }).click();
+  await expect(page).toHaveURL(/\/\?m=/);
+});
+
 test("upkeep says what happened, in words", async ({ page }) => {
   await page.goto("/upkeep");
   await page.getByRole("button", { name: "Verify nothing was altered: do it now" }).click();

@@ -30,6 +30,8 @@ export function EditableLine({
     setOpen(false);
     onCancel?.();
   };
+  const long = text.length > 120; // more than a line is edited in a box
+  const Box = long ? "textarea" : "input";
   if (!open)
     return (
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
@@ -60,14 +62,15 @@ export function EditableLine({
         close();
       }}
     >
-      <input
+      <Box
         autoFocus
         value={draft}
-        maxLength={300}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => e.key === "Escape" && close()}
+        maxLength={long ? 1000 : 300}
+        rows={long ? 4 : undefined}
+        onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(e.target.value)}
+        onKeyDown={(e: React.KeyboardEvent) => e.key === "Escape" && close()}
         aria-label={`New words for ${label}`}
-        className={`${FIELD} flex-1 basis-72`}
+        className={`${FIELD} flex-1 ${long ? "basis-full" : "basis-72"}`}
       />
       <Button type="submit" disabled={!draft.trim()}>
         Keep

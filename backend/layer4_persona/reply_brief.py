@@ -27,6 +27,7 @@ class ReplyBrief:
     earlier: str = ""                                   # the part of this conversation that is out of view
     nova_self: list[str] = field(default_factory=list)  # Nova's own beliefs
     moment: list[str] = field(default_factory=list)     # what this message calls for
+    bad_news: bool = False                              # what they just said is plainly hard on them
     remembering: bool = False                           # they are asking what she remembers
     unknown: str = ""                                   # what they ask about, when nothing here mentions it
     asked_length: str = ""                              # "short" | "long" when they asked for it

@@ -28,6 +28,7 @@ _STILL_TALKING = timedelta(hours=1)
 _SELF_BELIEFS = 3
 _PEOPLE = 6
 _ONGOING = 5
+_HARD = -0.4                       # valence at which a message is plainly bad news
 _NOTES = 6                         # about somebody they are talking about right now
 _FAMILIARITY = {
     "new": "You've only just met. Be warm, but don't act like old friends.",
@@ -112,7 +113,8 @@ def build_brief(app, ctx) -> ReplyBrief:
         facts=known, people=_people_lines(app, ctx),
         ongoing=[s.description for s in current_situations(uwm, ctx.now)[:_ONGOING]],
         memories=[f"{s.fuzzy_temporal_label}: {s.memory.summary}" for s in ctx.recalled_memories],
-        remembering=asks_to_remember(ctx.message), looking_back=ctx.looking_back, last_times=last_times, earlier=earlier,
+        bad_news=ctx.emotion_intent.primary_emotion.valence <= _HARD, remembering=asks_to_remember(ctx.message),
+        looking_back=ctx.looking_back, last_times=last_times, earlier=earlier,
         nova_self=[b.statement for b in _self_beliefs(app)],
         moment=moment_lines(app, ctx), asked_length=asked,
         max_chars=voice.max_response_length_chars + (400 if asked == "long" else 0))

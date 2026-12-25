@@ -36,12 +36,6 @@ def touch_session(session_factory, user_id, session_key: str, now: datetime) -> 
             row.last_delivered_at = now
 
 
-def all_sessions(session_factory, user_id) -> list[tuple[str, int]]:
-    with session_scope(session_factory) as s:
-        rows = s.query(m.Session).filter_by(user_id=str(user_id)).order_by(m.Session.id).all()
-        return [(r.session_key, r.turn_count) for r in rows]
-
-
 class Sittings:
     def __init__(self, session_factory, user_id) -> None:
         self._sf, self._uid = session_factory, str(user_id)
@@ -53,6 +47,10 @@ class Sittings:
         with session_scope(self._sf) as s:
             row = self._rows(s).filter_by(session_key=key).one_or_none()
             return _sitting(row) if row is not None else None
+
+    def latest(self, limit: int) -> list[Sitting]:
+        with session_scope(self._sf) as s:
+            return [_sitting(r) for r in self._rows(s).order_by(m.Session.last_delivered_at.desc()).limit(limit)]
 
     def noted(self, *, start: Optional[datetime] = None, end: Optional[datetime] = None, but: str = "",
               limit: int = 3) -> list[Sitting]:

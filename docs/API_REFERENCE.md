@@ -127,7 +127,8 @@ with the reply she already wrote, not a second one.
 |---|---|---|---|---|
 | `GET /relationship` | How well they know each other, and how the user likes to talk. |  |  | [RelationshipOut](#relationshipout) |
 | `GET /onboarding` | Whether they are still new to each other. |  |  | [OnboardingOut](#onboardingout) |
-| `GET /sessions` | The sittings. |  |  | list of [SessionOut](#sessionout) |
+| `GET /sessions` | The sittings, newest first, with Nova's note of each. | `limit` |  | list of [SessionOut](#sessionout) |
+| `PUT /sessions/{session_key}/note` | Put a note right. |  | [SittingNoteIn](#sittingnotein) | [SessionOut](#sessionout) |
 
 ## Their data as a whole
 
@@ -578,6 +579,10 @@ Fields marked * must be sent.
 |---|---|
 | `session_key` | string |
 | `turn_count` | integer |
+| `began_at` | string or null |
+| `ended_at` | string or null |
+| `note` | string |
+| `first_message_id` | string or null |
 
 ### SettingsIn
 
@@ -593,6 +598,12 @@ Fields marked * must be sent.
 | `outreach_enabled` | boolean |
 | `outreach_quiet_until` | string or null |
 | `timezone` | string |
+
+### SittingNoteIn
+
+| Field | Type |
+|---|---|
+| `note`* | string |
 
 ### SituationOut
 

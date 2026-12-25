@@ -39,6 +39,8 @@ function Track({
   );
 }
 
+const SHOWN = 40; // as many bars as fit a phone
+
 /** How we talk: how well Nova knows you, and the conversational style it has learned from you. */
 export default function Us() {
   const rel = useRelationship();
@@ -64,7 +66,7 @@ export default function Us() {
   const stage = stageById(r.stage);
   const idx = STAGES.findIndex((s) => s.id === stage.id);
   const next = toNextStage(r.stage, r.total_sessions);
-  const convos = sessions.data ?? [];
+  const convos = (sessions.data ?? []).slice(0, SHOWN).reverse(); // oldest on the left
   const longest = Math.max(1, ...convos.map((c) => c.turn_count));
 
   return (
@@ -183,19 +185,17 @@ export default function Us() {
             Our conversations
           </h2>
           <p className="mb-6 text-ink-soft">
-            {convos.length}{" "}
-            {convos.length === 1 ? "conversation" : "conversations"} so far.
-            Each bar is one — the taller, the more you said back and forth.
+            {convos.length === SHOWN ? `The last ${SHOWN} of them. ` : ""}Each bar is one: the taller, the more we said.
           </p>
           <div
             role="img"
             aria-label={`${convos.length} conversations; the longest had ${longest} messages`}
-            className="flex h-32 items-end gap-1.5"
+            className="flex h-32 items-end gap-1"
           >
             {convos.map((c) => (
               <span
                 key={c.session_key}
-                className="w-3 bg-accent"
+                className="max-w-3 flex-1 bg-accent"
                 style={{
                   height: `${Math.max(8, (c.turn_count / longest) * 100)}%`,
                 }}

@@ -179,6 +179,11 @@ export const EMPTY = {
     body: "When a week we talked in is over, I write a short account of what it was about, to come back to years from now.",
     note: "every Monday, usually",
   },
+  talks: {
+    title: "No conversations noted yet.",
+    body: "Once a conversation is over I write down, in a sentence or two, what it was about and what we left open. I read the last few before we talk again.",
+    note: "so you never have to start over",
+  },
   lookBacks: {
     title: "Nothing to look back on yet.",
     body: "A month from now, a year from now, on the anniversary of something that mattered, I’ll write down what was going on then and what has changed.",

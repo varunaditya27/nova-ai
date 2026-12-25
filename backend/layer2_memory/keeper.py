@@ -6,7 +6,7 @@ threads and their answers, a moment worth remembering, a life event. It replaced
 extractors (world model, people, thread, life event, summary) that each saw the bare message, so
 none could tell a new fact from an old one, and nothing ever ended.
 
-Pure: prompt in, ``KeeperNotes`` out. ``api/writers/keeper.py`` stores the result.
+Pure: prompt in, ``KeeperNotes`` out. ``api/writers/keeping.py`` stores the result.
 """
 
 from __future__ import annotations
@@ -96,6 +96,8 @@ def _unit(value, scale: float, default: float) -> float:
         return default
 
 
+_SMALL = 2                   # of 5: worth finding again, not worth bringing up
+_A_REQUEST = re.compile(r"(the user )?(asked|asks|wants? to know|requested|requests|wondered|is asking|said (hi|hello|thanks))\b", re.IGNORECASE)
 _HYPOTHETICAL = re.compile(r"\bif (i|we)('?d| ever| win| won| were| had| become| became)\b", re.IGNORECASE)
 
 
@@ -120,10 +122,20 @@ def parse_notes(data: dict, known: dict[str, str], message: str, before: str = "
         stems = _stems(str(text))
         return not any(stems <= item for item in already) if stems else True
 
+    def unfiled(news: str) -> bool:
+        """Nothing else in the notes says it, so without this it would be lost."""
+        if not news or _A_REQUEST.match(news) or _HYPOTHETICAL.search(message) or not is_new(news):
+            return False
+        filed = _stems(json.dumps({k: v for k, v in data.items() if k not in ("news", "ended", "answered")}))
+        return len(_stems(news) - filed) >= max(1, len(_stems(news)) // 3)
+
     follow = _dicts(data.get("follow_up"), "about", 1)
     follow_date = _iso_date(follow[0].get("date")) if follow else None
     moment = _dicts(data.get("moment"), "summary", 1)
     event = _dicts(data.get("life_event"), "title", 1)
+    news = " ".join(_texts(data.get("news"), 1))
+    if not moment and unfiled(news):
+        moment = [{"summary": news, "importance": _SMALL}]
     return KeeperNotes(
         facts=[f for f in _texts(data.get("facts")) if is_new(f) and not _HYPOTHETICAL.search(message)],
         changed=[(c["id"], str(c["now"]).strip()[:300] if c.get("now") else None)

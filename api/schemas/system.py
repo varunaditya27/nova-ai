@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ReadyOut(BaseModel):
@@ -68,6 +68,14 @@ class OnboardingOut(BaseModel):
 class SessionOut(BaseModel):
     session_key: str
     turn_count: int = 0
+    began_at: Optional[str] = None
+    ended_at: Optional[str] = None
+    note: str = ""                       # Nova's log of it, once it is over
+    first_message_id: Optional[str] = None
+
+
+class SittingNoteIn(BaseModel):
+    note: str = Field(min_length=1, max_length=1000)
 
 
 class ProactiveItemOut(BaseModel):

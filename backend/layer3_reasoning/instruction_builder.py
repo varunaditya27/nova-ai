@@ -13,10 +13,11 @@ from backend.layer3_reasoning.schemas import (
 # tough", which is what people say when they are not listening.
 _POSTURE_INSTRUCTIONS: dict[str, str] = {
     ResponsePosture.VALIDATE_THEN_HOLD.value:
-        "This is hard on them. Agree that it is, in your own words, through the most particular thing they said. "
-        "Then stop, or ask one small question about that thing.",
+        "This is hard on them. Agree that it is, in your own words, using a detail from their message. "
+        "Then stop, or ask one small question about that detail.",
     ResponsePosture.VALIDATE_THEN_SOLVE.value:
-        "A few words about the particular thing that is bothering them, then real help: what you would do first, and why.",
+        "A few words about what is bothering them, using a detail from their message, "
+        "then real help: what you would do first, and why.",
     ResponsePosture.CELEBRATE.value:
         "This is good news. Be glad with them, in their energy, about the exact thing they did.",
     ResponsePosture.CO_THINK.value:

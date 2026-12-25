@@ -313,6 +313,14 @@ export function getOnboarding(): Promise<OnboardingOut> {
   return requestJson<OnboardingOut>("/onboarding");
 }
 
+export function putSittingNote(key: string, note: string): Promise<SessionOut> {
+  return requestJson<SessionOut>(`/sessions/${id(key)}/note`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ note }),
+  });
+}
+
 export function getSessions(): Promise<SessionOut[]> {
   return requestJson<SessionOut[]>("/sessions");
 }

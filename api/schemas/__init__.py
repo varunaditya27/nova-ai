@@ -62,6 +62,7 @@ from api.schemas.system import (  # noqa: F401
     ReadyOut,
     SafetyEventOut,
     SessionOut,
+    SittingNoteIn,
     ToolActionOut,
     ToolConfirmationOut,
     ToolRecordIn,

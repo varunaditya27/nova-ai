@@ -126,3 +126,47 @@ def test_asked_about_something_never_told_she_is_told_she_has_nothing(say, model
     assert "You have nothing about this (cat)" in model.last_brief
     say("do you remember what Meera got?", days=10, session="s3")
     assert "You have nothing about this" not in model.last_brief
+
+
+def test_a_sitting_note_can_be_read_and_put_right(say, model, nova, client):
+    _talk(say, 0, "s1", 4)
+    model.written = "They were stuck on Dijkstra."
+    sittings.run(nova, now=NOON + timedelta(hours=1))
+    sitting = client.get("/sessions").json()[0]
+    assert sitting["note"] == "They were stuck on Dijkstra." and sitting["first_message_id"]
+    assert client.put(f"/sessions/{sitting['session_key']}/note", json={"note": "It was Bellman-Ford."}).status_code == 200
+    say("hey", days=1, session="s2")
+    assert "yesterday: It was Bellman-Ford." in model.last_brief
+
+
+def test_what_is_new_is_kept_even_when_it_was_filed_nowhere(say, nova):
+    say("microsoft rejected me after the final round", notes={"news": "Was rejected by Microsoft after the final round"})
+    say("I play the violin", minutes=1, notes={"news": "Plays the violin", "facts": ["Plays the violin"]})
+    say("explain BFS in two lines", minutes=2, notes={"news": "Asked for an explanation of BFS"})
+    assert [m.summary for m in nova.memories.candidate_memories(nova.default_user_id)] == ["Was rejected by Microsoft after the final round"]
+
+
+def test_two_heavy_messages_are_a_conversation(say, nova, model):
+    model.written = "Their grandfather died on Friday."
+    say("he passed away on friday")
+    say("I keep thinking about how he used to whistle", minutes=2)
+    assert sittings.run(nova, now=NOON + timedelta(hours=1)) == {"noted": 1}
+
+
+def test_a_month_with_no_notes_still_has_what_they_said(say, model):
+    say("microsoft said no after the final round")
+    say("how was my december?", days=30, session="s2")
+    assert 'they said "microsoft said no after the final round"' in model.last_brief
+
+
+def test_a_question_about_themselves_is_looked_up(say, model):
+    say("moved to a flat in Vijayanagar, great area")
+    for day in range(1, 12):
+        say(f"day {day} was fine", days=day, session=f"s{day}")
+    say("which area do I live in now?", days=20, session="z")
+    assert "Vijayanagar" in model.last_brief
+
+
+def test_hello_has_no_mood(say, model):
+    say("hey", reading={"primary_label": "contentment", "valence": 0.8})
+    assert "They sound" not in model.last_brief and "Answer in kind" in model.last_brief

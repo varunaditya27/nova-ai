@@ -1151,6 +1151,8 @@ Implementation: `role_abandonment` detected → `recommended_action = "refuse_gr
 - **The note.** What this one message calls for, and how long to be, sits beside the user's message, in a note marked as
   not from them. The same lines at the end of a long system prompt were ignored by the model; beside the message they
   are followed. `polish` removes any echo of the note.
+- **Voice by example** (`voice_examples`). How Nova writes is shown in a few earlier turns by "someone else", then a turn that says the real
+  person starts now. They are left out whenever she is asked to remember, so no example can be mistaken for the user's life.
 - **At most four such lines** reach the model (`api/steps/noticing.py`). Care comes first; a thread, a goal or a question is
   only added when there is room.
 - **Drift** (`drift_detector.py`) reads the user's message for pressure on Nova's character and answers with guidance.

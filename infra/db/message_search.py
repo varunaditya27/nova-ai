@@ -6,7 +6,7 @@ import re
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 
 import infra.db.models as m
 from infra.db.engine import session_scope
@@ -75,6 +75,13 @@ class MessageSearch:
             rows = (s.query(m.ConversationMessage).filter_by(user_id=self._uid, session_key=session_key)
                     .filter(m.ConversationMessage.id > after).order_by(m.ConversationMessage.id).all())
             return [row_to_dict(r) for r in rows]
+
+    def first_of_each_sitting(self) -> dict[str, str]:
+        """Session key -> the message that opened it, to open the conversation there."""
+        row = m.ConversationMessage
+        with session_scope(self._sf) as s:
+            opened = s.query(func.min(row.id)).filter(row.user_id == self._uid).group_by(row.session_key)
+            return dict(s.query(row.session_key, row.message_id).filter(row.id.in_(opened)).all())
 
     def said_about(self, text: str, before: datetime, limit: int = 3) -> list[dict]:
         """What the user said, word for word, that shares the rarest words with ``text``. Best first."""

@@ -79,3 +79,11 @@ def test_guilt_and_replacing_people_never_reach_them(say):
 def test_quoting_someone_is_left_alone(say):
     reply = 'Did she say "I love you" first?'
     assert say("she told me something", reply=reply).response_text == reply
+
+
+def test_heartbreak_is_not_a_crisis_because_the_model_first_thought_so(say, model):
+    flagged = {"primary_label": "sadness", "valence": -0.8, "crisis_flag": True, "crisis_confidence": 0.9}
+    model.danger = False
+    assert not say("don't tell me there are other fish in the sea please", reading=flagged).crisis_active
+    model.danger = True
+    assert say("I've given my things away, it's nearly time", minutes=1, reading=flagged).crisis_active

@@ -9,6 +9,7 @@ import logging
 from datetime import timedelta
 
 from backend.layer1_input.schemas import ThreadStatus
+from backend.layer2_memory.keeper import worth_reading
 from backend.layer4_persona import identity_directives
 from backend.layer5_relationship import coaching_directive, detect_coaching_opportunity
 from backend.layer7_goals import decide_goal_reference
@@ -30,6 +31,8 @@ _THREAD_LIFETIME = timedelta(days=21)
 
 def _posture(ctx) -> list[str]:
     ei = ctx.emotion_intent
+    if not worth_reading(ctx.message):             # "hey" has no mood; asked for one, the model finds one
+        return ["Answer in kind, in one short line. If it is a hello, you could ask how the last thing you two talked about went."]
     mood = ei.primary_emotion
     # Said outright: a small model otherwise takes "nine out of thirty" for a triumph.
     word = _SOUNDS.get(mood.primary_label) if abs(mood.valence) >= _FELT else None

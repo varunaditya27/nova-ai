@@ -338,8 +338,16 @@ export type OnboardingOut = {
   session_index: number;
 };
 
-/** GET /sessions. */
-export type SessionOut = { session_key: string; turn_count: number };
+/** GET /sessions, newest first. */
+export type SessionOut = {
+  session_key: string;
+  turn_count: number;
+  began_at: string | null;
+  ended_at: string | null;
+  /** Nova's note of what it was about; empty until it is over. */
+  note: string;
+  first_message_id: string | null;
+};
 
 /** POST /voice/transcribe — a dictated utterance transcribed locally. */
 export type TranscribeOut = {

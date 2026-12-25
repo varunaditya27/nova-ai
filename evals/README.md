@@ -4,10 +4,12 @@ Tests check the code with a scripted model. These check the **model**: whether i
 talk to over weeks. Run them after changing a prompt or trying another model.
 
 ```bash
-python -m evals                 # all three; 15 minutes on a graphics card, an hour or more without
+python -m evals                 # all of them; about half an hour on a graphics card, hours without
+python -m evals recall          # does the right memory come back, out of a year? (a minute)
 python -m evals reading         # does it understand the message? (crisis, mode, mood)
 python -m evals keeping         # does it keep what matters, and only that?
 python -m evals talking         # five sittings over ten days, printed to be read by you
+python -m evals years           # fourteen months, then the questions only somebody who was there could answer
 ```
 
 They use the model in `config/defaults.yaml` (`NOVA_MAIN_MODEL`, `OLLAMA_BASE_URL`) and a database in memory, so nothing of yours is touched. The command

@@ -31,7 +31,8 @@ nothing else; each step is a function in `api/steps/`, bound to the running app.
 2. **Wait for the last turn's notes**, so this one sees them.
 3. **Perceive** (Layer 1): the time for the user, the silence before, how it was typed.
 4. **Read** (Layer 3): one model call for emotion, intent and mode. It also gives the crisis question a second reading.
-5. **Recall** (Layer 2): at most three moments. Facts are not recalled; they are always there.
+5. **Recall** (Layer 2): at most three moments, by what the message is about. If it looks back at a stretch of time, what is noted from it; if it
+   asks Nova to remember, the user's own words too. Facts and the notes of the last three sittings are not recalled; they are always there.
 6. **Onboarding** (Layer 13): perhaps one question to weave in, while they are new.
 7. **Errand** (Layer 8): if they asked for a reminder or a note, do it, and skip step 8.
 8. **Write** (Layer 4): one model call, from one brief.
@@ -77,7 +78,7 @@ app. `infra/` is the only place that knows about Postgres, Chroma and Ollama.
 2. **Every reply passes the guardrails and Layer 9**, and so does every message Nova sends first. If the guardrails cannot run,
    nothing ships.
 3. **The model never sees a timestamp or a score.** It sees "Friday evening" and "they are having a hard week".
-4. **No invented memories.** When nothing came to mind, the brief says so.
+4. **No invented memories.** When nothing came to mind, the brief says so. Asked about something nothing she holds mentions, she is told that, by name.
 5. **Time is the user's.** `api/clock.py` is the only place a local day is worked out. Storage is UTC, and times leave the API
    with their zone.
 6. **Memory changes only after the reply.**
@@ -117,7 +118,8 @@ What works on a 7B model, learned by testing against one:
 - Two or three instructions, not ten. The rest is ignored at random.
 - An instruction beside the user's message is followed. The same line at the end of a long system prompt often is not.
 - One careful call beats a draft and a refinement.
-- Worked examples in the prompt for anything that returns JSON.
+- Worked examples as earlier turns, not as text in the instructions, both for JSON and for how Nova writes.
+- "Don't" plants the idea. Say what to do.
 - `context_tokens` must be set. Ollama's default window silently drops the start of the prompt, which is who Nova is.
 
 ---

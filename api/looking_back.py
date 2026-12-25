@@ -18,6 +18,11 @@ _PAST = re.compile(r"\b(was|were|had|did|felt|went|been|used to|back (?:in|then)
 _MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
            "november", "december")
 _DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+# "Which area do I live in?" asks what she remembers without saying so. "Should I" and "how do I" ask for advice.
+_ABOUT_THEM = re.compile(r"^(?!.*\b(should|can|could|would|how (do|can|should|would)) i\b)"
+                         r"(?!.*\bwhat (do|should) i (do|say)\b)"
+                         r"\W*(so |and |wait |hey )*(what|which|who|where|when|do|did|am|was|have) .*\b(i|my)\b.*\?",
+                         re.IGNORECASE)
 _COUNT = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "couple of": 2, "a couple of": 2,
           "few": 3, "a few": 3}
 _AGO = re.compile(r"\b(\d+|a couple of|a few|couple of|few|a|one|two|three|four|five|six)"
@@ -32,7 +37,7 @@ class Period(NamedTuple):
 
 
 def asks_to_remember(text: str) -> bool:
-    return bool(_ASKS.search(text or ""))
+    return bool(_ASKS.search(text or "") or _ABOUT_THEM.match(text or ""))
 
 
 def _month(year: int, month: int) -> Period:

@@ -1464,10 +1464,24 @@ These are consumed by orchestration logic and translated into natural-language i
 - **Dates are written out.** "Tomorrow" is stored as the day it meant.
 - **Conversation history** comes from the permanent message log (`api/transcript.py`), not from process memory, so a
   restart does not lose the thread. There is no separate short-term store.
-- **Recall** runs after Layer 3, so mood-congruent recall has a mood to match; candidates come from Chroma, or from every
-  memory when the index is absent. A short message ("it went badly") is matched together with what Nova last said.
+- **Recall by meaning** (`arbiter.py`). What the message is about decides; mood, strength and importance only settle near-ties. The
+  four-signal formula in §8.2 gave the query-independent signals 60% of the score: on a year of 60 memories the right one came first
+  for 16 of 30 cues, against 28 now. The mode gate (§8.5) went with it. `python -m evals recall` measures this; look at it before touching a
+  weight. A faded moment needs a slightly plainer cue and is never out of reach.
+- **Recall by time** (`api/looking_back.py`). "How was my October?" is about no topic. A message that looks back at a stretch of time gets the
+  sitting notes and the weightiest moments from it, in order, or a plain statement that there is nothing.
+- **Recall word for word** (`infra/db/message_search.py::said_about`). Asked to remember, Nova also searches what the user said, by the rarest
+  words of the question, for the detail nobody noted down.
+- **Nothing found is said outright.** When a question about the past matches nothing she holds, the note beside the message names the words and
+  says so. Asked in the abstract not to invent, a 7B model described a cat nobody had mentioned.
+- **Sitting notes** (`api/sittings.py`). When a sitting is over, one to three sentences on what it was about and what was left open. The last three
+  are in every prompt. A sitting longer than the model's view keeps a running note of its beginning. Editable on Our story, dropped and
+  rewritten when something in the sitting is forgotten.
+- **A short message** ("it went badly") is matched together with what Nova last said.
 - **Every note names its source message**, which is what makes complete forgetting possible (Layer 12).
-- **Consolidation** (`background/consolidation_job.py`, every 6 h) decays, merges and lets faded moments go.
+- **Consolidation** (`background/consolidation_job.py`, every 6 h) lets moments fade, turns three or more alike into one fact, and settles facts: each new
+  one is compared with its nearest neighbour, repeats are merged, and an older one that a newer one makes untrue is retired.
+- **The Keeper is shown the known facts closest to the message**, not the newest ones, so a fact from two years ago can still change.
 - **The audit chain** hashes an event in the form it will be read back in, and takes its place in the chain inside the
   same transaction, under a lock.
 
@@ -1477,7 +1491,7 @@ These are consumed by orchestration logic and translated into natural-language i
 
 ## 20. Decision log
 
-- **2026-12-25** One Keeper call replaces five extraction paths. Facts are always present instead of competing for recall. Short-term memory is the message log. Audit chain false alarms fixed (ids changing shape in JSON, a stale head after a wipe, two writers at once).
+- **2026-12-25** Relevance decides recall. Recall by time and word for word added. Sitting notes added. Facts settled during consolidation. One Keeper call replaces five extraction paths. Facts are always present instead of competing for recall. Short-term memory is the message log. Audit chain false alarms fixed (ids changing shape in JSON, a stale head after a wipe, two writers at once).
 
 - **2026-08-04 (Phase 2 polish pass):** Audited every module for a real caller; found 5 of 8
   sub-components with no live production caller at all (STM real accumulation, episodic real

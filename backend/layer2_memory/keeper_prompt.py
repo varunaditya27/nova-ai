@@ -11,7 +11,7 @@ LIFE_EVENT_KINDS = ("career_transition", "educational_transition", "relational_m
 
 _INSTRUCTION = """You keep the memory notes for Nova, a companion app with one user. Read what the user just said and note only what the USER stated, in short third-person English notes that keep names, places, dates, numbers and details such as which year of college. Resolve "it" and "she" from the conversation.
 
-Return JSON containing ONLY the keys that apply. Most messages need no key at all: return {}.
+Return JSON. Always start with "news": in one short sentence, what this message tells you about the user's life that you did not know, with every name, place and number in it; "" when it tells you nothing about their life (questions, requests, small talk). Then add ONLY the other keys that apply.
 "facts": new lasting truths about the user: name, work, studies, home, tastes, habits, health, beliefs, plans, how they want to be spoken to.
 "changed": known facts that this message makes wrong: [{"id": "F2", "now": the new truth, or null if simply over}].
 "name": the user's own name, only if they tell it.
@@ -26,38 +26,49 @@ Return JSON containing ONLY the keys that apply. Most messages need no key at al
 
 Leave out guesses, passing moods, meals, small talk, general questions, jokes, "if" and "maybe", and anything already known."""
 
+# "news" comes first because a 7B model that must first say what is new then files it; asked straight away for the keys that
+# apply, it returned nothing for a third of the messages that mattered.
 # Worked examples, sent as earlier turns: a 7B model follows these far better than more rules.
 _EXAMPLE_KNOWN = {"F1": "Works at a bakery", "F2": "Lives with cousin Tara", "S1": "Looking for a new flat",
                   "T1": "Driving test on March 3"}
 _EXAMPLE_CALENDAR = "Today is Wed 2025-03-05. Thu 2025-03-06, Fri 2025-03-07, Sat 2025-03-08, Sun 2025-03-09."
 _EXAMPLES = [
-    ("had noodles for lunch. if i win the lottery im buying that restaurant lol", {}),
+    ("had noodles for lunch. if i win the lottery im buying that restaurant lol", {"news": ""}),
     ("dentist on friday, ugh, i hate drills",
-     {"follow_up": {"about": "The dentist appointment", "date": "2025-03-07"}}),
+     {"news": "Has a dentist appointment on Friday and hates drills",
+      "follow_up": {"about": "The dentist appointment", "date": "2025-03-07"}}),
     ("passed my driving test, finally!!",
-     {"answered": [{"id": "T1", "quote": "passed my driving test"}],
+     {"news": "Passed the driving test",
+      "answered": [{"id": "T1", "quote": "passed my driving test"}],
       "moment": {"summary": "Passed the driving test", "topics": ["driving test"], "importance": 4}}),
     ("im allergic to shellfish btw. and my friend Omar is getting married on saturday, im giving a speech",
-     {"facts": ["Is allergic to shellfish"],
+     {"news": "Is allergic to shellfish; friend Omar marries on Saturday and the user gives a speech",
+      "facts": ["Is allergic to shellfish"],
       "people": [{"name": "Omar", "relationship": "friend", "note": "Is getting married on 2025-03-08"}],
       "follow_up": {"about": "The speech at Omar's wedding", "date": "2025-03-08"}}),
     ("today was my last day at the bakery. six years. i cried in the car",
-     {"changed": [{"id": "F1", "now": None}],
+     {"news": "Left the bakery after six years and cried in the car",
+      "changed": [{"id": "F1", "now": None}],
       "moment": {"summary": "Last day at the bakery after six years, cried in the car", "topics": ["bakery", "leaving"],
                  "importance": 5},
       "life_event": {"title": "Left the bakery after six years", "kind": "career_transition"}}),
     ("we lost my uncle Ravi last night",
-     {"people": [{"name": "Ravi", "relationship": "family", "note": "Uncle, died on 2025-03-04"}],
+     {"news": "Uncle Ravi died last night",
+      "people": [{"name": "Ravi", "relationship": "family", "note": "Uncle, died on 2025-03-04"}],
       "moment": {"summary": "Uncle Ravi died", "topics": ["uncle ravi", "loss"], "importance": 5},
       "life_event": {"title": "Lost uncle Ravi", "kind": "major_loss"}}),
+    ("can you explain photosynthesis in one line", {"news": ""}),
     ("moved to Leeds last month for the new job at Nestle, tara cried at the station. also ive given up coffee",
-     {"changed": [{"id": "F1", "now": "Works at Nestle"}, {"id": "F2", "now": "Lives in Leeds"}],
+     {"news": "Moved to Leeds last month for a job at Nestle, and has given up coffee",
+      "changed": [{"id": "F1", "now": "Works at Nestle"}, {"id": "F2", "now": "Lives in Leeds"}],
       "facts": ["Has given up coffee"],
       "life_event": {"title": "Moved to Leeds for a job at Nestle", "kind": "geographic_relocation"}}),
     ("when im stressed pls dont give me advice, just listen. and dont ask about my dad ok",
-     {"helps": ["Being listened to without advice when stressed"], "upsets": ["Being asked about their dad"]}),
+     {"news": "Wants no advice when stressed, only listening, and no questions about their dad",
+      "helps": ["Being listened to without advice when stressed"], "upsets": ["Being asked about their dad"]}),
     ("dadi hospital mein hai since monday, going there every evening",
-     {"people": [{"name": "Dadi", "relationship": "family", "note": "In hospital since 2025-03-03"}],
+     {"news": "Dadi has been in hospital since Monday and the user visits every evening",
+      "people": [{"name": "Dadi", "relationship": "family", "note": "In hospital since 2025-03-03"}],
       "ongoing": [{"what": "Grandmother (Dadi) is in hospital, visiting every evening", "stressful": True}]}),
 ]
 

@@ -38,10 +38,18 @@ export const CHORES: Chore[] = [
         [
           n(r.faded) > 0 && `${count(r.faded, "small memory has", "small memories have")} faded`,
           n(r.expired) > 0 && `${count(r.expired, "memory", "memories")} let go, on the date you set`,
+          n(r.tidied) > 0 && `${count(r.tidied, "note", "notes")} merged or put out of date`,
           n(r.patterns) > 0 && `${count(r.patterns, "thing", "things")} I now simply know`,
         ],
         "Everything was already in order.",
       ),
+  },
+  {
+    name: "sitting_notes",
+    title: "Note our conversations",
+    what: "When a conversation is over I write down what it was about, so the next one can pick up from there.",
+    tell: (r) =>
+      n(r.noted) > 0 ? `${count(n(r.noted), "conversation", "conversations")} written up.` : "Nothing new to write up.",
   },
   {
     name: "proactive_check",

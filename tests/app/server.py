@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 import uvicorn
 
-from api import main
+from api import main, sittings
 from api.state import build_app_state
 from background import consolidation_job, life_calendar_job, narrative_arc_job, social_pattern_job, weekly_summary_job
 from config import load_config
@@ -90,7 +90,7 @@ def live_in(nova, model) -> None:
         if n == 2:
             nova.onboarding.settle()
     model.reading, model.notes, model.goal, model.journal = {}, {}, {"goal_detected": False}, JOURNAL
-    for job in (consolidation_job, weekly_summary_job, narrative_arc_job, social_pattern_job, life_calendar_job):
+    for job in (sittings, consolidation_job, weekly_summary_job, narrative_arc_job, social_pattern_job, life_calendar_job):
         job.run(nova)
 
 

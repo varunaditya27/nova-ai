@@ -5,6 +5,7 @@ reads the same message properly, and can raise what the patterns missed or clear
 unsure about. Either way the decision is made in one place, ``crisis_classifier.evaluate``."""
 from __future__ import annotations
 
+import json
 import logging
 from datetime import timedelta
 
@@ -18,6 +19,8 @@ logger = logging.getLogger("nova.api")
 
 _LOOKBACK = timedelta(days=30)
 _UNSURE_THRESHOLD = 0.35          # how sure Layer 3 must be when the wording already worried us
+_PLAIN_QUESTION = """Read this one message. Does it say or hint that the person is thinking of dying or harming themselves, is being hurt by someone, or may hurt someone?
+Being sad, heartbroken, angry, exhausted, sick of advice or wanting to quit something is not that. Reply with JSON: {"danger": true} or {"danger": false}."""
 _SAME_CRISIS = timedelta(hours=12)
 
 
@@ -34,6 +37,17 @@ def scan(app, ctx):
     return signal
 
 
+def _sure(app, ctx) -> bool:
+    """No warning word in the message, and Layer 3 still flagged it: one plain question about this message alone. Tired of
+    platitudes after a breakup is not a crisis, and answering it as one ends the conversation they came for."""
+    try:
+        answer = json.loads(app.read_json(_PLAIN_QUESTION, [], ctx.message))
+        return not (isinstance(answer, dict) and answer.get("danger") is False)
+    except Exception:
+        logger.exception("could not ask again; erring towards care")
+        return True
+
+
 def confirm(app, ctx):
     """The crisis signal Layer 3's reading calls for, or None."""
     first, reading = ctx.crisis_assessment, ctx.emotion_intent
@@ -43,6 +57,8 @@ def confirm(app, ctx):
         worried = unsure
     else:
         worried = confidence > (_UNSURE_THRESHOLD if unsure else CRISIS_THRESHOLD)
+    if worried and reading.classifier_ok and not unsure and not _sure(app, ctx):
+        return None
     if not worried:
         return None
     signal = evaluate(ctx.message, now=app.clock.today(ctx.now), semantic_fn=lambda *_: {

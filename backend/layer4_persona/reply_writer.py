@@ -34,6 +34,15 @@ _STOCK = re.compile(
     r"|you'?re doing (great|amazing|so well)|keep (it up|going)\W*$|i'?m (so )?glad to see your)", re.IGNORECASE)
 
 
+# Cheering at bad news. The reading is right and the note says so, and a 7B model still does it about one time in three.
+_CHEERS = re.compile(
+    r"\b(congrat\w*|well done|(great|good|nice) (job|work|news|to hear)"
+    r"|that'?s (great|amazing|awesome|fantastic|wonderful|good)"
+    r"|(isn'?t|not) (that |so |too )?bad( at all)?|big step( forward)?|(great|amazing) progress|keep (it up|at it|going)"
+    r"|so glad|proud of you)\b", re.IGNORECASE)
+_NOT_GOOD_NEWS = " (That was not good news to them. Do not cheer, praise or look for an upside.)"
+
+
 def _one_question(pieces: list[str]) -> list[str]:
     """Keep the first question. A small model asks two or three at once, which reads as an intake form."""
     kept, asked = [], False
@@ -63,6 +72,8 @@ def write_reply(message: str, brief: ReplyBrief, history: list, chat_fn: ChatFn)
     if not brief.remembering:                      # other people's lives must not be in reach of "what did I tell you?"
         history = [*voice_examples(), *history]
     reply = polish(chat_fn(system, history, message))
+    if brief.bad_news and _CHEERS.search(reply):
+        reply = polish(chat_fn(system, history, message + _NOT_GOOD_NEWS))
     if not reply or _PLACEHOLDER.search(reply):
         retry = system + "\n\nWrite the actual words. Never leave a blank or a bracketed placeholder."
         reply = polish(chat_fn(retry, history, message))

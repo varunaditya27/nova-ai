@@ -12,6 +12,7 @@ from api.clock import as_utc
 from api.looking_back import asks_to_remember, period
 from api.transcript import VISIBLE_TURNS
 from backend.layer2_memory import recall_memories
+from backend.layer2_memory.keeper import worth_reading
 from backend.layer2_memory.schemas import EmotionVector
 
 logger = logging.getLogger("nova.api")
@@ -20,6 +21,7 @@ _NEIGHBOURS = 24
 _SHORT = 6            # words; "it went badly" only means something next to what Nova just asked
 _ASKED_CAP = 5        # when they ask her to remember, a little more is welcome
 _SITTINGS, _MOMENTS, _QUOTES = 6, 5, 3
+_THIN = 3             # fewer notes than this from a stretch of time, and what they said then helps
 
 
 def _cue(app, ctx) -> str:
@@ -56,6 +58,10 @@ def _that_time(app, ctx) -> list[str]:
     moments = [m for m in app.memories.candidate_memories(ctx.user_id) if start <= as_utc(m.created_at) < end]
     moments.sort(key=lambda m: m.importance_score, reverse=True)
     dated += [(as_utc(m.created_at), m.summary) for m in moments[:_MOMENTS]]
+    if len(dated) < _THIN:
+        rows = app.messages.search(start=start, end=end, limit=200)
+        said = [r for r in reversed(rows) if r["role"] == "user" and not r["redacted"] and worth_reading(r["content"])]
+        dated += [(as_utc(r["created_at"]), f'they said "{r["content"][:200]}"') for r in said[:_QUOTES * 2]]
     if not dated:
         return [f"You have nothing noted from {when.name}. Say so instead of guessing."]
     return [f"{when.name}, {app.clock.day_words(at)}: {text}" for at, text in sorted(dated)]

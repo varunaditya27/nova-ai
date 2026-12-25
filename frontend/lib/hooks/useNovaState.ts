@@ -10,6 +10,7 @@ import {
   getNovaFirst,
   getRelationship,
   getSessions,
+  putSittingNote,
   reachMilestone,
   updateGoal,
 } from "@/lib/api/client";
@@ -74,6 +75,15 @@ export function useReachMilestone() {
 
 export function useOnboarding() {
   return useQuery({ queryKey: ["onboarding"], queryFn: getOnboarding });
+}
+
+/** Put right what Nova noted about a conversation. */
+export function useSittingNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { key: string; note: string }) => putSittingNote(v.key, v.note),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sessions"] }),
+  });
 }
 
 export function useSessions() {

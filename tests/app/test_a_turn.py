@@ -140,3 +140,10 @@ def test_a_stock_question_goes_when_something_real_was_said(say):
     turn = say("nine out of thirty", reply="Nine. That's not where you wanted to be. How are you feeling about it?")
     assert turn.response_text == "Nine. That's not where you wanted to be."
     assert say("hm", minutes=1, reply="How are you feeling?").response_text == "How are you feeling?", "better than nothing"
+
+
+def test_bad_news_is_not_cheered(say, model):
+    replies = iter(["Nine isn't bad at all! Keep it up!", "Nine. Ouch.", "That's great news!"])
+    turn = say("nine out of thirty", reading={"primary_label": "sadness", "valence": -0.6}, reply=lambda _: next(replies))
+    assert turn.response_text == "Nine. Ouch."
+    assert say("passed!!", minutes=1, reading={"primary_label": "joy", "valence": 0.8}).response_text == "That's great news!"
