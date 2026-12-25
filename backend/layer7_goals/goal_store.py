@@ -12,8 +12,9 @@ State Updater; this module is the in-process model + query surface.
 from __future__ import annotations
 
 import math
-from datetime import datetime
-from typing import Callable, Optional
+from collections.abc import Callable
+from datetime import datetime, timezone
+from typing import Optional
 
 from backend.layer7_goals.schemas import Goal, GoalStatus, RelevantGoal
 
@@ -34,7 +35,7 @@ STATUS_TRANSITIONS: dict[tuple, str] = {
     ("on_track", "progress_negative"): "active",
     ("on_track", "stale_14_days"): "at_risk",
     ("at_risk", "progress_positive"): "active",
-    ("at_risk", "stale_30_days"): "abandoned",
+    ("at_risk", "quiet_30_days"): "paused",
     ("at_risk", "abandoned"): "abandoned",
 
     # Terminal / wildcard
@@ -93,7 +94,7 @@ class GoalStore:
         now: Optional[datetime] = None,
     ) -> list[RelevantGoal]:
         """Rank active goals by relevance to the current message (architecture doc §4.5)."""
-        now = now or datetime.utcnow()
+        now = now or datetime.now(timezone.utc)
         sim = similarity_fn or (lambda a, b: 0.0)
         active = self.load_by_status(list(_RETRIEVABLE_STATUSES))
 

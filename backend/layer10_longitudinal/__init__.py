@@ -14,7 +14,7 @@ Five sub-components (all asynchronous; never on the message-response loop):
           behavioral pattern detection
     SC-4  retrospective.py         — Retrospective Engine: time-anchored look-backs + Year in Review
     SC-5  life_calendar.py         — Life Calendar: master scheduler / temporal index
-    engine.assemble_context_packet — read-path Layer10ContextPacket for Layers 4 and 6 (§8)
+    narration.py — the one writing voice, always given its evidence
 
 Design commitments (architecture doc §13):
 - Synthesis, not logging — Layer 10 stores interpreted structures, never raw transcripts.
@@ -34,7 +34,6 @@ Wiring Status for the history of that finding).
 """
 
 from backend.layer10_longitudinal import (
-    engine,
     life_calendar,
     life_narrative_engine,
     narrative_arc,
@@ -43,12 +42,10 @@ from backend.layer10_longitudinal import (
     schemas,
     weekly_summary,
 )
-from backend.layer10_longitudinal.engine import assemble_context_packet
 from backend.layer10_longitudinal.life_calendar import (
     LifeCalendar,
     map_entry_to_retrospective_type,
 )
-from backend.layer10_longitudinal.life_event_extractor import extract_life_event
 from backend.layer10_longitudinal.life_narrative_engine import (
     extract_defining_moments,
     synthesize_chapter,
@@ -69,7 +66,6 @@ from backend.layer10_longitudinal.retrospective import (
     generate_retrospective,
     generate_year_in_review,
 )
-from backend.layer10_longitudinal.weekly_summary import generate_weekly_summary
 from backend.layer10_longitudinal.schemas import (
     BehavioralPattern,
     CalendarEntry,
@@ -79,7 +75,6 @@ from backend.layer10_longitudinal.schemas import (
     EmotionalRecord,
     EpisodicRecord,
     Layer6Action,
-    Layer10ContextPacket,
     LifeChapter,
     LifeDomainBalance,
     LifeEvent,
@@ -96,10 +91,11 @@ from backend.layer10_longitudinal.schemas import (
     WeeklySummary,
     YearInReview,
 )
+from backend.layer10_longitudinal.weekly_summary import generate_weekly_summary
 
 __all__ = [
     # modules
-    "engine", "life_calendar", "life_narrative_engine", "narrative_arc", "progress_tracker",
+    "life_calendar", "life_narrative_engine", "narrative_arc", "progress_tracker",
     "retrospective", "schemas", "weekly_summary",
     # SC-1
     "build_narrative_arc", "compute_emotional_arc", "detect_chapter_boundaries",
@@ -112,12 +108,11 @@ __all__ = [
     "SURFACING_WINDOWS", "compute_surfacing_priority", "generate_retrospective",
     "generate_year_in_review",
     # SC-5 + engine
-    "LifeCalendar", "map_entry_to_retrospective_type", "assemble_context_packet",
-    "extract_life_event",
+    "LifeCalendar", "map_entry_to_retrospective_type",
     # schemas
     "BehavioralPattern", "CalendarEntry", "CalendarEntryType", "ChapterSynthesis",
     "EmotionalArcSummary", "EmotionalRecord", "EpisodicRecord", "Layer6Action",
-    "Layer10ContextPacket", "LifeChapter", "LifeDomainBalance", "LifeEvent", "NarrativeArc",
+    "LifeChapter", "LifeDomainBalance", "LifeEvent", "NarrativeArc",
     "NarrativeMoment", "PatternType", "ProgressSnapshot", "RetrospectivePacket",
     "RetrospectiveType", "SessionRecord", "ThenVsNow", "WeeklyEmotionalSummary",
     "WeeklyProgressMetrics", "WeeklySummary", "YearInReview",

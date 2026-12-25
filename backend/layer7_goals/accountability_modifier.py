@@ -12,12 +12,11 @@ At most one goal (the highest-relevance) is ever referenced.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from backend.layer7_goals.schemas import (
     GoalContextPacket,
-    GoalReferencePosition,
     GoalReferenceType,
     GoalStatus,
     ProgressSignalClassification,
@@ -42,7 +41,7 @@ def decide_goal_reference(
     now: Optional[datetime] = None,
 ) -> GoalContextPacket:
     """Decide whether/how to reference a goal this turn (architecture doc §6.3)."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
 
     # Hard blocks: the present moment outranks goals.
     if conversation_mode in _BLOCKED_MODES or relationship_stage in _BLOCKED_STAGES:

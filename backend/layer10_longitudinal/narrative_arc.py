@@ -8,7 +8,7 @@ Engine (an injected LLM); this module owns the structural/quantitative layer.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timezone
 from statistics import pstdev
 from typing import Optional
 
@@ -28,19 +28,19 @@ MIN_CHAPTER_DURATION_DAYS = 21
 
 
 def detect_chapter_boundaries(
-    life_events: list[LifeEvent], now: Optional[date] = None,
+    life_events: list[LifeEvent], began: date,
     min_chapter_duration_days: int = MIN_CHAPTER_DURATION_DAYS,
 ) -> list[date]:
     """Return ordered boundary dates from qualifying life events (architecture doc §3.4).
 
-    A boundary within ``min_chapter_duration_days`` of the previous accepted boundary is dropped
-    to prevent micro-chapters from event noise.
+    A boundary within ``min_chapter_duration_days`` of the previous one, or of the beginning, is
+    dropped: something big in the first week belongs to the first chapter.
     """
     candidates = sorted(
         e.event_date for e in life_events if e.category in CHAPTER_BOUNDARY_CATEGORIES)
     boundaries: list[date] = []
     for d in candidates:
-        if not boundaries or (d - boundaries[-1]).days >= min_chapter_duration_days:
+        if (d - (boundaries[-1] if boundaries else began)).days >= min_chapter_duration_days:
             boundaries.append(d)
     return boundaries
 
@@ -106,8 +106,8 @@ def build_narrative_arc(
     now: Optional[date] = None,
 ) -> NarrativeArc:
     """Assemble the chronological arc, splitting chapters at detected boundaries (doc §3.2)."""
-    now = now or date.today()
-    boundaries = detect_chapter_boundaries(life_events, now=now)
+    now = now or datetime.now(timezone.utc).date()
+    boundaries = detect_chapter_boundaries(life_events, arc_start_date)
     starts = [arc_start_date] + boundaries
     chapters: list[LifeChapter] = []
 

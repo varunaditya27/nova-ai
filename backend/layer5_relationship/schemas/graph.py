@@ -11,12 +11,20 @@ from .enums import InteractionFrequency, RelationshipType
 
 
 @dataclass
+class PersonNote:
+    text: str = ""
+    message_id: str = ""
+
+
+@dataclass
 class SocialNode:
     """One person in the user's social world — built only from what the user said (§3.2)."""
 
     person_id: str = field(default_factory=lambda: str(uuid4()))
     display_name: str = ""
     name_aliases: list[str] = field(default_factory=list)
+    notes: list[PersonNote] = field(default_factory=list)     # what the user has said about them
+    source_message_ids: list[str] = field(default_factory=list)
     relationship_type: str = RelationshipType.UNKNOWN.value
     relationship_subtype: Optional[str] = None
 

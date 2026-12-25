@@ -11,10 +11,10 @@ Five sub-components:
     SC-2  initiative_classifier.py — Initiative Classifier (type, framing, register)
     SC-3  timing_gate.py          — Timing & Delivery Gate (multi-condition; defaults to "don't send")
     SC-4  message_generator.py    — Proactive Message Generator (the only LLM call; validated)
-    SC-5  response_tracker.py     — Response Tracker (48h window; feeds the queue)
+    SC-5  response_tracker.py     — Response Tracker (48h window)
 
     intake.py — §9 intake contracts (Layer 1 / 2 / 5 / 7 → ProactiveItem)
-    engine.run_proactive_cycle orchestrates a cycle → ProactiveEngineOutput
+    api/outreach.py runs a cycle over the stores and delivers into the conversation
 
 Design invariants honored here (architecture doc §13):
 - The default is always silence — every gate condition is a reason NOT to send.
@@ -31,27 +31,7 @@ the full as-built mapping. The single LLM call (SC-4) is injected as a callable 
 layer runs and tests offline.
 """
 
-from backend.layer6_proactivity.engine import run_proactive_cycle
-from backend.layer6_proactivity.queue_manager import (
-    BASE_PRIORITY_BY_TYPE,
-    BES_WEIGHTS,
-    ProactiveQueueManager,
-    compute_age_weight,
-    compute_bes_weight,
-    compute_context_weight,
-    recompute_priority,
-)
 from backend.layer6_proactivity.initiative_classifier import classify_initiative
-from backend.layer6_proactivity.timing_gate import evaluate_timing_gate
-from backend.layer6_proactivity.message_generator import (
-    generate_proactive_message,
-    validate_proactive_message,
-)
-from backend.layer6_proactivity.response_tracker import (
-    classify_response,
-    compute_engagement_score,
-    update_queue_from_response,
-)
 from backend.layer6_proactivity.intake import (
     on_behavioral_pattern,
     on_calendar_entry_due,
@@ -61,22 +41,35 @@ from backend.layer6_proactivity.intake import (
     on_retrospective_ready,
     on_thread_due,
 )
+from backend.layer6_proactivity.message_generator import (
+    generate_proactive_message,
+    validate_proactive_message,
+)
+from backend.layer6_proactivity.queue_manager import (
+    BASE_PRIORITY_BY_TYPE,
+    BES_WEIGHTS,
+    ProactiveQueueManager,
+    compute_age_weight,
+    compute_bes_weight,
+    compute_context_weight,
+    recompute_priority,
+)
+from backend.layer6_proactivity.response_tracker import (
+    classify_response,
+    compute_engagement_score,
+)
 from backend.layer6_proactivity.schemas import (
     ClassifiedInitiative,
     GateDecision,
     InitiativeType,
-    ProactiveContext,
-    ProactiveDeliveryPayload,
-    ProactiveEngineOutput,
     ProactiveItem,
     ProactiveItemType,
-    ProactivePreferences,
     ResponseClassification,
     UserTimingContext,
 )
+from backend.layer6_proactivity.timing_gate import evaluate_timing_gate
 
 __all__ = [
-    "run_proactive_cycle",
     "ProactiveQueueManager",
     "BASE_PRIORITY_BY_TYPE",
     "BES_WEIGHTS",
@@ -90,7 +83,6 @@ __all__ = [
     "validate_proactive_message",
     "classify_response",
     "compute_engagement_score",
-    "update_queue_from_response",
     "on_thread_due",
     "on_post_distress_gap",
     "on_deferred_coaching",
@@ -101,12 +93,8 @@ __all__ = [
     "ClassifiedInitiative",
     "GateDecision",
     "InitiativeType",
-    "ProactiveContext",
-    "ProactiveDeliveryPayload",
-    "ProactiveEngineOutput",
     "ProactiveItem",
     "ProactiveItemType",
-    "ProactivePreferences",
     "ResponseClassification",
     "UserTimingContext",
 ]

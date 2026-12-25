@@ -1,75 +1,45 @@
-"""SC-3 — Memory Correction Interface (architecture doc §5.5).
+"""SC-3 — Memory Correction (architecture doc §5.5).
 
-Lets users correct Nova's understanding of them. Corrections are taken seriously and accepted
-without debate. Six types: edit (with embedding recompute), downgrade, decontextualize, anchor
-(maximum persistence), expire (future auto-deletion), and confirm. Every correction is logged to
-the audit trail. Stores and the embedder are duck-typed / injected.
-"""
+Corrections are taken seriously and accepted without debate. Pure: changes the memory it is given; the
+caller saves it (and re-indexes it when its words changed)."""
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Callable, Optional
+from collections.abc import Callable
+from datetime import date, datetime
+from typing import Optional
 
-from backend.layer12_privacy.schemas import (
-    CorrectionResult,
-    MemoryCorrectionRequest,
-    MemoryCorrectionType,
-)
+from backend.layer2_memory.schemas import EpisodicMemory
+from backend.layer12_privacy.schemas import MemoryCorrectionType
 
-_DOWNGRADE_SCORES = {"Low": 0.20, "Medium": 0.50}
+_DOWNGRADED = 0.2
 
 
-def apply_correction(
-    request: MemoryCorrectionRequest,
-    memory_store,
-    embed_fn: Optional[Callable] = None,
-    audit_log: Optional[list] = None,
-) -> CorrectionResult:
-    """Apply a user correction to a memory object (architecture doc §5.5)."""
-    record = memory_store.get(request.memory_id)
-    if record is None:
-        return CorrectionResult(success=False, memory_id=request.memory_id,
-                                correction_type=request.correction_type, detail="memory not found")
+class CorrectionError(ValueError):
+    """The correction does not say enough to be carried out."""
 
-    ctype = request.correction_type
-    if ctype == MemoryCorrectionType.EDIT.value:
-        # Layer 2's real EpisodicMemory field is `summary`, not `content` -- set both so this
-        # works against either shape (mirrors selective_deletion.execute_deletion's secure-zero,
-        # which does the same for the same reason).
-        fields = {"content": request.new_content, "summary": request.new_content,
-                  "is_user_confirmed": True, "last_corrected_at": datetime.utcnow()}
-        if embed_fn is not None:
-            fields["embedding"] = embed_fn(request.new_content)
-        memory_store.update(request.memory_id, fields)
 
-    elif ctype == MemoryCorrectionType.DOWNGRADE.value:
-        new_score = _DOWNGRADE_SCORES.get(request.new_importance, 0.20)
-        current = getattr(record, "importance_score", new_score)
-        memory_store.update(request.memory_id,
-                            {"importance_score": min(current, new_score), "is_user_downgraded": True})
-
-    elif ctype == MemoryCorrectionType.DECONTEXTUALIZE.value:
-        remove = set(request.tags_to_remove or [])
-        kept = [t for t in getattr(record, "topic_tags", []) if t not in remove]
-        memory_store.update(request.memory_id, {"topic_tags": kept})
-
-    elif ctype == MemoryCorrectionType.ANCHOR.value:
-        memory_store.update(request.memory_id, {
-            "decay_rate": 0.0, "is_anchored": True,
-            "importance_score": max(getattr(record, "importance_score", 0.0), 0.95)})
-
-    elif ctype == MemoryCorrectionType.EXPIRE.value:
-        memory_store.update(request.memory_id, {"auto_expiry_date": request.expiry_date})
-
-    elif ctype == MemoryCorrectionType.CONFIRM.value:
-        memory_store.update(request.memory_id, {"is_user_confirmed": True})
-
+def apply_correction(memory: EpisodicMemory, kind: str, *, now: datetime,
+                     embed_fn: Callable[[str], list[float]], new_content: Optional[str] = None,
+                     expiry_date: Optional[date] = None) -> None:
+    if kind == MemoryCorrectionType.EDIT.value:
+        if not (new_content or "").strip():
+            raise CorrectionError("an edit needs the new wording")
+        memory.summary = new_content.strip()
+        memory.embedding = embed_fn(memory.summary)       # or it would be recalled by its old meaning
+        memory.is_user_confirmed = True
+    elif kind == MemoryCorrectionType.ANCHOR.value:       # never fades
+        memory.is_anchored, memory.is_archived, memory.decay_rate = True, False, 0.0
+        memory.importance_score, memory.S_current = max(memory.importance_score, 0.95), 1.0
+    elif kind == MemoryCorrectionType.DOWNGRADE.value:    # "this isn't a big deal"
+        memory.is_user_downgraded, memory.is_anchored = True, False
+        memory.importance_score = min(memory.importance_score, _DOWNGRADED)
+    elif kind == MemoryCorrectionType.EXPIRE.value:       # gone after a date they choose
+        if expiry_date is None:
+            raise CorrectionError("choose the day it should be forgotten")
+        memory.auto_expiry_date = expiry_date
+    elif kind == MemoryCorrectionType.CONFIRM.value:
+        memory.is_user_confirmed = True
     else:
-        return CorrectionResult(success=False, memory_id=request.memory_id,
-                                correction_type=ctype, detail="unknown correction type")
-
-    if audit_log is not None:
-        audit_log.append({"memory_id": request.memory_id, "correction_type": ctype,
-                          "at": datetime.utcnow()})
-    return CorrectionResult(success=True, memory_id=request.memory_id, correction_type=ctype)
+        raise CorrectionError(f"unknown correction: {kind}")
+    memory.last_corrected_at = now

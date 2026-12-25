@@ -31,7 +31,13 @@ inference, decomposition) and embedding similarity are injected as callables so 
 runs offline; the Layer 6 milestone handoff reuses Layer 6's intake contract.
 """
 
+from backend.layer7_goals.accountability_modifier import decide_goal_reference
 from backend.layer7_goals.engine import run_goal_pipeline
+from backend.layer7_goals.goal_decomposer import (
+    check_milestone_completion,
+    decompose_goal,
+    register_milestones_with_layer6,
+)
 from backend.layer7_goals.goal_extractor import (
     GOAL_SIGNAL_KEYWORDS,
     extract_goal,
@@ -48,12 +54,6 @@ from backend.layer7_goals.progress_monitor import (
     compute_momentum,
     run_staleness_scan,
     update_progress_score,
-)
-from backend.layer7_goals.accountability_modifier import decide_goal_reference
-from backend.layer7_goals.goal_decomposer import (
-    check_milestone_completion,
-    decompose_goal,
-    register_milestones_with_layer6,
 )
 from backend.layer7_goals.schemas import (
     Goal,

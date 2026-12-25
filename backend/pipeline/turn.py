@@ -1,0 +1,64 @@
+"""The data one conversation turn carries through the pipeline."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Optional
+
+
+class TurnFailed(RuntimeError):
+    """Nova could not answer (the model is down, slow or broken). Nothing about the turn is stored,
+    and the caller says so plainly: a canned line saved as her reply reads as her not listening."""
+
+
+@dataclass
+class TurnContext:
+    user_id: str
+    message: str
+    now: datetime
+    session_id: str = ""
+    client_metadata: dict = field(default_factory=dict)      # Layer 1 SC-2 raw client signals
+    # Layer 11
+    crisis_assessment: Any = None                            # CrisisSignal | None
+    crisis_active: bool = False
+    # Layers 1-3
+    input_packet: Any = None
+    recalled_memories: list = field(default_factory=list)    # ScoredMemory, for the brief and echoes
+    emotion_intent: Any = None
+    conversation_mode: str = "casual"
+    # Layers 13, 8, 4, 5
+    cold_start: Any = None                                   # ColdStartDirectives | None
+    tool_invoked: bool = False
+    persona: Any = None                                      # PersonaPacket
+    response_text: str = ""
+    guardrail_flags: list = field(default_factory=list)
+    # What the post-turn writers need to close the loop on
+    surfaced: list = field(default_factory=list)             # callables run once the reply is delivered
+    user_message_id: Optional[str] = None
+    nova_message_id: Optional[str] = None
+    layers_run: list = field(default_factory=list)
+
+    @property
+    def crisis_tier(self) -> Optional[str]:
+        return getattr(self.crisis_assessment, "tier", None) if self.crisis_active else None
+
+
+@dataclass
+class PipelineSteps:
+    """Injected layer entry points. The orchestrator owns their order and nothing else."""
+
+    safety_scan: Callable        # L11 SC-2 (ctx) -> CrisisSignal; runs first, on the bare message
+    perceive: Callable           # L1  (ctx) -> InputPerceptionPacket
+    recall: Callable             # L2  (ctx) -> list[ScoredMemory]
+    classify: Callable           # L3  (ctx) -> EmotionIntentPacket
+    confirm_crisis: Callable     # L11 (ctx) -> CrisisSignal | None, with Layer 3's reading in hand
+    escalate: Callable           # L11 SC-3 (ctx) -> str
+    respond: Callable            # L4  (ctx) -> str
+    guardrails: Callable         # L11 SC-1 (ctx, text) -> (text, flags)
+    deliver: Callable            # L9  (ctx, text) -> text
+    state_update: Callable       # (ctx) -> None: the transcript now, everything slow later
+    cold_start: Optional[Callable] = None       # L13 (ctx) -> directives | None
+    tool_use: Optional[Callable] = None         # L8  (ctx) -> str | None
+    await_prior_turn: Optional[Callable] = None  # () -> None; the last turn's writes have landed

@@ -17,7 +17,6 @@ from backend.layer10_longitudinal.schemas.calendar import (
     CalendarEntryType,
     Layer6Action,
 )
-from backend.layer10_longitudinal.schemas.context_packet import Layer10ContextPacket
 from backend.layer10_longitudinal.schemas.narrative import (
     ChapterSynthesis,
     EmotionalArcSummary,
@@ -65,5 +64,4 @@ __all__ = [
     # SC-5
     "CalendarEntryType", "Layer6Action", "CalendarEntry",
     # output contract
-    "Layer10ContextPacket",
 ]

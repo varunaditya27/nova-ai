@@ -9,7 +9,7 @@ persistent Layer 10 loop, checking due dates hourly.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from backend.layer10_longitudinal.schemas import (
@@ -41,7 +41,7 @@ def map_entry_to_retrospective_type(entry: CalendarEntry) -> Optional[str]:
     return _ENTRY_TO_RETRO.get(entry.entry_type)
 
 
-def _add_years(d: date, years: int) -> date:
+def add_years(d: date, years: int) -> date:
     try:
         return d.replace(year=d.year + years)
     except ValueError:           # Feb 29 → Feb 28 in a non-leap year
@@ -68,9 +68,9 @@ class LifeCalendar:
         """Register 1/2/3-year anniversaries for a detected life event (architecture doc §7.3)."""
         for years in (1, 2, 3):
             self.add_entry(CalendarEntry(
-                user_id=life_event.user_id, date=_add_years(life_event.event_date, years),
+                user_id=life_event.user_id, date=add_years(life_event.event_date, years),
                 entry_type=CalendarEntryType.LIFE_EVENT_ANNIVERSARY.value,
-                title=f"{years} year since: {life_event.title}",
+                title=f"{years} year{'' if years == 1 else 's'} since: {life_event.title}",
                 associated_id=life_event.event_id, priority=life_event.significance_score,
                 lookback_days=365 * years,
                 layer6_action=Layer6Action(action_type="surface_if_session_opens",
@@ -82,7 +82,7 @@ class LifeCalendar:
 
     def fire_entry(self, entry: CalendarEntry, now: Optional[datetime] = None) -> None:
         entry.has_fired = True
-        entry.fired_at = now or datetime.utcnow()
+        entry.fired_at = now or datetime.now(timezone.utc)
 
     def check_and_fire_due_entries(self, user_id: str, current_date: date) -> list[CalendarEntry]:
         """Fire all due entries for a user; idempotent — fired entries are not re-fired (§7.3)."""

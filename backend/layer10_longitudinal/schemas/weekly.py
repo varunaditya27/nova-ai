@@ -43,7 +43,7 @@ class WeeklySummary:
     generated_at: Optional[datetime] = None
     session_count: int = 0
     total_conversation_duration_mins: float = 0.0
-    session_dates: list = field(default_factory=list)
+    session_dates: list[date] = field(default_factory=list)
     longest_gap_in_week_days: float = 0.0
     emotional_summary: Optional[WeeklyEmotionalSummary] = None
     most_emotionally_significant_moment: Optional[NarrativeMoment] = None

@@ -129,32 +129,16 @@ def recompute_priority(
 
 
 class ProactiveQueueManager:
-    """Persistent priority queue with learned base-priority adjustments (architecture doc §3)."""
-
-    MAX_ITEMS = 10
+    """The live candidates, their priorities and their expiry (architecture doc §3)."""
 
     def __init__(self, items: Optional[list[ProactiveItem]] = None):
         self.items: list[ProactiveItem] = items or []
-        self._base_overrides: dict[str, float] = {}   # item_type -> cumulative delta
-        self._ignore_counts: dict[str, int] = {}
-
-    def base_priority(self, item_type: str) -> float:
-        base = BASE_PRIORITY_BY_TYPE.get(item_type, 0.5)
-        # round() absorbs float drift so the floor/cap bounds hold exactly.
-        return round(max(0.0, min(1.0, base + self._base_overrides.get(item_type, 0.0))), 6)
-
-    def add_item(self, item: ProactiveItem, max_items: int = MAX_ITEMS) -> None:
-        """Add an item; if over capacity, evict the lowest-priority item (§3.4)."""
-        self.items.append(item)
-        if len(self.items) > max_items:
-            lowest = min(self.items, key=lambda i: i.current_priority)
-            self.items.remove(lowest)
 
     def recompute_all(self, bes_trend: str, now: datetime, session_gap_days: float) -> None:
         for item in self.items:
             if item.status in (ItemStatus.PENDING.value, ItemStatus.DEFERRED.value):
                 recompute_priority(item, bes_trend, now, session_gap_days,
-                                   base_priority=self.base_priority(item.item_type))
+                                   base_priority=BASE_PRIORITY_BY_TYPE.get(item.item_type, 0.5))
 
     def expire(self, now: datetime) -> list[ProactiveItem]:
         """Mark past-expiry items expired (archived, not deleted) (§3.4)."""
@@ -171,24 +155,3 @@ class ProactiveQueueManager:
         active = [i for i in self.items
                   if i.status in (ItemStatus.PENDING.value, ItemStatus.DEFERRED.value)]
         return sorted(active, key=lambda i: i.current_priority, reverse=True)[:n]
-
-    def adjust_type_base_priority(
-        self, item_type: str, adjustment: float,
-        max_adjustment_total: float = 0.15, min_priority_floor: float = 0.10,
-    ) -> None:
-        """Learn from responses: nudge a type's base priority within bounds (§7.3)."""
-        current = self._base_overrides.get(item_type, 0.0) + adjustment
-        current = min(current, max_adjustment_total)
-        base = BASE_PRIORITY_BY_TYPE.get(item_type, 0.5)
-        if base + current < min_priority_floor:
-            current = min_priority_floor - base
-        self._base_overrides[item_type] = current
-
-    def increment_ignore_count(self, item_type: str) -> None:
-        self._ignore_counts[item_type] = self._ignore_counts.get(item_type, 0) + 1
-
-    def get_ignore_count(self, item_type: str) -> int:
-        return self._ignore_counts.get(item_type, 0)
-
-    def reset_ignore_count(self, item_type: str) -> None:
-        self._ignore_counts[item_type] = 0

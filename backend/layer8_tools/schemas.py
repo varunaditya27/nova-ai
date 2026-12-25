@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Optional
 
@@ -61,34 +61,6 @@ class Capability:
     required_params: list[str] = field(default_factory=list)
 
 
-@dataclass
-class ValidationResult:
-    valid: bool = True
-    errors: list[str] = field(default_factory=list)
-
-
-# ── Intent + parameter resolution ─────────────────────────────────────────────
-@dataclass
-class ToolIntent:
-    """A parsed intent to use a tool (§5)."""
-    tool_name: str
-    operation: str
-    action_type: str = ActionType.READ.value
-    parameters: dict = field(default_factory=dict)
-    parameters_missing: list[str] = field(default_factory=list)
-    confidence: float = 0.0
-    raw_text: str = ""
-
-
-@dataclass
-class ParameterGap:
-    """A missing/unresolved parameter the resolver must fill (§6)."""
-    parameter_name: str
-    description: str = ""
-    required: bool = True
-    prompt_hint: str = ""
-
-
 # ── Confirmation ──────────────────────────────────────────────────────────────
 @dataclass
 class ConfirmationRequest:
@@ -100,7 +72,7 @@ class ConfirmationRequest:
     reversible: bool = True
     parameters: dict = field(default_factory=dict)
     request_id: str = field(default_factory=lambda: uuid.uuid4().hex)
-    created_at: datetime = field(default_factory=datetime.utcnow)
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 # ── Execution results + audit ─────────────────────────────────────────────────
@@ -132,7 +104,7 @@ class ActionRecord:
     undo_token: Optional[str] = None
     undone: bool = False
     action_id: str = field(default_factory=lambda: uuid.uuid4().hex)
-    timestamp: datetime = field(default_factory=datetime.utcnow)
+    timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 # ── Top-level Layer 8 output (§8) ─────────────────────────────────────────────
@@ -140,8 +112,7 @@ class ActionRecord:
 class ToolUseOutput:
     """What Layer 8 hands back to the pipeline for one message."""
     tool_invoked: bool = False
-    intent: Optional[ToolIntent] = None
     confirmation_request: Optional[ConfirmationRequest] = None  # set when assent is needed
-    clarification_question: Optional[str] = None                # set when a param is missing
+    missing_parameter: Optional[str] = None                     # set when one is needed first
     result: Optional[ToolResult] = None
     action_record: Optional[ActionRecord] = None

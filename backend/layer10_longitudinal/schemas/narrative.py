@@ -52,8 +52,7 @@ class LifeEvent:
     event_date: date
     significance_score: float = 0.5
     detected_at: Optional[datetime] = None
-    associated_goal_id: Optional[str] = None
-    description: Optional[str] = None
+    source_message_id: str = ""
 
 
 @dataclass

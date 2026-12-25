@@ -56,7 +56,8 @@ class GoalSignalEvent:
     event_type: str = GoalSignalEventType.CREATED.value
     timestamp: Optional[datetime] = None
     session_id: str = ""
-    evidence_text: str = ""
+    source_message_id: str = ""
+    evidence_text: str = ""                   # rows written before source_message_id existed
     inferred: bool = False
     confidence: float = 0.0
     progress_delta: Optional[float] = None
@@ -72,6 +73,7 @@ class Goal:
     title: str = ""
     title_embedding: Optional[list] = None
     raw_statement: str = ""
+    source_message_id: str = ""
     domain: str = GoalDomain.OTHER.value
     direction: str = GoalDirection.ACHIEVE_OUTCOME.value
 

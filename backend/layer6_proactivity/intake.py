@@ -13,7 +13,7 @@ plain arguments so Layer 6 does not depend on Layer 7's internals.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Optional
 
 from backend.layer1_input.schemas import NarrativeThread
@@ -23,22 +23,20 @@ from backend.layer6_proactivity.schemas import ProactiveItem, ProactiveItemType
 
 
 def on_thread_due(thread: NarrativeThread, now: Optional[datetime] = None) -> ProactiveItem:
-    """Create a thread follow-up / upcoming-date item from a Layer 1 thread (§9.1)."""
-    now = now or datetime.utcnow()
-    event_date = thread.follow_up_due_at
-    item_type = (ProactiveItemType.THREAD_FOLLOW_UP.value if event_date < now
-                 else ProactiveItemType.UPCOMING_DATE_REMINDER.value)
-    earliest = event_date + timedelta(hours=18)   # wait 18h after the event
+    """A "how did it go?" for a Layer 1 thread (§9.1). ``follow_up_due_at`` already is the moment to
+    ask (the evening of the day itself), so nothing is added to it here."""
+    now = now or datetime.now(UTC)
+    earliest = thread.follow_up_due_at
     return ProactiveItem(
-        item_type=item_type,
+        item_type=ProactiveItemType.THREAD_FOLLOW_UP.value,
         source_layer="layer1",
         content_basis=thread.summary,
         content_basis_valence=thread.emotional_weight,
         source_memory_ids=[str(thread.thread_id)],
         base_priority=BASE_PRIORITY_BY_TYPE[ProactiveItemType.THREAD_FOLLOW_UP.value],
         earliest_send_time=earliest,
-        optimal_send_window=(earliest, event_date + timedelta(days=3)),
-        expiry_time=event_date + timedelta(days=7),
+        optimal_send_window=(earliest, earliest + timedelta(days=3)),
+        expiry_time=earliest + timedelta(days=7),
         created_at=now,
     )
 
@@ -51,7 +49,7 @@ def on_post_distress_gap(
     now: Optional[datetime] = None,
 ) -> Optional[ProactiveItem]:
     """Create an emotional check-in after a high-distress session + gap (§9.2)."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     if gap_days < 3 or end_valence >= -0.6:
         return None
     return ProactiveItem(
@@ -73,7 +71,7 @@ def on_deferred_coaching(
     now: Optional[datetime] = None,
 ) -> ProactiveItem:
     """Create a social-pattern coaching item from a deferred Layer 5 opportunity (§9.3)."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     event_ids = []
     if opportunity.triggering_event is not None:
         event_ids = [opportunity.triggering_event.event_id]
@@ -94,7 +92,7 @@ def on_deferred_coaching(
 
 def on_behavioral_pattern(pattern, now: Optional[datetime] = None) -> ProactiveItem:
     """Create a gentle pattern-surfacing item from a Layer-10 SC-3 BehavioralPattern."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     return ProactiveItem(
         item_type=ProactiveItemType.BEHAVIORAL_PATTERN_SURFACING.value,
         source_layer="layer10",
@@ -110,7 +108,7 @@ def on_behavioral_pattern(pattern, now: Optional[datetime] = None) -> ProactiveI
 
 def on_retrospective_ready(retrospective, now: Optional[datetime] = None) -> ProactiveItem:
     """Create a reflective item from a Layer-10 SC-4 RetrospectivePacket that just fired (§9)."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     window_days = getattr(retrospective, "surfacing_window_days", 7)
     return ProactiveItem(
         item_type=ProactiveItemType.RETROSPECTIVE_REFLECTION.value,
@@ -131,7 +129,7 @@ def on_calendar_entry_due(entry, now: Optional[datetime] = None) -> ProactiveIte
     a retrospective (e.g. a Nova-relationship-day milestone) -- a pure celebration nudge, not a
     look-back. Entries that DO map to a retrospective type go through on_retrospective_ready
     instead, once SC-4 has generated the real grounded reflection."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     urgency = getattr(entry.layer6_action, "urgency", "opportunistic") if entry.layer6_action else "opportunistic"
     delay = timedelta(hours=24) if urgency == "within_24h" else timedelta(days=1)
     window_days = 3 if urgency == "within_week" else 7
@@ -155,7 +153,7 @@ def on_goal_milestone_approaching(
     now: Optional[datetime] = None,
 ) -> ProactiveItem:
     """Create a goal check-in when a milestone date is within 72h (§9.4)."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     return ProactiveItem(
         item_type=ProactiveItemType.GOAL_CHECK_IN.value,
         source_layer="layer7",

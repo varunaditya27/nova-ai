@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from datetime import date, datetime
 from typing import Optional
 
@@ -55,15 +54,3 @@ def nearest_weekly_summary(weekly_summaries: list, reference_date: date):
     if not weekly_summaries:
         return None
     return min(weekly_summaries, key=lambda w: abs((w.week_start_date - reference_date).days))
-
-
-def coerce_llm_json(raw) -> Optional[dict]:
-    if isinstance(raw, dict):
-        return raw
-    if isinstance(raw, str):
-        try:
-            parsed = json.loads(raw)
-            return parsed if isinstance(parsed, dict) else None
-        except (ValueError, TypeError):
-            return None
-    return None

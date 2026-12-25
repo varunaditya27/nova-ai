@@ -13,15 +13,16 @@ positives (§5.4). Deterministic; the topic-clustering step accepts an injected
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Callable, Optional
+from collections.abc import Callable
+from datetime import datetime, timezone
+from typing import Optional
 
 from backend.layer5_relationship.pattern_math import (
     cluster_by_semantic_similarity,
     compute_mention_counts_by_window,
     is_declining_trend,
-    span_days as _span_days,
 )
+from backend.layer5_relationship.pattern_math import span_days as _span_days
 from backend.layer5_relationship.schemas import (
     PatternScope,
     SocialEvent,
@@ -52,7 +53,7 @@ def detect_patterns(
     Returns patterns with confidence >= 0.55. Runs over the full event history (the
     every-5-sessions batch job), not a single message.
     """
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     patterns: list[SocialPattern] = []
 
     # ── Intra-relationship patterns ──────────────────────────────────────────

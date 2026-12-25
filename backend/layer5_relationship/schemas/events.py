@@ -15,6 +15,7 @@ class SocialEvent:
     event_id: str = field(default_factory=lambda: str(uuid4()))
     session_id: str = ""
     person_id: str = ""
+    source_message_id: str = ""
     event_type: str = SocialEventType.CONFLICT_ONSET.value
 
     summary: str = ""                       # neutral extracted description (never raw text)

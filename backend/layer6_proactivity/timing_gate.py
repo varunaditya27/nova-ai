@@ -13,8 +13,9 @@ caller (the orchestrator wraps the gate).
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
-from typing import Callable, Optional
+from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 from backend.layer6_proactivity.schemas import (
     ClassifiedInitiative,
@@ -26,7 +27,8 @@ from backend.layer6_proactivity.schemas import (
     UserTimingContext,
 )
 
-_MIN_GAP_HOURS = 48
+# Nobody wants a message that lands at 6 in the morning, however kind.
+_QUIET_BANDS = {"late_night", "early_morning"}
 _ACTIVE_SESSION_MINUTES = 5
 _HIGH_DISTRESS_VALENCE = -0.7
 _CONCERNED_TIE_FLOOR = 0.35
@@ -64,7 +66,7 @@ def evaluate_timing_gate(
     memory_strength_fn: Optional[Callable[[str], float]] = None,
 ) -> GateDecision:
     """Return the first blocking decision, or ``send_now`` if nothing blocks (§5.2)."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     ctx = user_context
 
     # ── Block group 1: hard temporal ─────────────────────────────────────────
@@ -72,14 +74,14 @@ def evaluate_timing_gate(
         return _defer("before_earliest_send_time", retry_after=item.earliest_send_time)
     if item.expiry_time and now > item.expiry_time:
         return _suppress("item_expired")
-    if ctx.circadian_band == "late_night":
+    if ctx.circadian_band in _QUIET_BANDS:
         return _defer("late_night_block")
     if ctx.minutes_since_last_message < _ACTIVE_SESSION_MINUTES:
         return _defer("active_session", retry_after=now + timedelta(hours=1))
     if ctx.proactive_messages_sent_today >= 1:
         return _defer("daily_cap_reached")
-    if ctx.hours_since_last_proactive_message < _MIN_GAP_HOURS:
-        retry = (ctx.last_proactive_sent_at + timedelta(hours=_MIN_GAP_HOURS)
+    if ctx.hours_since_last_proactive_message < ctx.min_gap_hours:
+        retry = (ctx.last_proactive_sent_at + timedelta(hours=ctx.min_gap_hours)
                  if ctx.last_proactive_sent_at else None)
         return _defer("min_gap_not_met", retry_after=retry)
 

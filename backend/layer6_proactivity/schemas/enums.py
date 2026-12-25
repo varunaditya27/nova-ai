@@ -105,10 +105,6 @@ class GateAction(str, Enum):
     SUPPRESS = "suppress"
 
 
-class DeliveryChannel(str, Enum):
-    PUSH_NOTIFICATION = "push_notification"
-    IN_APP_MESSAGE = "in_app_message"
-    SCHEDULED_WHATSAPP = "scheduled_whatsapp"
 
 
 class ResponseType(str, Enum):

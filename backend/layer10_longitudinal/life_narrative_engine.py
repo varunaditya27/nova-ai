@@ -9,10 +9,10 @@ prompt, and calls an injected ``llm_fn``. Without a model (or on failure) it fal
 
 from __future__ import annotations
 
-import json
-from datetime import datetime
-from typing import Callable, Optional
+from datetime import datetime, timezone
+from typing import Optional
 
+from backend.layer10_longitudinal.narration import NarrateFn, dated, narrate
 from backend.layer10_longitudinal.narrative_arc import compute_emotional_arc
 from backend.layer10_longitudinal.schemas import (
     ChapterSynthesis,
@@ -22,24 +22,6 @@ from backend.layer10_longitudinal.schemas import (
 
 _SIGNIFICANCE_IMPORTANCE = 0.70
 _SIGNIFICANCE_INTENSITY = 0.75
-
-NARRATIVE_SYNTHESIS_PROMPT_TEMPLATE = """\
-You are synthesizing a chapter of someone's life as witnessed by their AI companion Nova.
-
-Write a chapter summary that is grounded EXCLUSIVELY in the evidence below (do not invent
-details), third person, past tense, 3-5 sentences, compassionate but honest.
-
-EVIDENCE:
-Significant moments: {significant_moments}
-Emotional arc: {emotional_arc}
-Life events: {life_events}
-Goals active/resolved: {chapter_goals}
-
-EXISTING CHAPTER TITLE: {existing_title}
-
-Output ONLY JSON with keys: narrative_summary, primary_theme, secondary_themes (list),
-growth_observed (list), revised_title.
-"""
 
 
 def extract_defining_moments(episodic_records: list, threshold: float = _SIGNIFICANCE_IMPORTANCE):
@@ -54,38 +36,12 @@ def extract_defining_moments(episodic_records: list, threshold: float = _SIGNIFI
     return moments
 
 
-def build_narrative_synthesis_prompt(
-    significant_moments, emotional_arc, life_events, chapter_goals, existing_title,
-) -> str:
-    """Assemble the grounded, citation-constrained synthesis prompt (architecture doc §3.3)."""
-    moment_lines = "; ".join(getattr(m, "title", str(m)) for m in significant_moments) or "none"
-    event_lines = "; ".join(getattr(e, "title", str(e)) for e in life_events) or "none"
-    return NARRATIVE_SYNTHESIS_PROMPT_TEMPLATE.format(
-        significant_moments=moment_lines, emotional_arc=emotional_arc,
-        life_events=event_lines, chapter_goals=chapter_goals or "none",
-        existing_title=existing_title)
-
-
-def _grounded_fallback(chapter: LifeChapter, moments, life_events) -> ChapterSynthesis:
-    """A factual, evidence-only summary used when no LLM is available (§13.3)."""
-    span = f"{chapter.start_date.isoformat()} to " + (
-        chapter.end_date.isoformat() if chapter.end_date else "present")
-    summary = (f"This chapter ({span}) includes {len(moments)} significant moment(s)"
-               f" and {len(life_events)} life event(s).")
-    return ChapterSynthesis(narrative_summary=summary, primary_theme=chapter.primary_theme,
-                            secondary_themes=[], growth_observed=[], revised_title="")
-
-
-def _coerce(raw) -> Optional[dict]:
-    if isinstance(raw, dict):
-        return raw
-    if isinstance(raw, str):
-        try:
-            parsed = json.loads(raw)
-            return parsed if isinstance(parsed, dict) else None
-        except (ValueError, TypeError):
-            return None
-    return None
+def _plain_chapter(moments, life_events) -> str:
+    """The chapter without a model: its events, named and nothing else (§13.3)."""
+    named = [e.title for e in life_events] + [m.title for m in moments]
+    if not named:
+        return "This chapter is just beginning."
+    return "In this chapter: " + "; ".join(t.rstrip(".") for t in dict.fromkeys(named[:6])) + "."
 
 
 def synthesize_chapter(
@@ -94,33 +50,27 @@ def synthesize_chapter(
     life_events: list,
     goals: list,
     emotional_records: list,
-    llm_fn: Optional[Callable[[str], object]] = None,
+    narrate_fn: Optional[NarrateFn] = None,
     now: Optional[datetime] = None,
 ) -> ChapterSynthesis:
     """Synthesize and apply a chapter narrative; always returns a grounded result (doc §3.3)."""
-    now = now or datetime.utcnow()
-    moments = extract_defining_moments(episodic_records)
+    now = now or datetime.now(timezone.utc)
+    chapter_episodes = [e for e in episodic_records if e.date >= chapter.start_date]
+    moments = extract_defining_moments(chapter_episodes)
     chapter.defining_moments = moments
     chapter.emotional_arc = compute_emotional_arc(emotional_records)
 
-    synthesis: Optional[ChapterSynthesis] = None
-    if llm_fn is not None:
-        prompt = build_narrative_synthesis_prompt(
-            moments, chapter.emotional_arc.trajectory, life_events, {}, chapter.title)
-        try:
-            data = _coerce(llm_fn(prompt))
-        except Exception:
-            data = None
-        if data is not None:
-            synthesis = ChapterSynthesis(
-                narrative_summary=data.get("narrative_summary", ""),
-                primary_theme=data.get("primary_theme", ""),
-                secondary_themes=data.get("secondary_themes", []) or [],
-                growth_observed=data.get("growth_observed", []) or [],
-                revised_title=data.get("revised_title", "") or "")
-
-    if synthesis is None:
-        synthesis = _grounded_fallback(chapter, moments, life_events)
+    written = narrate(
+        narrate_fn, f"Write the current chapter of their life, which began {chapter.start_date:%d %B %Y}: three to "
+        "five sentences, and a title of two to five words that could only belong to this chapter.",
+        [*(f"{e.event_date:%d %B %Y}: {e.title}" for e in life_events), *dated(chapter_episodes),
+         *(f"Goal: {g.title}" for g in goals)],
+        '{"title": str, "summary": the entry, "theme": two or three words, "growth": [what changed, if anything]}')
+    synthesis = ChapterSynthesis(
+        narrative_summary=str(written.get("summary") or "").strip() or _plain_chapter(moments, life_events),
+        primary_theme=str(written.get("theme") or "").strip() or chapter.primary_theme, secondary_themes=[],
+        growth_observed=[g for g in written.get("growth") or [] if isinstance(g, str)],
+        revised_title=str(written.get("title") or "").strip())
 
     # Apply to the chapter.
     if synthesis.narrative_summary:

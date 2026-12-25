@@ -1,8 +1,7 @@
 """SC-5 — Response Tracker (architecture doc §7).
 
-Monitors what happens after a proactive message is sent. Two jobs: update the item's
-lifecycle status and feed the response signal back into SC-1's queue priority model; and
-classify the user's response within a 48-hour window.
+Classifies what came back after a proactive message, within a 48-hour window. Messages that go
+unanswered widen the gap before the next one (``unanswered_backoff``): silence is an answer too.
 
 Deterministic. Valence detection is a small keyword heuristic (the response itself is
 re-routed through the full L1–L4 pipeline elsewhere; here we only need a coarse signal).
@@ -13,17 +12,12 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from backend.layer6_proactivity.queue_manager import ProactiveQueueManager
 from backend.layer6_proactivity.schemas import (
-    ItemStatus,
-    ProactiveItem,
     ResponseClassification,
     ResponseType,
 )
 
 RESPONSE_WINDOW_HOURS = 48
-_POSITIVE_ENGAGEMENT_THRESHOLD = 0.6
-_IGNORE_SUPPRESS_THRESHOLD = 3
 
 _POSITIVE_WORDS = {"thanks", "thank", "great", "good", "yes", "yeah", "well", "happy",
                    "love", "appreciate", "glad", "awesome", "better"}
@@ -99,31 +93,12 @@ def classify_response(
     )
 
 
-def update_queue_from_response(
-    item: ProactiveItem,
-    response: ResponseClassification,
-    queue_manager: ProactiveQueueManager,
-    user_preferences: dict,
-) -> None:
-    """Feed the response back into queue priority + preferences (architecture doc §7.3)."""
-    pref_key = f"proactive_{item.item_type}_enabled"
-
-    if response.responded:
-        item.status = ItemStatus.RESPONDED.value
-        item.user_response_valence = response.response_valence
-        item.user_engaged = True
-        if response.engagement_score > _POSITIVE_ENGAGEMENT_THRESHOLD:
-            queue_manager.adjust_type_base_priority(
-                item.item_type, +0.05, max_adjustment_total=0.15
-            )
-        user_preferences[pref_key] = True
-        queue_manager.reset_ignore_count(item.item_type)
-    else:
-        item.status = ItemStatus.IGNORED.value
-        item.user_engaged = False
-        queue_manager.adjust_type_base_priority(
-            item.item_type, -0.05, min_priority_floor=0.10
-        )
-        queue_manager.increment_ignore_count(item.item_type)
-        if queue_manager.get_ignore_count(item.item_type) >= _IGNORE_SUPPRESS_THRESHOLD:
-            user_preferences[pref_key] = False
+def unanswered_backoff(answered: list[bool], base_hours: float = 48.0, cap_hours: float = 21 * 24.0) -> float:
+    """Hours to leave between messages, given whether the latest ones (newest first) were answered.
+    Doubles with each one in a row that was not."""
+    ignored = 0
+    for was_answered in answered:
+        if was_answered:
+            break
+        ignored += 1
+    return min(cap_hours, base_hours * (2 ** ignored))

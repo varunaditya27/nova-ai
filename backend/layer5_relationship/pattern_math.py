@@ -6,8 +6,9 @@ detection logic that calls into it.
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Callable, Optional
+from collections.abc import Callable
+from datetime import datetime, timezone
+from typing import Optional
 
 from backend.layer5_relationship.schemas import SocialEvent
 
@@ -50,7 +51,7 @@ def compute_mention_counts_by_window(
     events: list[SocialEvent], window_days: int = 30, now: Optional[datetime] = None
 ) -> list[int]:
     """Event counts per ``window_days`` bucket, oldest window first (architecture doc §5.4)."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     timed = [e for e in events if e.reported_timestamp is not None]
     if not timed:
         return []

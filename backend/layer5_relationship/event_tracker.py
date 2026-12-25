@@ -16,8 +16,9 @@ compressed extracted descriptions — never the raw conversation text.
 from __future__ import annotations
 
 import re
-from datetime import datetime
-from typing import Callable, Optional
+from collections.abc import Callable
+from datetime import datetime, timezone
+from typing import Optional
 
 from backend.layer5_relationship.event_rules import (
     EVENT_DETECTION_RULES,
@@ -145,7 +146,7 @@ def extract_events(
     extraction pass runs (the post-session background path). Returns ``[]`` for empty
     text. The summary is the neutral extracted text, never the raw input verbatim.
     """
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     if not text or not text.strip():
         return []
 

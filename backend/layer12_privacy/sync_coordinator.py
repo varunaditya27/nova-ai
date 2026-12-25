@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from backend.layer12_privacy import encryption_manager as em
@@ -44,7 +44,7 @@ class SyncCoordinator:
         token = em.encrypt(plaintext, self.sync_key)
         return SyncDelta(
             user_id=self.user_id, source_device_id=_hash_device(self.device_id),
-            created_at=now or datetime.utcnow(), sequence_number=self._sequence,
+            created_at=now or datetime.now(timezone.utc), sequence_number=self._sequence,
             encrypted_payload=token, payload_size_bytes=len(token))
 
     def decrypt_delta(self, delta: SyncDelta) -> list:

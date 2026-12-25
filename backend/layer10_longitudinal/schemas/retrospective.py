@@ -67,7 +67,7 @@ class YearInReview:
     goals_abandoned: int = 0
     goals_carrying_forward: int = 0
     emotional_arc: Optional[EmotionalArcSummary] = None
-    defining_moments: list = field(default_factory=list)
+    defining_moments: list[str] = field(default_factory=list)
     hardest_period_summary: Optional[str] = None
     best_period_summary: Optional[str] = None
     dominant_growth_theme: str = ""

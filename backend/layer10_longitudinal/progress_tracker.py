@@ -20,8 +20,6 @@ from backend.layer10_longitudinal.schemas import (
     ProgressSnapshot,
 )
 
-TRACKED_DOMAINS = ["career", "health", "relationships", "learning",
-                   "creativity", "finance", "personal_growth"]
 _NEGLECTED_FLOOR = 0.08
 _TREND_DELTA = 0.10
 

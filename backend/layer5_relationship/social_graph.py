@@ -9,32 +9,36 @@ an injected ``similarity_fn`` with a token-overlap default so the layer runs off
 
 The graph itself is persisted/updated by the Layer 2 State Updater after each session
 (§3.3); this module provides the pure functions that updater (and the orchestrator) use:
-entity resolution, node creation, rolling valence update, and confidence decay.
+entity resolution and node creation.
 """
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Callable, Optional
+import re
+from collections.abc import Callable
+from datetime import datetime, timezone
+from typing import Optional
 
 from backend.layer5_relationship.schemas import RelationshipType, SocialNode
 
-# Keyword → relationship type for context-based inference (architecture doc §3.4).
-_RELATIONSHIP_KEYWORDS: list[tuple[tuple[str, ...], str]] = [
-    (("sister", "brother", "mom", "mum", "mother", "dad", "father", "parent", "sibling"),
-     RelationshipType.FAMILY_IMMEDIATE.value),
-    (("cousin", "aunt", "uncle", "grandma", "grandpa", "grandmother", "grandfather", "niece",
-      "nephew"), RelationshipType.FAMILY_EXTENDED.value),
-    (("partner", "boyfriend", "girlfriend", "husband", "wife", "spouse", "fiance", "fiancee"),
-     RelationshipType.ROMANTIC_PARTNER.value),
-    (("best friend", "close friend"), RelationshipType.CLOSE_FRIEND.value),
-    (("manager", "boss", "supervisor"), RelationshipType.MANAGER.value),
-    (("mentor",), RelationshipType.MENTOR.value),
-    (("colleague", "coworker", "co-worker", "teammate"), RelationshipType.COLLEAGUE.value),
-    (("professor", "doctor", "landlord", "teacher"), RelationshipType.AUTHORITY_FIGURE.value),
-    (("classmate", "lab partner", "labmate"), RelationshipType.PEER_ACADEMIC.value),
-    (("ex-boyfriend", "ex-girlfriend", "ex-husband", "ex-wife", "my ex"), RelationshipType.EX.value),
-    (("friend",), RelationshipType.FRIEND.value),
+# Relationship words → type, most specific first (architecture doc §3.4). Matched as whole words:
+# as substrings, "a great moment with Kiran" made Kiran family ("mom") and "my lab partner" a spouse.
+_RELATIONSHIP_WORDS: list[tuple[str, str]] = [
+    (r"ex|ex[- ](boyfriend|girlfriend|husband|wife|partner)", RelationshipType.EX.value),
+    (r"(lab|project|study|class) ?(partner|mate)s?|classmates?|labmates?|batchmates?|roommates?|"
+     r"flatmates?|hostel ?mates?", RelationshipType.PEER_ACADEMIC.value),
+    (r"(business|work|gym|tennis) partner|co-?founder|colleagues?|co-?workers?|team ?mates?",
+     RelationshipType.COLLEAGUE.value),
+    (r"best friend|close friend|bestie", RelationshipType.CLOSE_FRIEND.value),
+    (r"sister|brother|mom|mum|mumm?y|mother|dad|papa|father|parents?|siblings?|son|daughter|amma|appa|"
+     r"behen|bhai|didi", RelationshipType.FAMILY_IMMEDIATE.value),
+    (r"cousin|aunt|aunty|uncle|grandma|grandpa|grandmother|grandfather|niece|nephew|nani|dadi|"
+     r"nana|dada|ajji|thatha", RelationshipType.FAMILY_EXTENDED.value),
+    (r"boyfriend|girlfriend|husband|wife|spouse|fianc[eé]e?|partner", RelationshipType.ROMANTIC_PARTNER.value),
+    (r"manager|boss|supervisor|team lead", RelationshipType.MANAGER.value),
+    (r"mentor", RelationshipType.MENTOR.value),
+    (r"professor|prof|doctor|landlord|teacher|sir|ma'am", RelationshipType.AUTHORITY_FIGURE.value),
+    (r"friend|buddy|dost", RelationshipType.FRIEND.value),
 ]
 
 # Entity-resolution thresholds (architecture doc §3.4).
@@ -45,17 +49,17 @@ _RESOLUTION_FLOOR = 0.65
 _TENTATIVE_LOW = 0.65
 _TENTATIVE_HIGH = 0.80
 
-# Confidence decay (architecture doc §3.3 Rule 3).
-_DECAY_GRACE_DAYS = 90
-_DECAY_PERIOD_DAYS = 30
-_DECAY_STEP = 0.05
-
 
 def infer_relationship_from_context(mention: str, context: str) -> Optional[str]:
-    """Best-effort relationship type from keywords in the mention/context (§3.4)."""
-    haystack = f"{mention} {context}".lower()
-    for keywords, rel_type in _RELATIONSHIP_KEYWORDS:
-        if any(kw in haystack for kw in keywords):
+    """Relationship type from how the user *names* the person (§3.4): "my sister Priya", "Priya, my
+    sister", or a mention that is itself the word ("my sister"). A relationship word elsewhere in
+    the sentence is about someone else ("Ravi's wife is lovely")."""
+    who = mention.lower().strip()
+    text, name = f" {context.lower()} ", re.escape(who)
+    for words, rel_type in _RELATIONSHIP_WORDS:
+        if (re.fullmatch(rf"(my |mera |meri )?(\w+ )?({words})", who)
+                or re.search(rf"\bmy (\w+ ){{0,2}}?({words}),? {name}\b", text)
+                or re.search(rf"\b{name}(,| is| was)? my (\w+ ){{0,2}}?({words})\b", text)):
             return rel_type
     return None
 
@@ -116,7 +120,7 @@ def create_node(
     **kwargs,
 ) -> SocialNode:
     """Create a new social node from a user mention (architecture doc §3.3 Rule 1)."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     return SocialNode(
         display_name=display_name,
         name_aliases=[display_name],
@@ -127,29 +131,3 @@ def create_node(
         data_source="user_stated",
         **kwargs,
     )
-
-
-def update_node_valence(node: SocialNode, new_valence: float, weight: float = 0.3) -> None:
-    """Rolling weighted-average valence update, recent weighted more (§3.3 Rule 2)."""
-    old = node.relationship_valence
-    updated = (1.0 - weight) * old + weight * new_valence
-    node.relationship_valence = max(-1.0, min(1.0, updated))
-    node.valence_trend = node.relationship_valence - old
-    node.valence_confidence = min(1.0, node.valence_confidence + 0.1)
-
-
-def decay_confidence(node: SocialNode, now: Optional[datetime] = None) -> None:
-    """Reduce confidence for nodes gone quiet 90+ days (architecture doc §3.3 Rule 3).
-
-    0.05 reduction at 90 days, plus 0.05 per additional 30-day period. Marks staleness;
-    never deletes. No-op when the node has been mentioned recently.
-    """
-    if node.last_mentioned is None:
-        return
-    now = now or datetime.utcnow()
-    days = (now - node.last_mentioned).days
-    if days < _DECAY_GRACE_DAYS:
-        return
-    extra_periods = (days - _DECAY_GRACE_DAYS) // _DECAY_PERIOD_DAYS
-    reduction = _DECAY_STEP * (1 + extra_periods)
-    node.confidence = max(0.0, node.confidence - reduction)

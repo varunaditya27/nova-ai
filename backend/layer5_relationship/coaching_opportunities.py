@@ -87,7 +87,6 @@ def build_opportunity_from_pattern(
         urgency=urgency,
         observation_text=observation,
         observation_framing=framing,
-        requires_explicit_consent=is_reflection,
     )
 
 
@@ -122,3 +121,10 @@ def build_support_network_nudge(support_sources: list) -> CoachingOpportunity:
         observation_text=OBSERVATION_TEMPLATES[CoachingType.SUPPORT_NETWORK_NUDGE][0],
         observation_framing="A gentle nudge",
     )
+
+
+def coaching_directive(opportunity: CoachingOpportunity) -> str:
+    """The observation as guidance for the reply, so Nova says it in her own words, in context.
+    (Appending finished text to a finished reply read as two people talking.)"""
+    return (f"Something you have noticed over time: {opportunity.observation_text} Bring it up only if "
+            "it fits what they just said, once, as a thought you might be wrong about.")

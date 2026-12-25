@@ -9,10 +9,10 @@ fabricates (§11, §13.3).
 
 from __future__ import annotations
 
-import json
-from datetime import date, datetime
-from typing import Callable, Optional
+from datetime import date, datetime, timezone
+from typing import Optional
 
+from backend.layer10_longitudinal.narration import NarrateFn, dated, narrate
 from backend.layer10_longitudinal.schemas import (
     NarrativeMoment,
     WeeklyEmotionalSummary,
@@ -104,16 +104,13 @@ def compute_weekly_progress_metrics(sessions: list, goals: list, episodes: list)
         crisis_events=sum(1 for s in sessions if s.crisis_mode_active))
 
 
-def _coerce(raw) -> Optional[dict]:
-    if isinstance(raw, dict):
-        return raw
-    if isinstance(raw, str):
-        try:
-            parsed = json.loads(raw)
-            return parsed if isinstance(parsed, dict) else None
-        except (ValueError, TypeError):
-            return None
-    return None
+def _plain_week(days: int, topics: list[str]) -> str:
+    """The week without a model: true, short, and in words a person would use."""
+    talked = "We talked on one day" if days == 1 else f"We talked on {days} days"
+    if not topics:
+        return f"{talked} this week."
+    named = topics[0] if len(topics) == 1 else ", ".join(topics[:-1][:2]) + f" and {topics[-1]}"
+    return f"{talked} this week, mostly about {named}."
 
 
 def generate_weekly_summary(
@@ -126,11 +123,11 @@ def generate_weekly_summary(
     goals: Optional[list] = None,
     previous_week_summary=None,
     baseline_records: Optional[list] = None,
-    llm_fn: Optional[Callable[[str], object]] = None,
+    narrate_fn: Optional[NarrateFn] = None,
     now: Optional[datetime] = None,
 ) -> WeeklySummary:
     """Assemble the week's synthesized summary (architecture doc §4.3)."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     goals = goals or []
     stats = aggregate_session_stats(sessions, week_start, week_end)
     week_emo = [r for r in emotional_records if week_start <= r.date <= week_end]
@@ -149,20 +146,13 @@ def generate_weekly_summary(
 
     enough = stats["count"] >= _MIN_SESSIONS
 
-    # Narrative: LLM if available and enough data; otherwise grounded fallback.
-    narrative, standout = "", None
-    if enough and llm_fn is not None:
-        try:
-            data = _coerce(llm_fn(f"Summarize the week of {week_start} for user {user_id}. "
-                                  f"Topics: {topics}. Sessions: {stats['count']}."))
-        except Exception:
-            data = None
-        if data is not None:
-            narrative = data.get("summary", "")
-            standout = data.get("standout")
-    if not narrative:
-        narrative = (f"{stats['count']} session(s) this week; "
-                     f"top topics: {', '.join(topics) if topics else 'none recorded'}.")
+    written = narrate(
+        narrate_fn if enough else None,
+        f"Write the entry for the week of {week_start:%d %B} to {week_end:%d %B}: two to four sentences.",
+        [*dated(week_eps), *(f"Goal they are working on: {g.title}" for g in goals)],
+        '{"summary": the entry, "standout": one short thing you noticed, or null}')
+    narrative = str(written.get("summary") or "").strip() or _plain_week(len(set(stats["dates"])), topics[:3])
+    standout = written.get("standout") or None
 
     return WeeklySummary(
         user_id=user_id, week_start_date=week_start, week_end_date=week_end, generated_at=now,

@@ -11,10 +11,11 @@ production; here it runs inline only when an extractor LLM is supplied.
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Callable, Optional
+from collections.abc import Callable
+from datetime import datetime, timezone
+from typing import Optional
 
-from backend.layer7_goals import goal_extractor, progress_monitor
+from backend.layer7_goals import goal_extractor, habits, progress_monitor
 from backend.layer7_goals.accountability_modifier import decide_goal_reference
 from backend.layer7_goals.goal_store import GoalStore
 from backend.layer7_goals.schemas import (
@@ -47,6 +48,15 @@ def _parse_deadline(raw, now):
     return parsed if parsed.date() >= now.date() else None
 
 
+def _pick_up_again(goal_store, goals, extraction, now) -> None:
+    """Talking about a goal that had gone quiet brings it back, instead of starting a second one."""
+    named = extraction.matched_goal_id or extraction.goal_id_if_update
+    goal = next((g for g in goals if g.goal_id == named and g.status == GoalStatus.PAUSED.value), None)
+    if goal is not None:
+        goal.status, goal.status_changed_at, goal.last_mentioned_at = GoalStatus.ACTIVE.value, now, now
+        goal_store.update_goal(goal)
+
+
 def run_goal_pipeline(
     message: str,
     goal_store: GoalStore,
@@ -59,7 +69,7 @@ def run_goal_pipeline(
     now: Optional[datetime] = None,
 ) -> Layer7Output:
     """Run the synchronous Layer 7 path for one message (architecture doc §2, §8)."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     out = Layer7Output(cycle_timestamp=now)
 
     # SC-2: relevant goals (failure → empty, never blocks — §10).
@@ -92,7 +102,7 @@ def run_goal_pipeline(
                 top.status_changed_at = now
             top.signal_events.append(GoalSignalEvent(
                 goal_id=top.goal_id, event_type=progress_signal.signal_type,
-                timestamp=now, evidence_text=message,
+                timestamp=now, source_message_id=message_id,
                 confidence=progress_signal.confidence))
             top.momentum_score = progress_monitor.compute_momentum(top.signal_events, now=now)
             top.last_mentioned_at = now
@@ -103,8 +113,8 @@ def run_goal_pipeline(
     # relevant goal (unconditional on the top-goal signal above — habits are their own surface).
     if similarity_fn is not None:
         for rel in relevant:
-            if _safe(lambda g=rel.goal: progress_monitor.record_habit_check_in(
-                    g, message, similarity_fn, now), None) is not None:
+            if _safe(lambda g=rel.goal: habits.record_habit_check_in(
+                    g, message, similarity_fn, now, message_id), None) is not None:
                 goal_store.update_goal(rel.goal)
                 if rel.goal.goal_id not in out.goals_updated:
                     out.goals_updated.append(rel.goal.goal_id)
@@ -122,7 +132,7 @@ def run_goal_pipeline(
     if extractor_llm_fn is not None:
         active = goal_store.load_by_status([
             GoalStatus.ACTIVE.value, GoalStatus.ON_TRACK.value,
-            GoalStatus.AT_RISK.value, GoalStatus.TENTATIVE.value,
+            GoalStatus.AT_RISK.value, GoalStatus.TENTATIVE.value, GoalStatus.PAUSED.value,
         ])
         extraction = _safe(
             lambda: goal_extractor.extract_goal(
@@ -133,6 +143,7 @@ def run_goal_pipeline(
         )
         if extraction is not None:
             packet.new_goal_pending = extraction
+            _pick_up_again(goal_store, active, extraction, now)
             if extraction.new_goal_data:
                 data = extraction.new_goal_data
                 new_goal = Goal(

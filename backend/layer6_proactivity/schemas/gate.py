@@ -25,6 +25,7 @@ class UserTimingContext:
     hours_since_last_proactive_message: float = 9999.0
     last_proactive_sent_at: Optional[datetime] = None
     proactive_messages_sent_today: int = 0
+    min_gap_hours: float = 48.0                 # grows when messages go unanswered
 
     # Emotional state
     bes_trend: str = "stable"

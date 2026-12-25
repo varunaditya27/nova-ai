@@ -18,7 +18,7 @@ three gates + the top-level orchestrator.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from backend.layer3_reasoning.schemas import BackgroundEmotionalState, EmotionClassification
@@ -66,7 +66,7 @@ def gate_1_availability(
     now: Optional[datetime] = None,
 ) -> Optional[CoachingOpportunity]:
     """Is there something worth saying? Returns the highest-priority observation (§6.4)."""
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
 
     # Priority 1: active patterns, unsurfaced (conf >= 0.70) or acknowledged & gone quiet 30d+.
     unsurfaced = [p for p in active_patterns
@@ -150,7 +150,7 @@ def gate_3_recency(
     """Has this been said too recently / too often? (architecture doc §6.4)."""
     if pattern is None:
         return True
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     if pattern.has_been_surfaced:
         if pattern.last_observed and (now - pattern.last_observed).days < _RECENCY_BLOCK_DAYS:
             return False
@@ -177,7 +177,7 @@ def detect_coaching_opportunity(
     ``opportunity_detected=False`` and ``delivery_mode='deferred'`` so the orchestrator can
     queue it for Layer 6. When nothing is available, returns an empty opportunity.
     """
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     opp = gate_1_availability(active_patterns, recent_events, social_graph, now=now)
     if opp is None:
         return CoachingOpportunity(opportunity_detected=False)

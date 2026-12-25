@@ -1,7 +1,7 @@
 """SC: Action Recorder (architecture doc §7).
 
 The auditable log of every tool execution. It is **append-only**: records are added and their
-lifecycle fields (outcome, linked memory, undone flag) are updated in place, but nothing is
+undone flag is updated in place, but nothing is
 ever removed — undoing an action is itself recorded, not erased. In production these rows
 persist via ``infra.db.models.tools.ActionRecord`` and are inspectable through Layer 12; the
 in-process store here keeps the layer testable offline.
@@ -14,7 +14,6 @@ from typing import Optional
 from backend.layer8_tools.schemas import (
     ActionRecord,
     ActionType,
-    ToolOutcome,
     ToolResult,
 )
 
@@ -48,25 +47,6 @@ class ActionRecorder:
         )
         self.record_action(record)
         return record
-
-    def record_action_outcome(
-        self, action_id: str, outcome: str, result_summary: str = "",
-        error_message: Optional[str] = None,
-    ) -> None:
-        """Update the lifecycle outcome of an existing record (§7)."""
-        record = self._by_id.get(action_id)
-        if record is None:
-            return
-        record.outcome = outcome
-        if result_summary:
-            record.result_summary = result_summary
-        if error_message is not None:
-            record.error_message = error_message
-
-    def link_to_episodic_memory(self, action_id: str, memory_id: str) -> None:
-        record = self._by_id.get(action_id)
-        if record is not None:
-            record.linked_episodic_memory_id = memory_id
 
     def mark_undone(self, action_id: str) -> None:
         """Flag a record as undone — recorded, never deleted (§7)."""

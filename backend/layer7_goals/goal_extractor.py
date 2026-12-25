@@ -14,8 +14,9 @@ Per §10, extraction is asynchronous and failure-tolerant — any failure yields
 from __future__ import annotations
 
 import json
-from datetime import datetime
-from typing import Callable, Optional
+from collections.abc import Callable
+from datetime import datetime, timezone
+from typing import Optional
 
 from backend.layer7_goals.schemas import Goal, GoalExtractionResult
 
@@ -33,6 +34,7 @@ GOAL_SIGNAL_KEYWORDS = [
 ]
 
 _DUPLICATE_THRESHOLD = 0.82
+_MIN_CONFIDENCE = 0.6              # the prompt asks the model to go below this when unsure
 
 
 def should_run_extractor(message: str) -> bool:
@@ -99,7 +101,7 @@ def extract_goal(
     the LLM reports no goal. New goals are deduplicated against ``active_goals``; a duplicate
     is recorded as a reaffirmation (``was_duplicate=True``) rather than a new goal.
     """
-    now = now or datetime.utcnow()
+    now = now or datetime.now(timezone.utc)
     active_goals = active_goals or []
     result = GoalExtractionResult(extraction_timestamp=now, message_id=message_id)
 
@@ -135,7 +137,10 @@ def extract_goal(
     result.confidence = float(new_goal.get("confidence", raw.get("confidence", 0.0)))
     result.signal_strength = str(new_goal.get("signal_strength", ""))
 
-    title = new_goal.get("inferred_title", "")
+    title = str(new_goal.get("inferred_title") or "").strip()
+    if result.confidence < _MIN_CONFIDENCE or not title:
+        result.goal_detected = False
+        return result
     dup, matched = is_duplicate_goal(title, active_goals, similarity_fn)
     if dup:
         result.was_duplicate = True
