@@ -1,15 +1,10 @@
-"""SC-3 — Voice: the same reply, read aloud (doc §5).
-
-Turns a reply into an SSML document (rate, pitch and pauses for the moment) and hands it to the speech
-backend. Any backend failure is a non-ok ``AudioResult``; the reply is already on screen."""
+"""SC-3 — the same reply, said aloud: an SSML document with the rate, pitch and pauses of the moment.
+``infra/speech.py`` hands it to the speech service."""
 
 from __future__ import annotations
 
 import html
 import re
-from typing import Optional
-
-from backend.layer9_output.schemas import AudioResult
 
 # conversation mode -> (rate, pitch in semitones, sentence pause ms)
 _DELIVERY = {
@@ -40,10 +35,3 @@ def generate_ssml(text: str, mode: str) -> str:
     said = re.sub(r"([.?!])\s+(?=\S)", rf'\1<break time="{pause}ms"/> ', said)
     said = said.replace(" — ", f'<break time="{pause // 2}ms"/>')
     return f'<speak><prosody rate="{rate}" pitch="{pitch}st">{said}</prosody></speak>'
-
-
-def synthesize(text: str, backend, mode: str, voice_id: Optional[str] = None) -> AudioResult:
-    try:
-        return backend.synthesize(generate_ssml(text, mode), voice_id=voice_id)
-    except Exception as exc:                       # the speech service is optional
-        return AudioResult(ok=False, error=f"tts synthesis failed: {exc}")

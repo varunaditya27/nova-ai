@@ -4,12 +4,10 @@ import random
 import pytest
 
 from backend.layer9_output import (
-    AudioResult,
     UserFormatProfile,
     classify_format_feedback,
     format_reply,
     generate_ssml,
-    synthesize,
     update_format_profile,
     word_delays,
 )
@@ -77,10 +75,3 @@ def test_speech_is_well_formed_and_reads_what_can_be_read():
     assert "&amp;" in ssml and "**" not in ssml and "http" not in ssml and "<break" in ssml
     assert "The code is on the screen" in ssml
     assert "First, rest." in generate_ssml("- rest\n- eat", "technical_discussion")
-
-
-def test_a_dead_speech_service_is_a_result_not_an_exception():
-    class Dead:
-        def synthesize(self, *_, **__):
-            raise ConnectionError
-    assert synthesize("hi", Dead(), "casual") == AudioResult(ok=False, error="tts synthesis failed: ")

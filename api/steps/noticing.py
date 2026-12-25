@@ -13,7 +13,7 @@ from backend.layer1_input import ThreadStatus, due_threads
 from backend.layer2_memory.keeper import worth_reading
 from backend.layer4_persona import identity_directives
 from backend.layer5_relationship import something_noticed
-from backend.layer7_goals import OPEN, by_relevance, say_about, signal
+from backend.layer7_goals import OPEN, by_relevance, closeness, heard_about, say_about, signal
 from backend.layer11_safety import CrisisTier, tier_directive
 
 logger = logging.getLogger("nova.api")
@@ -91,8 +91,9 @@ def _open_thread(app, ctx) -> list[str]:
 def _goal(app, ctx) -> list[str]:
     alike = app.embedder.similarity
     goals = by_relevance(app.goals.load_by_status(OPEN), ctx.message, ctx.now, alike)
-    about_it = bool(goals) and alike(ctx.message, goals[0].title) >= ABOUT_IT
-    line = say_about(goals[0], signal(ctx.message) if about_it else None, ctx.emotion_intent.primary_emotion.valence,
+    about_it = bool(goals) and closeness(goals[0], ctx.message, alike) >= ABOUT_IT
+    heard = heard_about(goals[0], ctx.message, signal(ctx.message), alike) if about_it else None
+    line = say_about(goals[0], heard, ctx.emotion_intent.primary_emotion.valence,
                      ctx.conversation_mode, about_it, lambda then: app.clock.ago(then, ctx.now)) if goals else ""
     return [line] if line else []
 

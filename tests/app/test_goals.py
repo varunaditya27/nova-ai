@@ -105,3 +105,10 @@ def test_a_goal_that_went_quiet_is_set_aside_where_they_can_see_it(running, clie
     nova.goals.save(goal)
     assert client.get("/goals").json() == []
     assert [g["title"] for g in client.get("/goals?status=set_aside").json()] == [goal.title]
+
+
+def test_the_end_of_a_step_is_not_congratulated_as_the_end_of_the_goal(running, say, model):
+    say("I finished it, run three kilometres", days=1, session="s2")
+    assert "They have done it" not in model.last_brief and 'progress on "Run a five kilometre race"' in model.last_brief
+    say("I finished it, run a five kilometre race", days=2, session="s3")
+    assert "They have done it" in model.last_brief and "clear her head" in model.last_brief

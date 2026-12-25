@@ -70,7 +70,7 @@ def end_situation(uwm: UserWorldModel, situation_id: str, now: datetime) -> bool
 
 
 def note_support(uwm: UserWorldModel, helps: list[str], upsets: list[str], source_message_id: str) -> None:
-    """What the user said helps or upsets them (§7.5): only ever their own words about themselves."""
+    """What the user said helps or upsets them: only ever their own words about themselves."""
     psych = uwm.psychological_model
     if helps:
         psych.preferred_support_style = "; ".join(helps)

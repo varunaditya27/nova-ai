@@ -1,4 +1,4 @@
-"""SC-1 — Format Adapter: how the finished reply looks on the page (doc §3).
+"""SC-1 — Format Adapter: how the finished reply looks on the page.
 
 Deterministic, and the last step of every reply. Conversation is prose; a technical answer may keep
 its lists and bold; nothing decorates a hard moment. Whatever sits inside a code block is never

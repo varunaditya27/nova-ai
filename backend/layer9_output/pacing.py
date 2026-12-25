@@ -1,4 +1,4 @@
-"""SC-2 — Pacing: how fast the finished reply appears (doc §4).
+"""SC-2 — Pacing: how fast the finished reply appears.
 
 The whole reply already exists and has passed the safety checks; this only decides how long each word
 waits before it is shown. There is no pretend thinking time: on a local model the real kind is

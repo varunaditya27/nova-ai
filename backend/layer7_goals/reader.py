@@ -26,34 +26,37 @@ SYSTEM = """You keep track of what one person is working toward. Read their mess
 {"about": "new", or the id of a known goal the message is about, or null,
  "title": for a new goal, two to six words starting with a verb,
  "progress": "forward", "setback", "done" (the whole goal is reached), "dropped" (they give it up), or null,
- "step": the id of a listed step they say they have now done, or null,
+ "step": the id of a listed step, only if they say that exact step is now done, or null,
  "why": why they want it, or null,
  "in_the_way": what makes it hard, or null,
  "helps": what they found works for them, or null,
  "deadline": "YYYY-MM-DD" if they give a day or month, or null, "deadline_words": how they said it, or null,
  "measure": the number they aim for, or null,
  "sure": 0 to 1}
-A goal takes weeks or months of effort. An errand, a wish for tonight, a feeling or a question is not one: "about" is null.
-Most messages have nothing to do with a goal: "about" is null. Only what this message says. Never guess a reason."""
+"about" is the id of a listed goal whenever the message is about it, also when it only says why they want it.
+It is "new" when they want or mean to do something that takes weeks or months and nothing on the list is about it.
+It is null for an errand, a wish for tonight, a feeling, a question, or anything else.
+Only what this message says. Never guess a reason."""
+_COOK, _BAND = "G1: Learn to cook (S1: Cook three dinners; S2: Cook for friends)", \
+    "G1: Get into a band (S1: Learn six songs; S2: Play an open mic)"
 _EXAMPLES = [
-    (
-        "Known goals: none\nMessage: I want to run a half marathon by march, mostly to prove to myself "
-        "I can stick to something",
-        {"about": "new", "title": "Run a half marathon", "why": "To prove to themself they can stick to something",
-         "deadline": "2027-03-31", "deadline_words": "by March", "measure": "21 km", "sure": 0.95},
-    ),
-    (
-        "Known goals: G1: Learn to cook (S1: Cook three dinners; S2: Cook for friends)\n"
-        "Message: skipped the cooking again, I get home at 9 and I'm wrecked",
-        {"about": "G1", "progress": "setback", "in_the_way": "Gets home at 9, worn out", "sure": 0.9},
-    ),
-    (
-        "Known goals: G1: Learn to cook (S1: Cook three dinners; S2: Cook for friends)\n"
-        "Message: had Asha and Dev over, made biryani for all of us!",
-        {"about": "G1", "progress": "forward", "step": "S2", "sure": 0.9},
-    ),
-    ("Known goals: G1: Learn to cook (S1: Cook three dinners)\nMessage: lunch at the mess was awful",
-     {"about": None, "sure": 0.9}),
+    ("none", "I want to run a half marathon by march, mostly to prove to myself I can stick to something",
+     {"about": "new", "title": "Run a half marathon", "why": "To prove to themself they can stick to something",
+      "deadline": "2027-03-31", "deadline_words": "by March", "measure": "21 km", "sure": 0.95}),
+    (_COOK, "skipped the cooking again, I get home at 9 and I'm wrecked",
+     {"about": "G1", "progress": "setback", "in_the_way": "Gets home at 9, worn out", "sure": 0.9}),
+    (_COOK, "had Asha and Dev over, made biryani for all of us!",
+     {"about": "G1", "progress": "forward", "step": "S2", "sure": 0.9}),
+    (_BAND, "practised with Dev today, way easier than alone",
+     {"about": "G1", "progress": "forward", "helps": "Practising with Dev", "sure": 0.9}),
+    (_BAND, "I want to play with other people, alone in my room it goes nowhere",
+     {"about": "G1", "why": "To play with other people instead of alone", "sure": 0.9}),
+    (_BAND, "I'm finally going to write that novel, before my thirtieth in november",
+     {"about": "new", "title": "Write a novel", "deadline": "2027-11-30",
+      "deadline_words": "before their thirtieth in November", "sure": 0.9}),
+    (_BAND, "the audition was a mess, my hands wouldn't stop shaking",
+     {"about": "G1", "progress": "setback", "in_the_way": "Nerves, shaking hands", "sure": 0.9}),
+    (_COOK, "lunch at the mess was awful", {"about": None, "sure": 0.9}),
 ]
 _KEYS = ("about", "title", "progress", "step", "why", "in_the_way", "helps", "deadline", "deadline_words", "measure", "sure")
 _PROGRESS = {"forward": GoalEventType.PROGRESS_POSITIVE, "setback": GoalEventType.PROGRESS_NEGATIVE,
@@ -82,8 +85,9 @@ def might_be_about_a_goal(message: str, known: Sequence[Goal], alike: Callable[[
 
 
 def examples() -> list[dict]:
-    return [turn for asked, answer in _EXAMPLES for turn in (
-        {"role": "user", "content": asked}, {"role": "assistant", "content": json.dumps({k: answer.get(k) for k in _KEYS})})]
+    return [turn for known, said, answer in _EXAMPLES for turn in (
+        {"role": "user", "content": f"Known goals: {known}\nMessage: {said}"},
+        {"role": "assistant", "content": json.dumps({k: answer.get(k) for k in _KEYS})})]
 
 
 def _listed(known: Sequence[Goal]) -> tuple[str, dict[str, Goal], dict[str, str]]:
@@ -133,9 +137,10 @@ def read_goal(message: str, known: Sequence[Goal], now: datetime, alike: Callabl
         if data.get("about") != "new" or not title or _number(data.get("sure")) < _SURE:
             return None
         goal = next((g for g in known if alike(title, g.title) >= same), None)
-    step = steps.get(str(data.get("step")))
+    progress = _PROGRESS.get(str(data.get("progress")))
+    step = steps.get(str(data.get("step"))) if progress is GoalEventType.PROGRESS_POSITIVE else None
     return Heard(
-        goal=goal, title=title or "", progress=_PROGRESS.get(str(data.get("progress"))),
+        goal=goal, title=title or "", progress=progress,
         step_id=step if goal and any(m.milestone_id == step for m in goal.milestones) else None,
         deadline=_deadline(data.get("deadline"), now), deadline_words=_text(data.get("deadline_words")),
         measure=_text(data.get("measure")), notes={kind: text for kind in NoteKind if (text := _text(data.get(kind.value)))})

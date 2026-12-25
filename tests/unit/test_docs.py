@@ -26,3 +26,13 @@ def test_links_between_documents_lead_somewhere():
     for page in [ROOT / "README.md", ROOT / "CLAUDE.md", *(ROOT / "docs").glob("*.md"), *(ROOT / "frontend").glob("*.md")]:
         for link in re.findall(r"\]\((?!http|#|mailto)([^)#\s]+)", page.read_text()):
             assert (page.parent / link).exists(), f"{page.name}: {link}"
+
+
+def test_files_the_documents_name_exist():
+    names = {f.name for d in ("api", "backend", "infra", "background", "evals", "migrations", "tests", "config", "scripts", "docs",
+                              "docker", "film", "frontend/app", "frontend/lib", "frontend/components", "frontend/e2e")
+             for f in (ROOT / d).rglob("*") if "node_modules" not in f.parts}
+    expected = {"local.yaml", "layer-N-architecture.md"}                  # one they may make, and a pattern
+    for page in [ROOT / "README.md", ROOT / "CLAUDE.md", *(ROOT / "docs").glob("*.md"), *(ROOT / "frontend").glob("*.md")]:
+        for path in re.findall(r"`([\w./\-]+\.(?:py|tsx?|css|ya?ml|sh|svg))`", page.read_text()):
+            assert path.rsplit("/", 1)[-1] in names | expected, f"{page.name}: {path}"

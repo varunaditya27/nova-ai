@@ -35,7 +35,7 @@ one Playwright expects, set `PW_CHROMIUM=/path/to/chromium`.
 | `app/` | One folder per route. `globals.css` holds the four light themes (dawn, day, dusk, night) as tokens, plus the fold, ruler and handwriting utilities. |
 | `components/ui` | The design system: `Page`, `Sheet`, `Tabs`, `Button`, `States` (empty, loading, trouble), `Mark` (the stamp and its moods). |
 | `components/brand` | Shared brand layer mounted by the shell: pointer (`app/pointer.css`), smooth scroll, margin notes (`Margin`), grain, motion helpers. |
-| `components/shell`, `talk`, `memory`, `story`, `errands`, `goals`, `welcome` | Feature components. |
-| `lib/` | API client and types, TanStack hooks, `voice.ts` (every line Nova says), `companion/` (mood, pointer lean), `cursor/` (pure cursor logic) and the plain-language mapping tables (`people.ts`, `goals.ts`, `care.ts`, `upkeep.ts`, `errands.ts`, `style.ts`, `time.ts`), each with a vitest file. |
+| `components/shell`, `talk`, `memory`, `people`, `story`, `errands`, `privacy`, `welcome` | Feature components. |
+| `lib/` | API client and types, TanStack hooks, `voice.ts` (every line Nova says), `companion/` (mood, pointer lean), `cursor/` (pure cursor logic) and the plain-language mapping tables (`people.ts`, `goals.ts`, `care.ts`, `upkeep.ts`, `errands.ts`, `story.ts`, `style.ts`, `time.ts`), most with a vitest file. |
 | `e2e/` | Playwright specs: talking, memory, what is yours, pages, navigation, accessibility in four lights, welcome, cursor, character. |
 | `public/film/` | The rendered Growth frames for `/welcome`; source and render script in [`../film`](../film). |

@@ -21,11 +21,19 @@ def closeness(goal: Goal, message: str, alike: Callable[[str, str], float]) -> f
     return max(alike(message, name) for name in names)
 
 
+def heard_about(goal: Goal, message: str, heard: Optional[GoalEventType],
+                alike: Callable[[str, str], float]) -> Optional[GoalEventType]:
+    """"I finished the resume" is the end of a step, not of "Get an internship"."""
+    if heard is _Kind.COMPLETED and closeness(goal, message, alike) > alike(message, goal.title):
+        return _Kind.PROGRESS_POSITIVE
+    return heard
+
+
 def by_relevance(goals: Iterable[Goal], message: str, now: datetime, alike: Callable[[str, str], float]) -> list[Goal]:
     """The ones this message is likeliest about first, then the latest."""
     def score(goal: Goal) -> float:
         days = (now - goal.last_mentioned_at).days if goal.last_mentioned_at else 365
-        return 2 * alike(message, goal.title) + math.exp(-_FORGETS * days)
+        return 2 * closeness(goal, message, alike) + math.exp(-_FORGETS * days)
     return sorted(goals, key=score, reverse=True)
 
 

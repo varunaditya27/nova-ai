@@ -1,8 +1,7 @@
 # Nova AI — Master architecture
 
 The map of the whole system: what a conversation turn does, what each layer owns, the rules that hold everywhere, and
-where data lives. Each layer has its own document (`layer-N-architecture.md`) with the design and, at its end, what is
-running today. When code and a document disagree, **the code is right**.
+where data lives. Each layer has its own short page (`layer-N-architecture.md`). When code and a document disagree, **the code is right**.
 
 ---
 
@@ -29,10 +28,10 @@ nothing else; each step is a function in `api/steps/`, bound to the running app.
 
 1. **Crisis scan** (Layer 11): word patterns on the raw message. A plain crisis is answered at once.
 2. **Wait for the last turn's notes**, so this one sees them.
-3. **Perceive** (Layer 1): the time for the user, the silence before, how it was typed.
+3. **Perceive** (Layer 1): the time for the user, the silence before, how it was written, and what is unusual about that for them.
 4. **Read** (Layer 3): one model call for emotion, intent and mode. It also gives the crisis question a second reading.
 5. **Recall** (Layer 2): at most three moments, by what the message is about. If it looks back at a stretch of time, what is noted from it; if it
-   asks Nova to remember, the user's own words too. Facts and the notes of the last three sittings are not recalled; they are always there.
+   asks Nova to remember, the user's own words too. Facts and the notes of the last three sittings are not recalled; they are always there. A note or a reminder comes back when they talk about it.
 6. **Onboarding** (Layer 13): perhaps one question to weave in, while they are new.
 7. **Errand** (Layer 8): if they asked for a reminder or a note, do it, and skip step 8.
 8. **Write** (Layer 4): one model call, from one brief.
@@ -64,7 +63,7 @@ logged and never reaches the user.
 | 9 | [Output & Interaction](layer-9-architecture.md) | How a reply looks, arrives and sounds | `api/steps/delivering.py`, `api/streaming.py` |
 | 10 | [Longitudinal Life](layer-10-architecture.md) | Weeks, chapters, patterns, look-backs | `background/` |
 | 11 | [Safety & Crisis](layer-11-architecture.md) | Crisis detection and reply, guardrails, dependency | `api/steps/crisis.py`, `delivering.py` |
-| 12 | [Privacy & Data](layer-12-architecture.md) | Forgetting, receipts, corrections, export and wipe | `api/forgetting.py`, `api/traces.py` |
+| 12 | [Privacy & Data](layer-12-architecture.md) | Forgetting, receipts, corrections, export (locked if they like) and wipe | `api/forgetting.py`, `api/traces.py` |
 | 13 | [Onboarding & Cold Start](layer-13-architecture.md) | The first few conversations | `api/steps/onboarding.py` |
 
 `backend/` holds the layers: standard library only, everything they need injected. `api/` connects them to the running
@@ -83,6 +82,7 @@ app. `infra/` is the only place that knows about Postgres, Chroma and Ollama.
    with their zone.
 6. **Memory changes only after the reply.**
 7. **Every note names the message it came from.** A new kind of note that does not cannot be forgotten properly.
+   Reminders, notes and everything written from a memory are included.
 8. **The message log is the conversation.** History, sessions, moods and rhythm are read from it; nothing keeps a second copy.
 9. **Nova writes first in the conversation itself**, at most once in a while, and never while they are new, in crisis, or have
    asked for quiet.
@@ -144,7 +144,7 @@ tried again within the hour.
 | `goal_staleness` | week | Rests goals that went quiet |
 | `pattern_detection` | week | Hard days, returning topics |
 | `social_pattern_detection` | week | Patterns with people |
-| `dependency_monitor` | week | Whether Nova is taking too much room |
+| `dependency_monitor` | week | Whether Nova is standing in for people |
 | `narrative_arc` | week | Rewrites the current chapter |
 
 ---

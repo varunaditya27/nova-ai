@@ -708,8 +708,6 @@ Fields marked * must be sent.
 | Field | Type |
 |---|---|
 | `transcript` | string |
-| `confidence` | number |
-| `language` | string or null |
 
 ### VoiceRequest
 
@@ -717,7 +715,6 @@ Fields marked * must be sent.
 |---|---|
 | `text`* | string |
 | `conversation_mode` | string |
-| `voice_id` | string or null |
 
 ### WipeIn
 

@@ -1,4 +1,4 @@
-"""SC-6 — the Reply Writer: one model call, then a deterministic polish (architecture doc §8).
+"""SC-6 — the Reply Writer: one model call, then a deterministic polish.
 
 Replaces the draft-then-refine pair (Agents 4a/4b). On the 7B model that ships, the second pass
 halved the speed and made replies worse: it dropped facts, re-inserted them as "To be clear: ...",

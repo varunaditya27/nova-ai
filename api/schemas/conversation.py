@@ -67,10 +67,7 @@ class MilestoneIn(BaseModel):
 class VoiceRequest(BaseModel):
     text: str
     conversation_mode: str = "casual"       # the mode /chat returned; mapped to Layer-9 prosody
-    voice_id: str | None = None
 
 
 class TranscribeOut(BaseModel):
     transcript: str
-    confidence: float = 0.0
-    language: Optional[str] = None

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 216" width="980" height="216" role="img" aria-label="Asked to forget a message or a memory, Nova follows it to every note taken from it, unwrites what was written about it, and hands back a signed receipt that does not say what it was." font-family="ui-monospace, 'IBM Plex Mono', Menlo, monospace" font-size="12">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#1a1a1a"/></marker>
+<marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#800000"/></marker>
+<marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#006680"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#006600"/></marker>
+<marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#b45309"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="979" height="215" fill="#faf7f5" stroke="#d9d0c8"/>
+<text x="22" y="28" font-size="11" fill="#1a1a1a" font-weight="700">FORGETTING, EVERYWHERE</text>
+<rect x="22" y="90" width="160" height="56" fill="#800000" stroke="#800000" stroke-width="1.3"/>
+<text x="102.0" y="122.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#faf7f5">“Forget this”</text>
+<rect x="232" y="90" width="170" height="56" fill="#f0ebe8" stroke="#1a1a1a" stroke-width="1.3"/>
+<text x="317.0" y="115.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#1a1a1a">Follow the source</text>
+<text x="317.0" y="131.5" text-anchor="middle" font-size="10.5" fill="#5a524b">every note names it</text>
+<path d="M182 118.0 L230 118.0" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="452" y="40" width="240" height="156" fill="#f6e6e6" stroke="#800000" stroke-width="1.3"/>
+<text x="572.0" y="87.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#800000">Gone</text>
+<text x="572.0" y="103.5" text-anchor="middle" font-size="10.5" fill="#5a524b">facts, moments, situations</text>
+<text x="572.0" y="116.5" text-anchor="middle" font-size="10.5" fill="#5a524b">people and what happened</text>
+<text x="572.0" y="129.5" text-anchor="middle" font-size="10.5" fill="#5a524b">goals, threads, reminders</text>
+<text x="572.0" y="142.5" text-anchor="middle" font-size="10.5" fill="#5a524b">messages she sent about it</text>
+<text x="572.0" y="155.5" text-anchor="middle" font-size="10.5" fill="#5a524b">the words themselves</text>
+<path d="M402 118.0 L450 118.0" fill="none" stroke="#800000" stroke-width="1.5" marker-end="url(#m)"/>
+<rect x="742" y="40" width="216" height="70" fill="#f5e8d2" stroke="#1a1a1a" stroke-width="1.3"/>
+<text x="850.0" y="65.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#1a1a1a">Written again</text>
+<text x="850.0" y="81.5" text-anchor="middle" font-size="10.5" fill="#5a524b">weeks, chapters, look-backs</text>
+<text x="850.0" y="94.5" text-anchor="middle" font-size="10.5" fill="#5a524b">without it</text>
+<path d="M692 75 L740 75" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="742" y="130" width="216" height="66" fill="#e3eff2" stroke="#006680" stroke-width="1.3"/>
+<text x="850.0" y="153.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#006680">A signed receipt</text>
+<text x="850.0" y="169.5" text-anchor="middle" font-size="10.5" fill="#5a524b">that it happened, and when</text>
+<text x="850.0" y="182.5" text-anchor="middle" font-size="10.5" fill="#5a524b">never what it was</text>
+<path d="M692 163 L740 163" fill="none" stroke="#006680" stroke-width="1.5" marker-end="url(#t)"/>
+</svg>

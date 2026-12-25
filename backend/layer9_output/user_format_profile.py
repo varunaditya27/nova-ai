@@ -1,4 +1,4 @@
-"""SC-4 — User Format Profile: how they like replies to look, learned (doc §6).
+"""SC-4 — User Format Profile: how they like replies to look, learned.
 
 Two kinds of evidence: what they ask for ("keep it short"), which sticks, and habits (their own emoji),
 which move slowly. A remark only counts when it is about Nova's replies: "I made a shopping list" is

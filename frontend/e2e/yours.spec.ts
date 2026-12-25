@@ -33,9 +33,33 @@ test("notes and reminders can be kept by hand", async ({ page }) => {
   await expect(notes.getByText("lab manual is with Kiran")).toBeVisible();
 });
 
+test("a goal knows why, what gets in the way, and what helps", async ({ page }) => {
+  await page.goto("/goals");
+  await page.getByRole("link", { name: /Get an internship this year/ }).click();
+  await expect(page.getByText("To find out if you are any good at this")).toBeVisible();
+  await expect(page.getByText("Freezes on graph questions")).toBeVisible();
+  await page.getByRole("button", { name: "Set it aside" }).click();
+  await page.getByRole("link", { name: "All goals" }).click();
+  await page.getByRole("tab", { name: "Set aside" }).click();
+  await page.getByRole("link", { name: /Get an internship this year/ }).click();
+  await page.getByRole("button", { name: "Pick it back up" }).click();
+  await expect(page.getByText(/In progress/).first()).toBeVisible();
+});
+
+test("a memory can be given a day to be forgotten", async ({ page }) => {
+  await page.goto("/memory");
+  await page.getByRole("tab", { name: /happened/i }).click();
+  await page.locator("main li button").first().click();
+  await page.getByRole("button", { name: "Forget this later" }).click();
+  await page.getByLabel("The day I should forget it").fill("2027-06-01");
+  await page.getByRole("button", { name: "Forget it then" }).click();
+  await expect(page.getByText(/I’ll forget it on .*2027/).first()).toBeVisible();
+});
+
 test("the story has chapters, weeks and look-backs", async ({ page }) => {
   await page.goto("/story");
   await expect(page.getByRole("heading", { name: "The year of the offer" }).first()).toBeVisible();
+  await expect(page.getByText("What I remember from it").first()).toBeVisible();
   await page.getByRole("tab", { name: "Weeks" }).click();
   await expect(page.getByText(/conversations?$/).first()).toBeVisible();
   await page.getByRole("tab", { name: "Looking back" }).click();
@@ -79,6 +103,8 @@ test("everything can be taken away, erased, and brought back", async ({ page }) 
   const copy = readFileSync(await download.path());
   expect(copy.toString()).toContain("GOT THE OFFER");
 
+  const locked = await page.request.post(`${API}/export`, { data: { passphrase: "rain on a tin roof" } });
+
   await page.getByRole("button", { name: "Erase everything…" }).click();
   const erase = page.getByRole("button", { name: "Erase it all" });
   await expect(erase).toBeDisabled();
@@ -89,7 +115,14 @@ test("everything can be taken away, erased, and brought back", async ({ page }) 
   await expect(page.getByText("Nobody here yet.")).toBeVisible();
 
   await page.goto("/privacy");
-  await page.getByLabel("A copy of Nova’s memory").setInputFiles({ name: "nova.json", mimeType: "application/json", buffer: copy });
+  await page
+    .getByLabel("A copy of Nova’s memory")
+    .setInputFiles({ name: "nova.json", mimeType: "application/json", buffer: await locked.body() });
+  await page.getByLabel(/This copy is locked/).fill("not the passphrase");
+  await page.getByRole("button", { name: "Open it" }).click();
+  await expect(page.getByText("That isn’t the passphrase.")).toBeVisible();
+  await page.getByLabel(/This copy is locked/).fill("rain on a tin roof");
+  await page.getByRole("button", { name: "Open it" }).click();
   await expect(page.getByText("Everything’s back.")).toBeVisible();
   await page.goto("/people");
   await expect(page.getByRole("link", { name: /Priya|Amma/ }).first()).toBeVisible();

@@ -1,4 +1,4 @@
-"""SC-2 — when they stop being new (doc §5): once Nova knows the basics, or after enough sittings."""
+"""SC-2 — when they stop being new: once Nova knows the basics, or after enough sittings."""
 
 from __future__ import annotations
 

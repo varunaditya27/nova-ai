@@ -3,10 +3,8 @@ from __future__ import annotations
 
 import ollama
 
-from infra.llm.base_client import LLMClient
 
-
-class OllamaClient(LLMClient):
+class OllamaClient:
     def __init__(self, model: str, base_url: str, *,
                  temperature: float | None = None, max_tokens: int | None = None,
                  timeout: float | None = None, context_tokens: int | None = None):
@@ -15,6 +13,10 @@ class OllamaClient(LLMClient):
         self._max_tokens = max_tokens
         self._context_tokens = context_tokens
         self._client = ollama.Client(host=base_url, timeout=timeout)
+
+    @property
+    def model(self) -> str:
+        return self._model
 
     def _options(self, temperature, max_tokens) -> dict:
         options = {
@@ -26,15 +28,19 @@ class OllamaClient(LLMClient):
         }
         return {k: v for k, v in options.items() if v is not None}
 
-    def complete(self, prompt, *, system=None, history=None, temperature=None, max_tokens=None,
-                 json_mode=False) -> str:
+    def complete(self, prompt: str, *, system: str | None = None, history: list[dict] | None = None,
+                 temperature: float | None = None, max_tokens: int | None = None, json_mode: bool = False) -> str:
+        """One reply. ``history``: earlier turns as ``{"role", "content"}``. ``json_mode``: the reply is a JSON object."""
+        head = [{"role": "system", "content": system}] if system else []
+        messages = [*head, *(history or []), {"role": "user", "content": prompt}]
         extra = {"format": "json"} if json_mode else {}
         resp = self._client.chat(
-            model=self._model, messages=self._messages(prompt, system, history), think=False,
+            model=self._model, messages=messages, think=False,
             options=self._options(temperature, max_tokens), **extra)
         return resp["message"]["content"]
 
     def trouble(self) -> str | None:
+        """Why this model can't answer: ``unreachable``, ``missing``, or None when it can."""
         try:
             pulled = {m.model for m in self._client.list().models}
         except Exception:                  # refused, timed out, not Ollama: the user's answer is the same

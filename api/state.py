@@ -10,7 +10,6 @@ from typing import Optional
 
 from api import writers
 from api.app_state import AppState
-from api.backends import build_stt_backend, build_voice_backend
 from api.post_turn import PostTurnRunner
 from api.steps import build_steps
 from api.steps.tools import build_tools
@@ -19,6 +18,7 @@ from backend.pipeline import ConversationOrchestrator
 from config import load_config
 from infra.db import make_engine, make_session_factory
 from infra.db.migrate import migrate
+from infra.speech import Listener, Speaker
 
 logger = logging.getLogger("nova.api")
 
@@ -48,7 +48,7 @@ def build_app_state(config: Optional[dict] = None, *, llm_clients=None, engine=N
                    session_factory=make_session_factory(engine),
                    vector_store=vector_store or connect_vector_store(config),
                    default_user_id=config["system"]["default_user_id"],
-                   voice_backend=build_voice_backend(config), stt_backend=build_stt_backend(config))
+                   speaker=Speaker(**config["tts"]), listener=Listener(**config["stt"]))
     if not app.memories.identity_beliefs():
         for belief in default_identity_beliefs():
             app.memories.save_identity(belief)

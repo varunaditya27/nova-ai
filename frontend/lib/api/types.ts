@@ -335,11 +335,7 @@ export type SessionOut = {
 };
 
 /** POST /voice/transcribe — a dictated utterance transcribed locally. */
-export type TranscribeOut = {
-  transcript: string;
-  confidence: number;
-  language: string | null;
-};
+export type TranscribeOut = { transcript: string };
 
 /** A thrown API error carrying the HTTP status and backend `detail`. */
 export class ApiError extends Error {

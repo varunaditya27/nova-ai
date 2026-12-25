@@ -1,4 +1,4 @@
-"""The Memory Arbiter — which moments come to mind (architecture doc §8, §11).
+"""The Memory Arbiter — which moments come to mind.
 
 What the message is about decides. Mood, how strong the memory still is and how much it mattered only
 settle near-ties. (They used to be 60% of the score. On a year of memories the right one came first for 16
@@ -17,7 +17,7 @@ from datetime import datetime
 from .embedding import cosine_similarity
 from .schemas import EmotionVector, EpisodicMemory, ScoredMemory
 
-MAX_RECALL = 3               # more than this feels like being watched (§8.6)
+MAX_RECALL = 3               # more than this feels like being watched
 _MARGIN = 0.12               # a memory this much further off than the best one is about something else
 _FADED = 0.05                # what has faded needs a slightly plainer cue
 _MOOD, _STRENGTH, _WEIGHT = 0.06, 0.03, 0.03

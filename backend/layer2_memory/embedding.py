@@ -1,4 +1,4 @@
-"""Embedding utilities for Layer 2 (architecture doc §4.4, §8.2, §17.1).
+"""Embedding utilities for Layer 2.
 
 Production uses the Ollama ``nomic-embed-text`` embedder and ChromaDB for the vector index
 (``infra/vector_store/``). ``DeterministicEmbedder`` is the offline stand-in tests use.

@@ -1,4 +1,4 @@
-"""SC-1 — which tool, if any, a message asks for (architecture doc §5).
+"""SC-1 — which tool, if any, a message asks for.
 
 A tool fires only on a *request addressed to Nova* — an imperative or a "can you …" opener — never on
 a bare keyword: "my meeting stresses me out" or "that song reminded me of my dad" are conversation,

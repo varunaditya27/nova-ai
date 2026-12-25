@@ -207,9 +207,9 @@ cd frontend && npm run build && npm run test:e2e       # journeys and accessibil
 Start with [`docs/README.md`](docs/README.md), which lists every document, the layer names and the writing style.
 
 - [`docs/NOVA_AI_MASTER_ARCHITECTURE.md`](docs/NOVA_AI_MASTER_ARCHITECTURE.md): the canonical map. Read first.
-- `docs/layer-N-architecture.md`: one design per layer, each ending in what runs today and a decision log.
+- `docs/layer-N-architecture.md`: one short page per layer: what it does, where it runs, and why.
 - [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md): every endpoint and schema.
-- [`docs/PENDING_WORK.md`](docs/PENDING_WORK.md): what is still open. [`docs/POLISH_BACKLOG.md`](docs/POLISH_BACKLOG.md): the log of what was found and fixed.
+- [`docs/PENDING_WORK.md`](docs/PENDING_WORK.md): what is still open. [`docs/POLISH_BACKLOG.md`](docs/POLISH_BACKLOG.md): what was found and fixed.
 - [`CLAUDE.md`](CLAUDE.md): the working agreement for contributors and coding agents.
 
 When code and a document disagree, the code wins; then the document gets fixed.

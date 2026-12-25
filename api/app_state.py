@@ -35,8 +35,8 @@ class AppState:
     clock: Clock = None
     embedder: CachedEmbedder = None
     tools: Any = None
-    voice_backend: Any = None
-    stt_backend: Any = None
+    speaker: Any = None
+    listener: Any = None
     post_turn: Any = None
     orchestrator: Any = None
     turn_lock: threading.Lock = field(default_factory=threading.Lock)   # one conversation, one turn at a time

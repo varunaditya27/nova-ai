@@ -4,9 +4,8 @@ system:
   chroma_host: ${CHROMA_HOST:-chroma}
   chroma_port: ${CHROMA_PORT:-8000}
   default_user_id: ${NOVA_USER_ID:-local-user}
-  debug_mode: false
-  session_gap_minutes: 30      # silence that ends a session (api/session_resolver.py) — drives stage + cold-start
-  post_turn_background: true   # defer the LLM-heavy post-turn writers off the response path (api/post_turn.py)
+  session_gap_minutes: 30      # silence that ends a sitting (api/session_resolver.py)
+  post_turn_background: true   # take notes behind the reply, not before it (api/post_turn.py)
   # Where the user lives. Everything the user experiences as "today", "tonight" or "this week"
   # (greeting, date in the prompt, quiet hours, calendar, weekly summary) is computed here.
   timezone: ${NOVA_TIMEZONE:-Asia/Kolkata}
@@ -14,8 +13,6 @@ system:
   data_dir: ${NOVA_DATA_DIR:-nova-data}
 
 api:
-  host: ${API_HOST:-0.0.0.0}
-  port: 8000
   # The browser only ever talks to the web app, which forwards /api to this server.
   allowed_hosts: ["localhost", "127.0.0.1", "backend", "testserver"]
   allowed_origins: ["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:3001",
@@ -26,23 +23,19 @@ api:
 # a second one would be swapped in and out of memory on every turn.
 llm:
   system1:
-    provider: ollama
     model: ${NOVA_MAIN_MODEL:-qwen2.5:7b}
     temperature: 0.0
     max_tokens: 700
   system2:
-    provider: ollama
     model: ${NOVA_MAIN_MODEL:-qwen2.5:7b}
     temperature: 0.6
     max_tokens: 900
   embeddings:
-    provider: ollama
     model: nomic-embed-text
-  providers:
-    ollama:
-      base_url: ${OLLAMA_BASE_URL:-http://ollama:11434}
-      context_tokens: 8192      # Ollama's default window silently cuts the start of a long prompt
-      timeout_seconds: 120      # a hung model must fail the call (every caller degrades), not pin a worker thread
+  ollama:
+    base_url: ${OLLAMA_BASE_URL:-http://ollama:11434}
+    context_tokens: 8192      # Ollama's default window silently cuts the start of a long prompt
+    timeout_seconds: 120      # a hung model must fail the call (every caller degrades), not pin a worker thread
 
 memory:
   recall_min_semantic: 0.55        # cosine floor for recall; tuned against nomic-embed-text

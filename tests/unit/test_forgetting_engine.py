@@ -1,4 +1,4 @@
-"""Tests for SC-7 Forgetting & Consolidation Engine (architecture doc §9)."""
+"""Tests for SC-7 Forgetting & Consolidation Engine."""
 
 from datetime import datetime
 from uuid import uuid4
@@ -18,7 +18,7 @@ def _ep(text="exam anxiety", **kw):
     return EpisodicMemory(**base)
 
 
-# ── Trigger conditions (§9.2) ────────────────────────────────────────────────
+# ── Trigger conditions ────────────────────────────────────────────────
 
 
 
@@ -27,7 +27,7 @@ def _ep(text="exam anxiety", **kw):
 
 
 
-# ── Decay sweep (§9.3) ───────────────────────────────────────────────────────
+# ── Decay sweep ───────────────────────────────────────────────────────
 
 
 
@@ -40,7 +40,7 @@ def _ep(text="exam anxiety", **kw):
 
 
 
-# ── Cluster detection (§9.4) ─────────────────────────────────────────────────
+# ── Cluster detection ─────────────────────────────────────────────────
 def test_cluster_detection_groups_similar_and_requires_three():
     a, b, c = _ep("exam anxiety"), _ep("exam anxiety"), _ep("exam anxiety")
     odd = _ep("favorite pizza topping")
@@ -55,4 +55,4 @@ def test_cluster_detection_ignores_small_groups():
     assert clusters == []
 
 
-# ── Semantic extraction (§9.5) ───────────────────────────────────────────────
+# ── Semantic extraction ───────────────────────────────────────────────

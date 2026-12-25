@@ -1,4 +1,4 @@
-"""UserFormatProfile — how they like replies to look (doc §6)."""
+"""Schemas for Layer 9: how they like replies to look."""
 
 from __future__ import annotations
 

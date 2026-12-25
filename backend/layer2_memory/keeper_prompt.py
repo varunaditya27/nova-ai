@@ -1,4 +1,4 @@
-"""What the Keeper is asked (architecture doc §12): the instruction, worked examples and prompt."""
+"""What the Keeper is asked: the instruction, worked examples and prompt."""
 
 from __future__ import annotations
 

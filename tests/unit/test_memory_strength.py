@@ -1,4 +1,4 @@
-"""Tests for the Memory Strength decay model (architecture doc §8.3)."""
+"""Tests for the Memory Strength decay model."""
 
 import math
 

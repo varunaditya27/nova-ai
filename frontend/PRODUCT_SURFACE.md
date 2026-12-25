@@ -28,13 +28,13 @@ tables in `lib/*.ts`, each tested).
 | `/today` | What is on Nova's mind, what is coming up | `GET /home`, `/proactive`, `/goals`, `/people`, `/tools/records/reminders` |
 | `/story` | Chapters, weeks, days, firsts, looking back | `GET /longitudinal/*`, `/calendar`, `/museum` |
 | `/keepsakes` | Moments that mattered, saved messages | `GET /milestones`, `/bookmarks` |
-| `/memory` | What Nova knows, and things that happened. Correct, tell, keep for good, forget with a receipt | `/knowledge/*`, `/memory/*` |
+| `/memory` | What Nova knows and what used to be so, what she has noticed, and things that happened. Correct, tell, keep for good, let fade, forget now or on a day, with a receipt | `/knowledge/*`, `/memory/*` |
 | `/people`, `/people/[id]` | The people in your life; put one right, or forget them | `/people/*` |
-| `/goals`, `/goals/[id]` | Goals, steps, habits | `/goals/*` |
-| `/errands` | Reminders and notes, by hand; what Nova did, and undo | `/tools/*` |
-| `/us` | How well Nova knows you, how you like to talk | `GET /relationship`, `/onboarding`, `/sessions` |
+| `/goals`, `/goals/[id]` | Goals, steps and habits; why you want it, what gets in the way, what helps; what you set aside | `/goals/*` |
+| `/errands` | Reminders and notes, by hand; what Nova did and when, and undo | `/tools/*` |
+| `/us` | How well Nova knows you, how you like to talk | `GET /relationship`, `/sessions` |
 | `/care` | Times Nova checked in on you, and who to call | `GET /safety/events` |
-| `/privacy` | Nothing altered; check a receipt; when Nova may write first; take it all away, bring it back, erase it | `/memory/integrity`, `/memory/receipt`, `/settings`, `/export`, `/import`, `/wipe` |
+| `/privacy` | Nothing altered; check a receipt; when Nova may write first; take it all away, locked if you like, bring it back, erase it | `/memory/integrity`, `/memory/receipt`, `/settings`, `/export`, `/import`, `/wipe` |
 | `/upkeep` | What Nova does by herself, when it last ran, do it now | `/admin/jobs` |
 
 There is no sign-in. The Next server passes `/api/*` on, streams included, and refuses other sites (`lib/api/door.ts`).

@@ -1,4 +1,4 @@
-"""SC-1 — the few things worth asking someone new (doc §4).
+"""SC-1 — the few things worth asking someone new.
 
 Never a form. A question is offered only when what they just said opens the door to it, at most one a
 sitting, never twice, and never about something Nova already knows."""

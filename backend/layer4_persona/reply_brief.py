@@ -1,4 +1,4 @@
-"""SC-5 — the Reply Brief: everything one reply needs to know, as plain language (doc §7).
+"""SC-5 — the Reply Brief: everything one reply needs to know, as plain language.
 
 Every upstream layer contributes a line or two; ``build_system_prompt`` lays them out in a fixed
 order. No scores and no ISO timestamps ever reach the model: by the time something is in the brief

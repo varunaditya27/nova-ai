@@ -1,4 +1,4 @@
-"""The Keeper on the live path (Layer 2 §12): read the turn once, put each note where it belongs."""
+"""The Keeper on the live path: read the turn once, put each note where it belongs."""
 from __future__ import annotations
 
 import logging

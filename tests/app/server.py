@@ -66,7 +66,8 @@ HISTORY = [
      "Tell her about the offer first, and the moving part over tea. How do you think she'll take it?", {},
      {"people": [{"name": "Amma", "relationship": "family", "note": "Hearing about the offer"}]}),
 ]
-GOAL = {"about": "new", "title": "Get an internship this year", "why": "To find out if she is any good at this", "sure": 0.95}
+GOAL = {"about": "new", "title": "Get an internship this year", "why": "To find out if they are any good at this",
+        "in_the_way": "Freezes on graph questions", "helps": "Explaining it to Priya first", "sure": 0.95}
 JOURNAL = {
     "title": "The year of the offer", "summary": "You began this one tired, in the third year, not sure if it was the work or "
     "something else. Then Priya's move, the fights with Rohan over the project, and the interview you were "

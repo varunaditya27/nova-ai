@@ -1,4 +1,4 @@
-"""The Keeper — what a turn leaves behind (architecture doc §12).
+"""The Keeper — what a turn leaves behind.
 
 One post-turn model call reads the exchange next to what is already known and returns everything
 worth keeping: new facts, facts that changed, people, ongoing situations that began or ended, open

@@ -14,11 +14,11 @@ from uuid import UUID
 from . import memory_strength as ms
 from .schemas import EpisodicCluster, EpisodicMemory, SemanticMemory
 
-# Run clustering after this many new episodes, or this long after the last run (§9.2).
+# Run clustering after this many new episodes, or this long after the last run.
 EPISODE_COUNT_TRIGGER = 50
 CALENDAR_DAYS_TRIGGER = 14
 
-# Clustering parameters (§9.4).
+# Clustering parameters.
 CLUSTER_SIMILARITY_THRESHOLD = 0.85
 CLUSTER_MIN_MEMBERS = 3
 CLUSTER_MAX_EPISODES = 400            # most recent first; keeps the pairwise pass bounded
@@ -32,13 +32,13 @@ Generalizer = Callable[[list[str]], str]
 
 
 def should_trigger_fce(new_episodes: int, days_since: float) -> bool:
-    """Whether to look for patterns, given activity since the last run (§9.2)."""
+    """Whether to look for patterns, given activity since the last run."""
     return new_episodes >= CLUSTER_MIN_MEMBERS and (
         new_episodes >= EPISODE_COUNT_TRIGGER or days_since >= CALENDAR_DAYS_TRIGGER)
 
 
 def decay_sweep(episodes: list[EpisodicMemory], now: datetime, today: date) -> list[EpisodicMemory]:
-    """Let strengths fade (§9.3). Mutates and returns only the episodes that need saving."""
+    """Let strengths fade. Mutates and returns only the episodes that need saving."""
     changed = []
     for ep in episodes:
         if ep.is_deleted or ep.is_archived:
@@ -67,7 +67,7 @@ def cluster_detection(
     threshold: float = CLUSTER_SIMILARITY_THRESHOLD,
     min_members: int = CLUSTER_MIN_MEMBERS,
 ) -> list[EpisodicCluster]:
-    """Greedy complete-linkage clustering over embeddings (§9.4).
+    """Greedy complete-linkage clustering over embeddings.
 
     An episode joins the first cluster whose *every* member it resembles, so a chain of loosely
     related episodes cannot merge. One pass over the newest ``CLUSTER_MAX_EPISODES``: O(n²) dot
@@ -95,7 +95,7 @@ def extract_semantic_memory(
     embed_fn: Callable[[str], list[float]],
     now: datetime,
 ) -> SemanticMemory:
-    """Compress a cluster into one stable semantic memory and archive its members (§9.5). The fact
+    """Compress a cluster into one stable semantic memory and archive its members. The fact
     carries an embedding (without one it can never be recalled) and its members' source messages
     (so forgetting it reaches the transcript)."""
     summaries = [e.summary for e in cluster.members]

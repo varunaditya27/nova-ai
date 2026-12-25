@@ -1,4 +1,4 @@
-"""SC-4 — Persona Drift Detector (architecture doc §6, §11).
+"""SC-4 — Persona Drift Detector.
 
 Reads the user's message for the two kinds of pressure that pull a companion off its character and
 answers with plain-language guidance for the reply:

@@ -424,11 +424,10 @@ export const chatStreamRequest = (outgoing: Outgoing): RequestInit => jsonPost(o
 export async function postVoice(
   text: string,
   conversationMode = "casual",
-  voiceId?: string,
 ): Promise<Blob> {
   const res = await fetch(
     `${BASE}/voice`,
-    jsonPost({ text, conversation_mode: conversationMode, voice_id: voiceId }),
+    jsonPost({ text, conversation_mode: conversationMode }),
   );
   if (!res.ok)
     throw new ApiError(res.status, `voice unavailable (${res.status})`);
