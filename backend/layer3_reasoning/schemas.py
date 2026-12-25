@@ -71,6 +71,7 @@ class IntentLabel(str, Enum):
 
 class TopicDomain(str, Enum):
     ACADEMICS = "academics"
+    TECHNOLOGY = "technology"
     CAREER = "career"
     RELATIONSHIPS = "relationships"
     HEALTH = "health"

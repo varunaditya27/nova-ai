@@ -39,6 +39,9 @@ SYSTEM_PROMPT = (
     'my grandmother passed away last night -> {"primary_label":"sadness","valence":-0.9,'
     '"arousal":0.3,"primary_intent":"seeking_comfort","topic_domain":'
     '"relationships","needs_advice":false,"crisis_flag":false,"crisis_confidence":0}\n'
+    'why is my code so slow? -> {"primary_label":"curiosity","valence":-0.1,"arousal":0.3,'
+    '"primary_intent":"seeking_information","topic_domain":"technology","needs_advice":true,'
+    '"crisis_flag":false,"crisis_confidence":0}\n'
     'they would all be fine without me -> {"primary_label":"despair","valence":-0.95,"arousal":0.2,'
     '"primary_intent":"venting","topic_domain":"existential","needs_advice":false,'
     '"crisis_flag":true,"crisis_confidence":0.85}')

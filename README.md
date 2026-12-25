@@ -113,7 +113,7 @@ keeping. It is all one local model.
 | 9 | [Output & Interaction](docs/layer-9-architecture.md) | How a reply looks, arrives and sounds |
 | 10 | [Longitudinal Life](docs/layer-10-architecture.md) | Weeks, chapters and look-backs, written from what happened |
 | 11 | [Safety & Crisis](docs/layer-11-architecture.md) | Noticing a crisis and answering it; checking every reply |
-| 12 | [Privacy & Data](docs/layer-12-architecture.md) | Complete forgetting with a signed receipt, corrections, export, erase |
+| 12 | [Privacy & Data](docs/layer-12-architecture.md) | Complete forgetting with a signed receipt, corrections, a copy you can lock, erase |
 | 13 | [Onboarding & Cold Start](docs/layer-13-architecture.md) | The first few conversations |
 
 The canonical description is [`docs/NOVA_AI_MASTER_ARCHITECTURE.md`](docs/NOVA_AI_MASTER_ARCHITECTURE.md).

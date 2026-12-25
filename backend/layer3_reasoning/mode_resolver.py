@@ -47,7 +47,7 @@ def resolve_conversation_mode(
         return ConversationMode.CELEBRATION.value
 
     # Technical / informational.
-    if (intent.topic_domain in (TopicDomain.ACADEMICS.value, TopicDomain.CAREER.value)
+    if (intent.topic_domain in (TopicDomain.ACADEMICS.value, TopicDomain.CAREER.value, TopicDomain.TECHNOLOGY.value)
             and intent.primary_intent in (IntentLabel.SEEKING_INFORMATION.value,
                                           IntentLabel.PROBLEM_SOLVING.value)
             and primary_emotion.valence > -0.2):

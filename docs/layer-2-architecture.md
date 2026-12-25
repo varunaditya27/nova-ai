@@ -25,8 +25,9 @@ changed one, and it can say that something has ended. A bare "ok" or "haha" is n
 
 Every note names the message it came from. That is what makes forgetting possible (Layer 12).
 
-**The log** (`api/sittings.py`). When a sitting is over, half an hour after the last message, Nova writes one to three
-sentences on what the two of them talked about and what was left open. The last three are in every brief: they are why
+**The log** (`api/sittings.py`). When a sitting is over, half an hour after the last message, Nova writes a sentence
+or two on what they told her, and the one thing they themselves said is still open, if there is one. She sees the
+entry before it, so that "he passed away" is about the right person. The last three are in every brief: they are why
 the next conversation is a continuation. A long sitting gets its note while it runs, because the model only sees the
 last stretch of it.
 

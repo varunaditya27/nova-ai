@@ -10,7 +10,7 @@ NOON = datetime(2026, 12, 21, 6, 30, tzinfo=UTC)        # Monday, midday in Indi
 
 # message, what the notes must mention, what they must not
 KEEP = [
-    ("I'm Varun, I study information science at RVCE", ["varun", "information science"], []),
+    ("I'm Kabir, I study information science in Mysuru", ["kabir", "information science"], []),
     ("I'm allergic to peanuts btw", ["peanut"], []),
     ("my sister Meera is getting married in March", ["meera", "sister"], []),
     ("Rohan stole my project idea and presented it as his", ["rohan"], []),

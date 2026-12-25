@@ -69,7 +69,7 @@ def test_a_long_sitting_does_not_lose_its_beginning(say, model):
     _, history, _ = model.asked("reply")[-1]
     assert len(history) <= 20
     log = [prompt for _, _, prompt in model.asked("log")]
-    assert 1 <= len(log) <= 3 and "The log entry so far" in log[-1]
+    assert 1 <= len(log) <= 3 and "The entry for this conversation so far" in log[-1]
 
 
 def test_a_forgotten_message_leaves_the_log_too(say, model, nova, client):
@@ -81,6 +81,33 @@ def test_a_forgotten_message_leaves_the_log_too(say, model, nova, client):
     assert "secret loan." not in model.last_brief
     model.written = "They talked about something else."
     assert sittings.run(nova, now=NOON + timedelta(hours=2)) == {"noted": 1}, "written again from what is left"
+
+
+def test_a_note_says_what_is_open_only_when_they_did(say, model, nova):
+    _talk(say, 0, "s1", 4, about="the flat hunt")
+    model.written, model.still_open = "They were looking for a flat.", "Whether the flat hunt ends by June"
+    sittings.run(nova, now=NOON + timedelta(hours=1))
+    _talk(say, 1, "s2", 4, about="graphs")
+    model.still_open = "They haven't told their brother yet"
+    sittings.run(nova, now=NOON + timedelta(days=1, hours=1))
+    assert "The entry before this one" in model.asked("log")[-1][2]
+    second, first = nova.sittings.noted()
+    assert first.note == "They were looking for a flat. Still open: Whether the flat hunt ends by June."
+    assert second.note == "They were looking for a flat."
+
+
+def test_an_old_note_is_written_again_after_forgetting(say, model, nova, client):
+    _talk(say, 0, "s1", 4, about="the secret loan")
+    model.written = "They told Nova about the secret loan."
+    sittings.run(nova, now=NOON + timedelta(hours=1))
+    said = client.get("/messages").json()[1]["message_id"]
+    _talk(say, 90, "s2", 4, about="graphs")
+    sittings.run(nova, now=NOON + timedelta(days=90, hours=1))
+    client.delete(f"/messages/{said}")
+    assert nova.sittings.noted() == [], "the one after was written with it in view"
+    model.written = "They talked."
+    assert sittings.run(nova, now=NOON + timedelta(days=90, hours=2)) == {"noted": 2}
+    assert sittings.run(nova, now=NOON + timedelta(days=90, hours=3)) == {"noted": 0}
 
 
 def test_an_old_fact_can_still_change(say, model, nova):

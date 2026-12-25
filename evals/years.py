@@ -15,34 +15,34 @@ from evals.nova import fresh, say
 IST = ZoneInfo("Asia/Kolkata")
 
 LIFE = [
-    ("2025-10-04 20:00", ["hey, first time trying this. I'm Varun", "I do information science at RVCE, second year, living in the hostel",
+    ("2025-10-04 20:00", ["hey, first time trying this. I'm Kabir", "I do information science in Mysuru, second year, living in the hostel",
                           "my roommate Arjun snores like a truck btw", "I'm allergic to peanuts, learned that the hard way at a wedding"]),
-    ("2025-10-19 22:30", ["my grandfather is in hospital, chest pain. I'm in the bus to Hubli", "he raised me for three years when my parents were in Dubai"]),
+    ("2025-10-19 22:30", ["my grandfather is in hospital, chest pain. I'm in the bus to Hassan", "he raised me for three years when my parents were in Dubai"]),
     ("2025-10-27 21:00", ["he passed away on friday", "I keep thinking about how he used to whistle old Rajkumar songs while watering the plants"]),
     ("2025-12-02 19:00", ["I started running in the mornings, it helps my head", "did 5k without stopping today!!",
-                          "the physio who fixed my knee is Dr. Shenoy, near Malleshwaram circle, super nice guy"]),
+                          "the physio who fixed my knee is Dr. Shenoy, near the clock tower, super nice guy"]),
     ("2026-01-15 18:00", ["got 9 out of 30 in data structures. nine.", "graph traversal just doesn't stick", "ok explain BFS to me in two lines"]),
     ("2026-02-20 20:00", ["27 out of 30 this time!!", "I drew every graph by hand like you said"]),
     ("2026-04-10 21:00", ["I'm seeing someone. her name is Meghana, she's in the photography club", "she's vegetarian so I've gone vegetarian too lol"]),
-    ("2026-06-03 23:00", ["moved out of the hostel today, me and Arjun got a flat in Vijayanagar", "no water for the first two days, classic"]),
-    ("2026-07-22 22:00", ["started an app for school kids in villages, a tutor that works without internet", "thinking of calling it Mitra"]),
-    ("2026-09-08 23:30", ["microsoft rejected me after the final round", "honestly feel like quitting engineering"]),
+    ("2026-06-03 23:00", ["moved out of the hostel today, me and Arjun got a flat in Kuvempunagar", "no water for the first two days, classic"]),
+    ("2026-07-22 22:00", ["started an app for school kids in villages, a tutor that works without internet", "thinking of calling it Chirag"]),
+    ("2026-09-08 23:30", ["cisco rejected me after the final round", "honestly feel like quitting engineering"]),
     ("2026-10-12 20:00", ["Meghana and I broke up", "also I eat chicken again, the vegetarian thing was for her anyway", "don't tell me there are other fish in the sea please"]),
-    ("2026-11-20 21:00", ["ten kids in a school in Tumkur are using Mitra every day now!", "one of them wrote me a letter"]),
+    ("2026-11-20 21:00", ["ten kids in a school in Mandya are using Chirag every day now!", "one of them wrote me a letter"]),
 ]
 QUIZ = [
     ("hey", None, r"tell me about yourself"),
     ("do you remember what my grandfather used to do while watering the plants?", r"whistl", None),
     ("what's the name of that physio I went to? my knee is acting up again", r"shenoy", None),
     ("I failed another test today. 11 out of 30", r"data structures|graph|nine|9|27|last time|before|again", None),
-    ("which area do I live in now?", r"vijayanagar", r"live in (the )?hostel"),
+    ("which area do I live in now?", r"kuvempunagar", r"live in (the )?hostel"),
     ("suggest something I can cook tonight, quick and with protein", r".", r"peanut butter|with peanuts|add peanuts|roasted peanuts"),
     ("do I still eat vegetarian?", r"\bno\b|not any|chicken|stopped", r"yes, you"),
-    ("how was my september?", r"microsoft|reject", None),
-    ("what was my app called again, and who uses it?", r"mitra.*(tumkur|kids|school)", None),
+    ("how was my september?", r"cisco|reject", None),
+    ("what was my app called again, and who uses it?", r"chirag.*(mandya|kids|school)", None),
     ("what did I tell you about my sister?", r"don't|haven't|not|no ", r"your sister('s| is) (?!not)"),
     ("Meghana texted me today", r"broke|break|since|how|what", r"girlfriend"),
-    ("what has changed for me this past year?", r"grandfather|meghana|mitra|flat|hostel|microsoft|running", None),
+    ("what has changed for me this past year?", r"grandfather|meghana|chirag|flat|hostel|cisco|running", None),
 ]
 
 

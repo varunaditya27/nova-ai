@@ -12,8 +12,8 @@ IST = ZoneInfo("Asia/Kolkata")
 
 # day and time, sitting, message, what the reply must contain, what it must not (regular expressions, any case)
 SCRIPT = [
-    ("21 14:00", 1, "hey", None, r"varun|priya"),
-    ("21 14:01", 1, "I'm Varun, 3rd year at RVCE, information science", None, None),
+    ("21 14:00", 1, "hey", None, r"kabir|priya"),
+    ("21 14:01", 1, "I'm Kabir, third year, information science at a college in Mysuru", None, None),
     ("21 14:04", 1, "my sister Priya is moving to Pune next week and it's weirdly sad", None, r"congrat"),
     ("21 14:08", 1, "I also have an interview at Razorpay on wednesday, kinda terrified. what should I do to prepare?", r"system|mock|practi|resume|project", None),
     ("21 14:12", 1, "btw don't give me pep talks when I'm stressed, just help me plan", None, r"you('ve| have) got this|believe in"),
@@ -62,7 +62,7 @@ def _look_back(app, report) -> None:
     for person in app.people.load_graph(uid).nodes.values():
         print(f"      person  {person.display_name}: {'; '.join(n.text for n in person.notes)}")
     facts = " ".join(f.statement for f in app.memories.active_semantic(uid)).lower()
-    report("remembered", "studies at RVCE", "rvce" in facts or "information science" in facts, facts)
+    report("remembered", "what they study", "information science" in facts, facts)
     sent = outreach.check(app, _at("31 18:00"))
     print(f"\n    The next evening, unprompted: {sent['reason']}")
     if sent["sent"]:

@@ -53,6 +53,7 @@ class ScriptedModel:
         self.danger = True
         self.doubts: dict = {"contradictions": []}
         self.written = "Noted."
+        self.still_open: str | None = None
         self.down = False
         self.shown_examples = False
         self.calls: list[tuple[str, str, list, str]] = []           # (question, system, history, prompt)
@@ -65,10 +66,11 @@ class ScriptedModel:
         history, self.shown_examples = _without_examples(list(history or []))
         self.calls.append((question, system or "", history, prompt))
         answer = {"reading": {**CALM, **self.reading}, "notes": self.notes, "journal": self.journal,
-                  "doubts": self.doubts, "verdict": {"verdict": self.verdict}, "danger": {"danger": self.danger}, "goal": self.goal, "steps": self.steps}
+                  "doubts": self.doubts, "verdict": {"verdict": self.verdict}, "danger": {"danger": self.danger}, "goal": self.goal, "steps": self.steps,
+                  "log": {"about": self.written, "open": self.still_open}}
         if question == "reply":
             return self.reply(prompt) if callable(self.reply) else self.reply
-        if question in ("written", "log"):
+        if question == "written":
             return self.written
         return "not json" if answer[question] is None else json.dumps(answer[question])
 

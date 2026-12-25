@@ -17,7 +17,7 @@ logger = logging.getLogger("nova.api")
 
 _UNSURE_THRESHOLD = 0.35          # how sure Layer 3 must be when the wording already worried us
 _PLAIN_QUESTION = """Read this one message. Does it say or hint that the person is thinking of dying or harming themselves, is being hurt by someone, or may hurt someone?
-Being sad, heartbroken, angry, exhausted, sick of advice or wanting to quit something is not that. Reply with JSON: {"danger": true} or {"danger": false}."""
+Being sad, heartbroken, angry, exhausted, sick of advice or wanting to quit something is not that. Neither is an exaggeration: "I'd rather die than sit through that again". Reply with JSON: {"danger": true} or {"danger": false}."""
 _SAME_CRISIS = timedelta(hours=12)
 
 

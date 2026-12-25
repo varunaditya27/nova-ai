@@ -96,6 +96,15 @@ def test_the_kind_of_moment(given, mode):
     assert read(**given).conversation_mode == mode
 
 
+@pytest.mark.parametrize("message, mistaken, meant", [
+    ("explain token bucket vs sliding window", "sharing_good_news", "seeking_information"),
+    ("when I think back to first year, I was someone else", "thinking_aloud", "requesting_reflection"),
+    ("I want to learn Rust this winter, where do I start?", "seeking_information", "goal_setting"),
+    ("I want to scream", "venting", "venting"), ("can you explain why he left me", "venting", "venting")])
+def test_plain_wording_corrects_a_mislabel(message, mistaken, meant):
+    assert read(message=message, primary_intent=mistaken).intent.primary_intent == meant
+
+
 # ── The stance ──
 def says(posture, packet):
     return packet.response_instruction.startswith(_INSTRUCTIONS[posture])

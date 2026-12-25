@@ -70,7 +70,7 @@ def in_words(fact: SemanticMemory, ago: Callable[[datetime], str]) -> str:
     if not fact.earlier:
         return fact.statement
     last = fact.earlier[-1]
-    return f"{fact.statement} (until {ago(last.until)}: {last.statement})"
+    return f"{fact.statement} (so since {ago(last.until)}; before that: {last.statement})"
 
 
 def worth_comparing(facts: list[SemanticMemory], since: Optional[datetime]) -> list[tuple[SemanticMemory, SemanticMemory]]:

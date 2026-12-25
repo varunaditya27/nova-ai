@@ -7,7 +7,7 @@ def test_what_changed_keeps_what_it_was(say, model, client):
     say("I live in Pune", notes={"facts": ["Lives in Pune"]})
     say("moved to Delhi last week!", days=60, session="s2", notes={"facts": ["Lives in Delhi"]})
     say("hello", days=150, session="s3")
-    assert "Lives in Delhi (until three months ago, in February: Lives in Pune)" in model.last_brief
+    assert "Lives in Delhi (so since three months ago, in February; before that: Lives in Pune)" in model.last_brief
     fact = client.get("/knowledge").json()["facts"][0]
     assert fact["statement"] == "Lives in Delhi" and [e["statement"] for e in fact["earlier"]] == ["Lives in Pune"]
 

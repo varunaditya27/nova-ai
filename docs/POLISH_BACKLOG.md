@@ -75,6 +75,11 @@ real turn. If not, it went.
 - The top two steps of the dependency check could never be reached: only four of its fourteen signs had a detector.
 - Forgetting a memory left it in weekly entries and years; forgetting a message left the note or reminder it had asked for.
 - The Privacy page said devices could keep each other up to date. Nothing did that.
+- A question about code could be read as good news and answered with a celebration; most technical questions as small talk.
+- Entries in the log of conversations invented what was "left open", one of them out of the prompt's own example, and called a grandfather
+  a father. They are now read, not written: only what was said, and nothing open unless they said so.
+- An old conversation whose note was taken back by forgetting was never written up again.
+- On a phone, the tabs of Our story pushed the page wider than the screen.
 - The page of errands showed the oldest first, and listed looking at a list as something done.
 
 **Removed**, because nothing used it and nothing sensible would

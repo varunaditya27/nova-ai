@@ -29,6 +29,17 @@ _ASKS = re.compile(
     r"tell me what to do|any (advice|suggestions?|ideas|tips)|how (do|should|can) i\b|"
     r"help me (decide|choose|figure|with)|what would you do|(give|need) (me )?(some )?advice|"
     r"kya kar(u|oon|na chahiye))", re.IGNORECASE)
+# What a small model mislabels although the wording is plain: (wording, what it is, the labels it may correct).
+_EASY_TO_MISTAKE = {IntentLabel.CASUAL_CHAT.value, IntentLabel.THINKING_ALOUD.value, IntentLabel.SEEKING_INFORMATION.value,
+                    IntentLabel.SEEKING_ADVICE.value}
+_PLAINLY = (
+    (re.compile(r"^\W*(?:(?:can|could|would) you |please )?(?:explain|define|compare)\b|\bdifference between\b", re.I),
+     IntentLabel.SEEKING_INFORMATION, _EASY_TO_MISTAKE | {IntentLabel.SHARING_GOOD_NEWS.value}),
+    (re.compile(r"\b(?:when i|if i|i) (?:think|look) back\b|\blooking back\b", re.I),
+     IntentLabel.REQUESTING_REFLECTION, _EASY_TO_MISTAKE),
+    (re.compile(r"\bi(?: want|'d like| would like| plan|'m planning) to\b.*\b(?:where|how) (?:do|should|can) i\b", re.I),
+     IntentLabel.GOAL_SETTING, _EASY_TO_MISTAKE),
+)
 _LONG = 150                    # words: someone writing this much to be understood is not asking for a fix
 
 
@@ -37,13 +48,19 @@ def by_rule(message: str) -> str:
                 IntentLabel.CASUAL_CHAT.value)
 
 
+def _by_wording(message: str, label: str) -> str:
+    text = message.replace("’", "'")
+    return next((meant.value for wording, meant, mistaken in _PLAINLY
+                 if label in mistaken and wording.search(text)), label)
+
+
 def _would_rather_not(message: str, intent: str) -> bool:
     return (intent == IntentLabel.VENTING.value and "?" not in message
             or intent == IntentLabel.SEEKING_VALIDATION.value and len(message.split()) > _LONG)
 
 
 def classify_intent(message: str, reading: Optional[ModelReading] = None) -> IntentClassification:
-    label = reading.primary_intent if reading else by_rule(message)
+    label = _by_wording(message, reading.primary_intent if reading else by_rule(message))
     refused = any(phrase in message.lower().replace("’", "'") for phrase in _NO_ADVICE)
     asked = not refused and _ASKS.search(message) is not None
     no_advice = refused or (not asked and _would_rather_not(message, label))

@@ -24,7 +24,7 @@ Return JSON. Always start with "news": in one short sentence, what this message 
 "moment": something they will remember in a year: {"summary", "topics": [short words], "importance": 1 to 5}.
 "life_event": a turning point that has happened: {"title", "kind": one of KINDS}.
 
-Leave out guesses, passing moods, meals, small talk, general questions, jokes, "if" and "maybe", and anything already known."""
+Leave out guesses, passing moods, meals, small talk, general questions, jokes, "if" and "maybe", and anything already known. Do not connect it to something already known unless they do."""
 
 # "news" comes first because a 7B model that must first say what is new then files it; asked straight away for the keys that
 # apply, it returned nothing for a third of the messages that mattered.
@@ -66,6 +66,9 @@ _EXAMPLES = [
     ("when im stressed pls dont give me advice, just listen. and dont ask about my dad ok",
      {"news": "Wants no advice when stressed, only listening, and no questions about their dad",
       "helps": ["Being listened to without advice when stressed"], "upsets": ["Being asked about their dad"]}),
+    ("if one more person tells me everything happens for a reason i swear",
+     {"news": "Hates being told that everything happens for a reason",
+      "upsets": ["Being told that everything happens for a reason"]}),
     ("dadi hospital mein hai since monday, going there every evening",
      {"news": "Dadi has been in hospital since Monday and the user visits every evening",
       "people": [{"name": "Dadi", "relationship": "family", "note": "In hospital since 2025-03-03"}],

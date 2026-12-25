@@ -9,6 +9,8 @@ from typing import Optional
 import infra.db.models as m
 from infra.db.engine import session_scope
 
+_WRITE_AGAIN = -1              # in place of how far a note reaches: it was taken back
+
 
 @dataclass(frozen=True)
 class Sitting:
@@ -63,9 +65,11 @@ class Sittings:
                 q = q.filter(m.Session.created_at <= end)
             return [_sitting(r) for r in q.order_by(m.Session.last_delivered_at.desc()).limit(limit)]
 
-    def ended_since(self, after: datetime, before: datetime) -> list[Sitting]:
+    def to_note(self, after: datetime, before: datetime) -> list[Sitting]:
+        """Over by ``before``, and either recent or waiting to be written again, however old."""
         with session_scope(self._sf) as s:
-            q = self._rows(s).filter(m.Session.last_delivered_at >= after, m.Session.last_delivered_at < before)
+            q = self._rows(s).filter(m.Session.last_delivered_at < before,
+                                     (m.Session.last_delivered_at >= after) | (m.Session.noted_through == _WRITE_AGAIN))
             return [_sitting(r) for r in q.order_by(m.Session.last_delivered_at)]
 
     def write(self, key: str, note: str, noted_through: int) -> None:
@@ -73,7 +77,11 @@ class Sittings:
             self._rows(s).filter_by(session_key=key).update({"note": note, "noted_through": noted_through})
 
     def unwrite(self, keys: Iterable[str]) -> int:
-        """Something in these was forgotten: the note goes, and is written again from what is left."""
+        """Something in these was forgotten: the note goes, and is written again from what is left. So does the one after,
+        because it was written with this one in view."""
         with session_scope(self._sf) as s:
-            q = self._rows(s).filter(m.Session.session_key.in_(list(keys)), m.Session.note != "")
-            return q.update({"note": "", "noted_through": 0}, synchronize_session=False)
+            order = [key for (key,) in self._rows(s).order_by(m.Session.created_at).with_entities(m.Session.session_key)]
+            named = set(keys)
+            reached = {*named, *(after for key, after in zip(order, order[1:]) if key in named)}
+            q = self._rows(s).filter(m.Session.session_key.in_(reached), m.Session.note != "")
+            return q.update({"note": "", "noted_through": _WRITE_AGAIN}, synchronize_session=False)
