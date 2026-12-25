@@ -40,6 +40,8 @@ certifi==2026.11.20
     #   httpx
     #   kubernetes
     #   requests
+cffi==2.1.1 ; platform_python_implementation != 'PyPy'
+    # via cryptography
 charset-normalizer==3.5.3
     # via requests
 chromadb==1.5.9
@@ -53,6 +55,8 @@ colorama==0.4.6 ; os_name == 'nt' or sys_platform == 'win32'
     #   build
     #   tqdm
     #   typer
+cryptography==51.0.1
+    # via nova-ai (pyproject.toml)
 durationpy==0.12
     # via kubernetes
 fastapi==0.168.4
@@ -190,6 +194,8 @@ psycopg-binary==3.3.11 ; implementation_name != 'pypy'
     # via psycopg
 pybase64==1.5.4
     # via chromadb
+pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+    # via cffi
 pydantic==2.14.4
     # via
     #   chromadb

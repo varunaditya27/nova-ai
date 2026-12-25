@@ -14,3 +14,17 @@ for (const route of ROUTES) {
     expect(problems).toEqual([]);
   });
 }
+
+test("no page is wider than a phone", async ({ page }) => {
+  await returning(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  const wide: string[] = [];
+  for (const route of ROUTES) {
+    await page.goto(route);
+    await expect(page.locator("h1").first()).toBeVisible();
+    await page.waitForTimeout(900);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (over > 0) wide.push(`${route}: ${over}px`);
+  }
+  expect(wide).toEqual([]);
+});

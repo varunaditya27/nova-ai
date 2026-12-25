@@ -48,7 +48,7 @@ export function Page({
             </p>
           )}
         </div>
-        {actions && <div className="flex items-center gap-3">{actions}</div>}
+        {actions && <div className="flex min-w-0 max-w-full items-center gap-3">{actions}</div>}
       </motion.header>
       <motion.div variants={focusPull}>{children}</motion.div>
     </motion.div>

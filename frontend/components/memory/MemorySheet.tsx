@@ -174,7 +174,7 @@ export function MemorySheet({ id, onClose }: { id: string | null; onClose: () =>
                 </Button>
               )}
               <Button variant="quiet" onClick={() => setDoing("later")}>
-                Forget this later
+                Forget it later
               </Button>
               <Button variant="quiet" onClick={() => setDoing("forget")}>
                 Forget this

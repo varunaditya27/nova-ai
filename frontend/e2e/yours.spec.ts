@@ -50,7 +50,7 @@ test("a memory can be given a day to be forgotten", async ({ page }) => {
   await page.goto("/memory");
   await page.getByRole("tab", { name: /happened/i }).click();
   await page.locator("main li button").first().click();
-  await page.getByRole("button", { name: "Forget this later" }).click();
+  await page.getByRole("button", { name: "Forget it later" }).click();
   await page.getByLabel("The day I should forget it").fill("2027-06-01");
   await page.getByRole("button", { name: "Forget it then" }).click();
   await expect(page.getByText(/I’ll forget it on .*2027/).first()).toBeVisible();

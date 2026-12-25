@@ -103,10 +103,8 @@ export function weekRange(start: string | null, end: string | null): string {
   const s = at(start);
   const e = end ? at(end) : s;
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return "";
-  if (s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear()) {
-    return `${s.getDate()}–${DAY_MONTH.format(e)}`;
-  }
-  return `${DAY_MONTH_SHORT.format(s)} – ${DAY_MONTH_SHORT.format(e)}`;
+  const inOneMonth = s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear();
+  return (inOneMonth ? DAY_MONTH : DAY_MONTH_SHORT).formatRange(s, e);
 }
 
 const CLOCK = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" });

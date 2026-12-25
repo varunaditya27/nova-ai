@@ -100,11 +100,11 @@ export default function GoalDetail() {
       {g.description && <p className="read mb-10 max-w-2xl">{g.description}</p>}
 
       {story.length > 0 && (
-        <dl className="mb-14 grid max-w-3xl gap-x-10 gap-y-5 sm:grid-cols-[11rem_1fr]">
+        <dl className="mb-10 grid max-w-3xl gap-x-10 gap-y-1 sm:grid-cols-[11rem_1fr] sm:gap-y-5">
           {story.map(([label, lines]) => (
             <Fragment key={label}>
               <dt className="text-ink-soft">{label}</dt>
-              <dd className="flex flex-col gap-1">
+              <dd className="mb-4 flex flex-col gap-1 sm:mb-0">
                 {lines.map((line) => (
                   <p key={line} className="read">
                     {toYou(line)}

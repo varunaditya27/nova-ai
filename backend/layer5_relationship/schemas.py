@@ -88,7 +88,6 @@ class SocialEvent:
     source_message_id: str = ""
     event_type: str = SocialEventType.CONFLICT_ONSET.value
     summary: str = ""
-    event_valence: float = 0.0
     emotional_intensity: float = 0.0        # how strongly they felt when they told Nova
     reported_timestamp: Optional[datetime] = None
     is_resolved: bool = False
