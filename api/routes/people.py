@@ -1,71 +1,82 @@
-"""People route — read-only view of Layer 5's persisted social graph (single-user).
-
-Reads directly from PostgresSocialStore, the real source of truth. UserWorldModel.relationship_graph
-is a narrower derived projection of the same data (api/state.py::make_social_writer) and is not
-read here — see docs/superpowers/specs/2026-08-10-social-graph-api-design.md §1.
-"""
+"""The people in their life, as the user has described them. Editable, because Nova can mishear."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from api.dependencies import get_state
-from api.schemas import PersonDetailOut, PersonOut, SocialEventOut, SocialPatternOut
-from infra.db.social_store import PostgresSocialStore
+from api.forgetting import forget_person
+from api.schemas import ForgottenOut, PersonDetailOut, PersonEdit, PersonOut, SocialEventOut, SocialPatternOut
+from backend.layer5_relationship.schemas import RelationshipType
 
 router = APIRouter(prefix="/people", tags=["people"])
 
-
-def _iso(v):
-    return v.isoformat() if v else None
+_TYPES = {t.value for t in RelationshipType}
 
 
-def _person_out(node) -> PersonOut:
+def _iso(moment):
+    return moment.isoformat() if moment else None
+
+
+def _person(node) -> PersonOut:
     return PersonOut(
-        person_id=node.person_id, display_name=node.display_name,
-        relationship_type=node.relationship_type,
-        relationship_valence=node.relationship_valence, valence_trend=node.valence_trend,
-        interaction_frequency=node.interaction_frequency,
+        person_id=node.person_id, display_name=node.display_name, relationship_type=node.relationship_type,
+        role=node.relationship_subtype, notes=[n.text for n in node.notes], relationship_valence=node.relationship_valence,
+        valence_trend=node.valence_trend, interaction_frequency=node.interaction_frequency,
         is_support_source=node.is_support_source, active_conflict=node.active_conflict,
         mention_count=node.mention_count, last_mentioned=_iso(node.last_mentioned))
 
 
-def _event_out(event) -> SocialEventOut:
-    return SocialEventOut(
-        event_id=event.event_id, event_type=event.event_type, summary=event.summary,
-        event_valence=event.event_valence, event_timestamp=_iso(event.event_timestamp),
-        is_resolved=event.is_resolved)
-
-
-def _pattern_out(pattern) -> SocialPatternOut:
-    return SocialPatternOut(
-        pattern_id=pattern.pattern_id, pattern_type=pattern.pattern_type,
-        plain_language_description=pattern.plain_language_description,
-        pattern_confidence=pattern.pattern_confidence, is_active=pattern.is_active)
-
-
-@router.get("", response_model=list[PersonOut])
-def list_people(state=Depends(get_state)):
-    store = PostgresSocialStore(state.session_factory)
-    graph = store.load_graph(state.default_user_id)
-    nodes = list(graph.nodes.values()) if graph else []
-    nodes.sort(key=lambda n: n.mention_count, reverse=True)
-    return [_person_out(n) for n in nodes]
-
-
-@router.get("/{person_id}", response_model=PersonDetailOut)
-def get_person(person_id: str, state=Depends(get_state)):
-    store = PostgresSocialStore(state.session_factory)
-    graph = store.load_graph(state.default_user_id)
+def _found(state, person_id: str):
+    graph = state.people.load_graph(state.default_user_id)
     node = graph.nodes.get(person_id) if graph else None
     if node is None:
         raise HTTPException(status_code=404, detail="person not found")
+    return graph, node
 
-    events = [e for e in store.recent_events(state.default_user_id) if e.person_id == person_id]
-    patterns = [p for p in store.active_patterns(state.default_user_id)
-                if person_id in p.person_ids_involved]
 
-    base = _person_out(node)
+@router.get("", response_model=list[PersonOut])
+def everyone(state=Depends(get_state)):
+    graph = state.people.load_graph(state.default_user_id)
+    nodes = sorted(graph.nodes.values(), key=lambda n: n.mention_count, reverse=True) if graph else []
+    return [_person(n) for n in nodes]
+
+
+@router.get("/{person_id}", response_model=PersonDetailOut)
+def one(person_id: str, state=Depends(get_state)):
+    uid = state.default_user_id
+    _, node = _found(state, person_id)
     return PersonDetailOut(
-        **base.model_dump(),
-        recent_events=[_event_out(e) for e in events],
-        active_patterns=[_pattern_out(p) for p in patterns])
+        **_person(node).model_dump(),
+        recent_events=[SocialEventOut(
+            event_id=e.event_id, event_type=e.event_type, summary=e.summary, event_valence=e.event_valence,
+            event_timestamp=_iso(e.event_timestamp or e.reported_timestamp), is_resolved=e.is_resolved)
+            for e in state.people.recent_events(uid) if e.person_id == person_id],
+        active_patterns=[SocialPatternOut(
+            pattern_id=p.pattern_id, pattern_type=p.pattern_type,
+            plain_language_description=p.plain_language_description, pattern_confidence=p.pattern_confidence,
+            is_active=p.is_active) for p in state.people.active_patterns(uid) if person_id in p.person_ids_involved])
+
+
+@router.patch("/{person_id}", response_model=PersonOut)
+def put_right(person_id: str, body: PersonEdit, state=Depends(get_state)):
+    graph, node = _found(state, person_id)
+    if body.relationship_type is not None:
+        if body.relationship_type not in _TYPES:
+            raise HTTPException(status_code=422, detail="unknown kind of relationship")
+        node.relationship_type = body.relationship_type
+    if body.display_name and body.display_name.strip():
+        node.display_name = body.display_name.strip()[:60]
+        if node.display_name.lower() not in (a.lower() for a in node.name_aliases):
+            node.name_aliases.append(node.display_name)
+    if body.role is not None:
+        node.relationship_subtype = body.role.strip()[:40] or None
+    state.people.save_graph(graph)
+    return _person(node)
+
+
+@router.delete("/{person_id}", response_model=ForgottenOut)
+def forget(person_id: str, and_messages: bool = False, state=Depends(get_state)):
+    receipt = forget_person(state, person_id, and_messages=and_messages)
+    if receipt is None:
+        raise HTTPException(status_code=404, detail="person not found")
+    return ForgottenOut(receipt=receipt)

@@ -12,7 +12,6 @@ import re
 from statistics import median
 
 from backend.layer2_memory.schemas import CommunicationModel
-from infra.db.message_store import PostgresMessageStore
 
 _MIN_MESSAGES = 5
 _WINDOW = 40
@@ -30,7 +29,10 @@ def derive_communication_model(messages: list[str]):
     """None until there are enough messages to say anything honest about the user's style."""
     if len(messages) < _MIN_MESSAGES:
         return None
-    share = lambda pattern: sum(1 for m in messages if pattern.search(m)) / len(messages)
+
+    def share(pattern) -> float:
+        return sum(1 for m in messages if pattern.search(m)) / len(messages)
+
     words = median(len(m.split()) for m in messages)
     return CommunicationModel(
         vocabulary_complexity="technical" if share(_TECHNICAL) >= _SHARE_FOR_TRAIT else "moderate",
@@ -42,9 +44,6 @@ def derive_communication_model(messages: list[str]):
         sessions_used_for_calibration=len(messages))
 
 
-def make_communication_model_provider(session_factory):
-    def _provider(user_id):
-        rows = PostgresMessageStore(session_factory, user_id).history(limit=_WINDOW * 2)
-        return derive_communication_model(
-            [r["content"] for r in rows if r["role"] == "user"][:_WINDOW])
-    return _provider
+def communication_model(app):
+    rows = app.messages.history(limit=_WINDOW * 2)
+    return derive_communication_model([r["content"] for r in rows if r["role"] == "user"][:_WINDOW])

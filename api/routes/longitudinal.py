@@ -1,39 +1,50 @@
-"""Longitudinal routes — read Layer-10 weekly summaries (single-user)."""
+"""Layer 10: the weeks and chapters Nova has written, and the looks back."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from api.dependencies import get_state
-from api.schemas import LongitudinalSummaryOut
-from infra.db.longitudinal_store import PostgresLongitudinalStore
+from api.schemas import ChapterOut, LongitudinalSummaryOut, LookBackOut
 
 router = APIRouter(prefix="/longitudinal", tags=["longitudinal"])
 
 
-def _out(s) -> LongitudinalSummaryOut:
-    def _iso(v):
-        return v.isoformat() if v is not None and hasattr(v, "isoformat") else None
+def _week(s) -> LongitudinalSummaryOut:
     return LongitudinalSummaryOut(
-        summary_id=s.summary_id, week_start_date=_iso(getattr(s, "week_start_date", None)),
-        week_end_date=_iso(getattr(s, "week_end_date", None)),
-        session_count=getattr(s, "session_count", 0),
-        dominant_theme=getattr(s, "dominant_theme", "") or "",
-        week_narrative=getattr(s, "week_narrative", "") or "")
+        summary_id=s.summary_id, week_start_date=s.week_start_date.isoformat(),
+        week_end_date=s.week_end_date.isoformat(), session_count=s.session_count,
+        dominant_theme=s.dominant_theme, week_narrative=s.week_narrative)
 
 
 @router.get("/summaries", response_model=list[LongitudinalSummaryOut])
-def list_summaries(limit: int = 10, state=Depends(get_state)):
-    try:
-        rows = PostgresLongitudinalStore(state.session_factory, state.default_user_id).summaries(
-            period="weekly", limit=limit)
-    except Exception:
-        raise HTTPException(status_code=503, detail="longitudinal store unavailable")
-    return [_out(s) for s in rows]
+def weeks(limit: int = 10, state=Depends(get_state)):
+    return [_week(s) for s in state.longitudinal.summaries(period="weekly", limit=limit)]
 
 
 @router.get("/latest", response_model=LongitudinalSummaryOut)
-def latest_summary(state=Depends(get_state)):
-    latest = PostgresLongitudinalStore(state.session_factory, state.default_user_id).latest("weekly")
+def latest_week(state=Depends(get_state)):
+    latest = state.longitudinal.latest("weekly")
     if latest is None:
-        raise HTTPException(status_code=404, detail="no summary yet")
-    return _out(latest)
+        raise HTTPException(status_code=404, detail="no week written yet")
+    return _week(latest)
+
+
+@router.get("/chapters", response_model=list[ChapterOut])
+def chapters(state=Depends(get_state)):
+    """Newest first."""
+    arc = state.longitudinal.load_narrative_arc()
+    return [ChapterOut(chapter_id=c.chapter_id, title=c.title, start_date=c.start_date.isoformat(),
+                       end_date=c.end_date.isoformat() if c.end_date else None, is_current=c.is_current,
+                       narrative=c.narrative_summary, growth=c.growth_observed)
+            for c in reversed(arc.chapters if arc else [])]
+
+
+@router.get("/lookbacks", response_model=list[LookBackOut])
+def look_backs(state=Depends(get_state)):
+    """The anniversaries and milestones, newest first, after any whole years."""
+    years = [LookBackOut(packet_id=f"year-{y.year}", kind="year_in_review", headline=f"Our year, {y.year}",
+                         narrative=y.year_narrative) for y in state.longitudinal.years() if y.year_narrative]
+    return years + [LookBackOut(
+        packet_id=p.packet_id, kind=p.retrospective_type, headline=p.headline, narrative=p.narrative_reflection,
+        questions=p.reflection_questions, reference_date=p.reference_date.isoformat() if p.reference_date else None)
+        for p in state.longitudinal.look_backs()]

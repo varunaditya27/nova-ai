@@ -1,60 +1,37 @@
-"""Pattern detection job — Layer-10 behavioural-pattern sweep over persisted longitudinal data.
-
-Runs weekly. Detects recurring patterns from persisted episodes + sessions, persists them (re-
-identifying against last run's active patterns so has_been_surfaced/occurrence history survives
-instead of duplicating every week -- same shape as Layer 5's social_pattern_job), and hands newly
-active patterns off to Layer 6's outreach queue via the real on_behavioral_pattern intake contract.
-"""
+"""Layer 10 SC-3: recurring patterns in when and how they talk. A pattern keeps its identity from week
+to week, so one already mentioned is not discovered again."""
 from __future__ import annotations
 
-import logging
+from datetime import UTC, datetime, timedelta
 
-logger = logging.getLogger("nova.jobs")
+from api.records import emotional_records, episodic_records, session_records
+from backend.layer6_proactivity import on_behavioral_pattern
+from backend.layer10_longitudinal.progress_tracker import detect_behavioral_patterns
 
-
-def _pattern_key(p):
-    """A stable identity for a pattern across runs -- the description's drifting numbers (avg
-    valence, occurrence count) sit after a "(" or "--", so strip those before keying."""
-    stable = p.description.split(" (")[0].split(" — ")[0]
-    return (p.pattern_type, stable)
+_WINDOW = timedelta(days=90)
 
 
-def run(app_state) -> dict:
-    from infra.db.memory_store import PostgresMemoryStore
-    from infra.db.longitudinal_store import PostgresLongitudinalStore
-    from infra.db.proactive_store import PostgresProactiveQueue
-    from backend.layer10_longitudinal.progress_tracker import detect_behavioral_patterns
-    from backend.layer6_proactivity.intake import on_behavioral_pattern
-    from background._adapters import emotional_records, episodic_records, session_records
+def _identity(pattern) -> tuple[str, str]:
+    """The description without the numbers that drift from week to week."""
+    return pattern.pattern_type, pattern.description.split(" (")[0].split(" — ")[0]
 
-    uid = app_state.default_user_id
-    tz_offset = app_state.config.get("system", {}).get("timezone_offset_hours", 0.0)
-    memory_store = PostgresMemoryStore(app_state.session_factory)
-    eps = episodic_records(memory_store, uid, tz_offset)
-    emos = emotional_records(memory_store, uid, tz_offset)
-    sessions = session_records(app_state.session_factory, uid, tz_offset)
-    patterns = detect_behavioral_patterns(emos, sessions, eps)
 
-    store = PostgresLongitudinalStore(app_state.session_factory, uid)
-    prior_by_key = {_pattern_key(p): p for p in store.active_patterns()}
-    newly_active = []
-    for pattern in patterns:
-        prior = prior_by_key.pop(_pattern_key(pattern), None)
-        if prior is None:
-            newly_active.append(pattern)
+def run(app) -> dict:
+    since = datetime.now(UTC) - _WINDOW
+    found = detect_behavioral_patterns(emotional_records(app, since), session_records(app, since),
+                                       episodic_records(app, since))
+    before = {_identity(p): p for p in app.longitudinal.active_patterns()}
+    new = []
+    for pattern in found:
+        earlier = before.pop(_identity(pattern), None)
+        if earlier is None:
+            new.append(pattern)
         else:
-            pattern.pattern_id = prior.pattern_id
-    stale_ids = [p.pattern_id for p in prior_by_key.values()]
-    store.save_patterns(patterns)
-    store.deactivate_patterns(stale_ids)
-
-    queue = PostgresProactiveQueue(app_state.session_factory, uid)
-    for pattern in newly_active:
+            pattern.pattern_id = earlier.pattern_id
+    app.longitudinal.save_patterns(found)
+    app.longitudinal.deactivate_patterns([p.pattern_id for p in before.values()])
+    for pattern in new:
         item = on_behavioral_pattern(pattern)
         item.item_id = f"pattern-{pattern.pattern_id}"
-        queue.upsert(item)
-
-    logger.info("pattern detection: episodes=%d patterns=%d new=%d",
-                len(eps), len(patterns), len(newly_active))
-    return {"episodes": len(eps), "sessions": len(sessions), "patterns": len(patterns),
-            "new_patterns": len(newly_active)}
+        app.queue.propose(item)
+    return {"patterns": len(found), "new_patterns": len(new)}

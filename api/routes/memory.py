@@ -1,97 +1,124 @@
-"""Memory routes — Layer 2: read-only audit of what Nova has stored (single-user)."""
+"""Memories: read them, find them, put them right, keep them, let them go."""
 from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from api.dependencies import get_state
-from api.schemas import IntegrityOut, MemoryAuditOut, MemoryOut, SemanticOut
-from infra.db.audit_trail import PostgresAuditTrail
-from infra.db.memory_store import PostgresMemoryStore
+from api.forgetting import forget_memory, receipt_key
+from api.indexing import index_episode
+from api.schemas import (
+    ForgottenOut,
+    IntegrityOut,
+    MemoryAuditOut,
+    MemoryCorrectionIn,
+    MemoryOut,
+    ReceiptIn,
+    ReceiptOut,
+    SemanticOut,
+)
+from backend.layer2_memory import cosine_similarity
+from backend.layer12_privacy import apply_correction
+from backend.layer12_privacy.correction_interface import CorrectionError
+from backend.layer12_privacy.receipts import verify
+from background import integrity_check_job
 from infra.db.privacy_audit import PostgresPrivacyAudit
-from infra.db.safety_record_store import PostgresSafetyRecordStore
 
 router = APIRouter(prefix="/memory", tags=["memory"])
 
-
-def _store(state):
-    return PostgresMemoryStore(state.session_factory)
+_CLOSE = 0.5
 
 
-def _ep_out(m) -> MemoryOut:
-    created = getattr(m, "created_at", None)
-    return MemoryOut(memory_id=str(m.memory_id), summary=getattr(m, "summary", ""),
-                     importance=getattr(m, "importance_score", 0.0),
-                     created_at=created.isoformat() if created else None,
-                     topic_tags=list(getattr(m, "topic_tags", []) or []))
+def memory_out(m) -> MemoryOut:
+    return MemoryOut(memory_id=str(m.memory_id), summary=m.summary, importance=m.importance_score,
+                     created_at=m.created_at.isoformat() if m.created_at else None, topic_tags=m.topic_tags,
+                     kept_for_good=m.is_anchored, faded=m.is_archived,
+                     forget_on=m.auto_expiry_date.isoformat() if m.auto_expiry_date else None)
 
 
-def _sem_out(m) -> SemanticOut:
-    return SemanticOut(memory_id=str(m.memory_id), statement=getattr(m, "statement", ""),
-                       confidence=getattr(m, "confidence", 0.0))
+def fact_out(f) -> SemanticOut:
+    return SemanticOut(memory_id=str(f.memory_id), statement=f.statement, confidence=f.confidence,
+                       learned_at=f.created_at.isoformat() if f.created_at else None, times_confirmed=f.evidence_count)
 
 
 @router.get("/audit", response_model=MemoryAuditOut)
-def memory_audit(state=Depends(get_state)):
+def everything_remembered(state=Depends(get_state)):
     uid = state.default_user_id
-    store = _store(state)
-    try:
-        return MemoryAuditOut(
-            episodic=[_ep_out(m) for m in store.active_episodic(uid)],
-            semantic=[_sem_out(m) for m in store.active_semantic(uid)])
-    except Exception:
-        raise HTTPException(status_code=503, detail="memory temporarily unavailable")
+    memories = sorted(state.memories.candidate_memories(uid), reverse=True,
+                      key=lambda m: m.created_at.isoformat() if m.created_at else "")
+    return MemoryAuditOut(episodic=[memory_out(m) for m in memories],
+                          semantic=[fact_out(f) for f in state.memories.active_semantic(uid)])
 
 
 @router.get("/integrity", response_model=IntegrityOut)
-def memory_integrity(state=Depends(get_state)):
-    """Verify the tamper-evident hash chains (Layer-2 memory audit + Layer-11 safety record +
-    Layer-12 privacy audit)."""
-    uid = state.default_user_id
-    try:
-        audit_ok = PostgresAuditTrail(state.session_factory, uid).verify()
-        privacy_ok = PostgresPrivacyAudit(state.session_factory, uid).verify()
-        safety_ok = PostgresSafetyRecordStore(state.session_factory, uid).verify_chain()
-    except Exception:
-        raise HTTPException(status_code=503, detail="integrity check unavailable")
-    ok = audit_ok and privacy_ok and safety_ok
-    return IntegrityOut(status="INTACT" if ok else "TAMPER_DETECTED",
-                        audit_chain_ok=audit_ok, privacy_chain_ok=privacy_ok,
-                        safety_chain_ok=safety_ok)
+def integrity(state=Depends(get_state)):
+    """Have the tamper-evident logs been altered?"""
+    return IntegrityOut(**integrity_check_job.run(state))
 
 
 @router.get("/search", response_model=list[MemoryOut])
-def memory_search(q: str, limit: int = 5, state=Depends(get_state)):
-    """Semantic ('AI') search over episodic memory — "the time I was scared". Embeds the query and
-    asks the vector store for nearest episodes, hydrating from Postgres; degrades to a keyword scan
-    over summaries when the vector store is cold/unavailable (distinct from /messages/search)."""
-    uid = state.default_user_id
-    store = _store(state)
-    vs = getattr(state, "vector_store", None)
+def search(q: str, limit: int = 5, state=Depends(get_state)):
+    """By meaning ("the time I was scared"), falling back to the words when the model is unreachable."""
+    memories = state.memories.candidate_memories(state.default_user_id)
     limit = max(1, min(limit, 25))
     try:
-        if vs is not None and q:
-            emb = state.llm_clients["embed"].embed([q])[0]
-            hits = vs.query("episodic", emb, n_results=limit, where={"user_id": str(uid)})
-            out = []
-            for h in hits or []:
-                mem = store.get_episodic(h.get("id"))
-                if mem is not None and not getattr(mem, "is_deleted", False):
-                    out.append(_ep_out(mem))
-            if out:
-                return out
-        # Fallback: keyword scan over active episodic summaries.
-        ql = (q or "").lower()
-        return [_ep_out(m) for m in store.active_episodic(uid)
-                if ql in (getattr(m, "summary", "") or "").lower()][:limit]
+        wanted = state.embedder.embed(q)
     except Exception:
-        raise HTTPException(status_code=503, detail="memory search unavailable")
+        return [memory_out(m) for m in memories if q.lower() in m.summary.lower()][:limit]
+    scored = [(cosine_similarity(wanted, m.embedding), m) for m in memories]
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    return [memory_out(m) for score, m in scored[:limit] if score >= _CLOSE or q.lower() in m.summary.lower()]
+
+
+@router.post("/receipt", response_model=ReceiptOut)
+def check_receipt(body: ReceiptIn, state=Depends(get_state)):
+    said = verify(receipt_key(state), body.receipt)
+    return ReceiptOut(genuine=False) if said is None else \
+        ReceiptOut(genuine=True, kind=said["kind"], places=said["places"], at=said["at"])
+
+
+def _live(state, memory_id: str):
+    memory = state.memories.get_episodic(memory_id)
+    if memory is None or memory.is_deleted:
+        raise HTTPException(status_code=404, detail="memory not found")
+    return memory
 
 
 @router.get("/{memory_id}", response_model=MemoryOut)
-def get_memory(memory_id: str, state=Depends(get_state)):
-    m = _store(state).get_episodic(memory_id)
-    # get_episodic returns raw rows (Layer-12 deletion needs them too); a logically-deleted memory
-    # is a genuine 'forget' and must read as not-found — mirror the DELETE handler's is_deleted guard.
-    if m is None or getattr(m, "is_deleted", False):
+def one(memory_id: str, state=Depends(get_state)):
+    return memory_out(_live(state, memory_id))
+
+
+def _day(text: Optional[str]) -> Optional[date]:
+    try:
+        return date.fromisoformat(text) if text else None
+    except ValueError:
+        raise HTTPException(status_code=422, detail="the date must be YYYY-MM-DD")
+
+
+@router.post("/{memory_id}/correct", response_model=MemoryOut)
+def correct(memory_id: str, body: MemoryCorrectionIn, state=Depends(get_state)):
+    memory = _live(state, memory_id)
+    try:
+        apply_correction(memory, body.correction_type, now=datetime.now(UTC),
+                         embed_fn=state.embedder.embed, new_content=body.new_content,
+                         expiry_date=_day(body.expiry_date))
+    except CorrectionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    state.memories.save_episodic(memory)
+    index_episode(state, memory)
+    PostgresPrivacyAudit(state.session_factory, state.default_user_id).append(
+        "correct_memory", {"memory_id": memory_id, "correction_type": body.correction_type})
+    return memory_out(memory)
+
+
+@router.delete("/{memory_id}", response_model=ForgottenOut)
+def forget(memory_id: str, and_messages: bool = True, state=Depends(get_state)):
+    """Forget it: the memory, what was written from it and, unless told otherwise, the messages it
+    came from. The receipt proves it without repeating it."""
+    receipt = forget_memory(state, memory_id, and_messages=and_messages)
+    if receipt is None:
         raise HTTPException(status_code=404, detail="memory not found")
-    return _ep_out(m)
+    return ForgottenOut(receipt=receipt)
