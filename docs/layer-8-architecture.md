@@ -1,6 +1,9 @@
 # Layer 8 — Tools & Actions
 ## NovaAI Architecture | Complete Technical Specification
 
+> **Reading this document.** It is the design. What runs today, and where it departs from the design, is in
+> [Live wiring status](#12-live-wiring-status-current-state); where the two differ, that section is right.
+
 ---
 
 ## 1. What This Layer Is
@@ -297,85 +300,23 @@ or crashes response generation.
 
 ---
 
-## 12. Implementation Notes (as-built)
+## 12. Live wiring status (current state)
 
-- **Module map:** `tool_manager.py` (SC-1), `confirmation_gate.py` (SC-2),
-  `parameter_resolver.py` (SC-3), `action_recorder.py` (SC-4), `plugins/base_plugin.py` +
-  `plugins/{calendar,email,notes,reminders,web_search}_plugin.py`, `schemas.py`.
-- **Dependency injection:** `intent_fn` (intent detection), `search_fn` (web backend),
-  `llm_fn` (synthesis), and per-plugin backends are injected callables with safe defaults, so
-  the entire layer is testable offline with no network, OAuth, or external services.
-- **Capability-driven:** the gate and resolver are plugin-agnostic; they consume `Capability`
-  metadata. A plugin's declared tier is the authoritative baseline; intrinsic floors (§4.3) sit
-  above it. Adding a plugin is purely additive.
-- **Security (§5.1):** confirmation tokens are bound (SHA-256 of tool+operation+parameters+
-  user_id), single-use, and ownership-checked; the direct execution path is fail-closed on gated
-  tiers; undo refuses non-owners. These harden the orchestrator against confirmation replay,
-  confused-deputy, and missing-ownership classes of bug.
-- **Deviations from the May-28 scaffold:** none structural — the scaffold already modeled this
-  layer correctly (tool_manager, confirmation_gate, parameter_resolver, action_recorder, plugins).
-  The only reconciliation was documentary: this architecture doc previously held crisis content
-  (now owned by Layer 11) and has been rewritten to specify Tool Use & Actions.
-- **Test coverage:** 92 unit tests across `test_confirmation_gate` (14), `test_base_plugin` (8),
-  `test_calendar_plugin` (8), `test_email_plugin` (8), `test_notes_plugin` (7),
-  `test_reminders_plugin` (6), `test_web_search_plugin` (7), `test_parameter_resolver` (9),
-  `test_action_recorder` (8), `test_tool_manager` (17).
+**Entry point:** `api/steps/tools.py::use`, before the reply is written.
 
----
+- **Two tools, both real:** reminders and notes, kept in Postgres. The calendar, email and web-search plugins wrote to
+  in-memory stand-ins and told the user it was done; they are gone.
+- **No model call.** `intent_routing.py` fires only on a request addressed to Nova, and `api/when.py` reads the time. A
+  reminder at the wrong time is worse than a question about the time, so Nova asks when it is not clear.
+- **Reminders arrive in the conversation** at their minute (`background/reminders_job.py`).
+- **Confirmation** is asked only for removing everything at once. The rest can be undone, from the Errands page or with
+  `POST /tools/undo/{action_id}`, also after a restart.
+- The Errands page can add, finish and remove both by hand (`/tools/records/*`).
 
-*This document specifies Layer 8 (Tool Use & Actions) completely. Crisis detection and safety
-are specified separately in `docs/layer-11-architecture.md`.*
+A new tool is a `ToolPlugin` in `plugins/`, registered in `build_tool_manager`. Add one only when something real happens at the
+other end.
 
-### Live integration update (2026-07-07) — LLM tool-intent parameter extraction
+## 13. Decision log
 
-Tool routing stays on the conservative keyword rules (no false-positive chat hijacking), but a fast
-lightweight model (**gemma2:2b**, the `llm.intent` client role) now fills the parameters each
-capability declares (`backend/layer8_tools/llm_intent.py`, keyword-gated + `extract_json`-hardened).
-Natural-language requests ("email sam@… saying I'll be late") therefore form real SOFT/HARD
-confirmations instead of endless clarifications; any LLM/JSON failure degrades to keyword params.
-`GET /tools/pending` reports the real tier + reversibility. See `docs/API_REFERENCE.md`.
-
-### Live wiring status (Phase 8 polish pass, 2026-08-04)
-
-The best-audited layer yet: `backend/layer8_tools/` is fully wired end-to-end and no bugs were
-found. `ToolManager.process` runs live pre-generation via the orchestrator's `tool_use` hook
-(`api/assembly.py`), all five plugins are registered (`api/state.py::build_tool_manager`), the
-gemma2:2b parameter-extraction path is wired when an intent client is configured, and all four
-`/tools/*` routes (`pending`, `confirm`, `deny`, `undo`) + `history` operate on the real,
-Postgres-audited `ToolManager`. The security model (§5.1 — bound SHA-256 fingerprint tokens,
-fail-closed direct path, ownership-checked undo) was read line-by-line against the doc's claims
-and matches exactly; 92/92 tests pass.
-
-One limitation worth naming rather than fixing: pending confirmations (`ToolManager._pending`)
-live only in in-process memory, never persisted — a SOFT/HARD confirmation issued before a
-process restart is silently lost (the user would see `404` on `/tools/confirm/{id}`, not a
-security issue, just a UX rough edge). This is consistent with the codebase's current
-single-process, single-user deployment model (`api/routes/tools.py`'s own docstring already calls
-out the "process singleton" assumption) rather than an oversight, so it isn't blocking — but it's
-worth knowing if this ever moves to multi-worker or gets a real restart cadence.
-
-### Live wiring status (simplification pass, 2026-08-11)
-
-**File-length cleanup.** `tool_manager.py` (286 lines, the only file in this layer over the cap)
-split by responsibility, no behavior change: `intent_routing.py` (keyword routing + intent
-coercion), `pending_confirmation.py` (the `Pending` record + fingerprint hash), and
-`direct_execution.py` (`execute_tool`'s fail-closed direct path + token consumption) were
-extracted, leaving `ToolManager` itself at 185 lines. All existing import paths kept working via
-re-exports — `from backend.layer8_tools.tool_manager import _Pending` (used directly by
-`tests/unit/api/test_routes_tools.py`) and `api/routes/tools.py`'s `getattr(tm, "_pending", {})`
-both still resolve unchanged. Every other module in this layer was already under the cap.
-
-**Minor gap found on re-audit.** `ParameterGap.prompt_hint` is never set — `detect_parameter_gaps`
-constructs every `ParameterGap` with only `parameter_name`/`description`. Every sibling field is
-genuinely used (`required` is always its default `True`, correctly, since gaps are only raised for
-required parameters). Left in place rather than deleted — a plausible richer clarification-prompt
-signal for later, on an otherwise fully-wired class in the cleanest-audited layer of this pass.
-
-### Routing precision fix (first-principles re-audit, 2026-10-25)
-
-`intent_routing.py` previously matched bare substrings, so conversation containing "meeting",
-"schedule", "email", "remind" etc. was hijacked into a tool form — including "remind me what
-happened with my exam". Rules are now regexes that require a request addressed to Nova (imperative
-or "can you …"/"I need you to …"), except `remind me to|about|that|of|at|in|on|tomorrow|tonight|
-next|every` and `set|create|add a reminder`, which are inherently requests. The earlier "cleanest
-audit — zero bugs" conclusion did not hold; `tests/unit/test_tool_routing_precision.py` pins it.
+- **2026-10-25** Routing requires a request, not a keyword.
+- **2026-12-25** Only tools that do something real are kept. Parameters are read by rules, on the user's clock.

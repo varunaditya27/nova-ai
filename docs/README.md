@@ -9,14 +9,13 @@ right**; fix the document in the same change.
 |---|---|
 | [`../README.md`](../README.md) | What Nova is, how to run it, what is real and what is not yet |
 | [`NOVA_AI_MASTER_ARCHITECTURE.md`](NOVA_AI_MASTER_ARCHITECTURE.md) | The canonical map: one conversation turn, the 13 layers, invariants, storage, infrastructure |
-| `layer-N-architecture.md` | The deep spec for one layer, ending in an **as-built** section and a dated decision log |
+| `layer-N-architecture.md` | The deep spec for one layer, ending in **live wiring status** (what runs today) and a dated decision log |
 | [`API_REFERENCE.md`](API_REFERENCE.md) | Every HTTP endpoint and schema (live schema at `GET /openapi.json`) |
 | [`../frontend/BRAND.md`](../frontend/BRAND.md) | The web app's identity, voice and motion rules |
 | [`../frontend/PRODUCT_SURFACE.md`](../frontend/PRODUCT_SURFACE.md) | Which screen uses which endpoint |
 | [`../film/README.md`](../film/README.md) | Rendering the landing-page films |
-| [`POLISH_BACKLOG.md`](POLISH_BACKLOG.md) | The running log of everything found while auditing, done and open |
-| [`PENDING_WORK.md`](PENDING_WORK.md) | The same log filtered to what is still open |
-| `superpowers/` | Dated design specs and implementation plans. A historical record: they describe what was decided then, not necessarily what exists now |
+| [`POLISH_BACKLOG.md`](POLISH_BACKLOG.md) | The log of what was found and fixed |
+| [`PENDING_WORK.md`](PENDING_WORK.md) | What is still open, most useful first |
 | [`../CLAUDE.md`](../CLAUDE.md) | Working agreement for contributors and coding agents |
 
 ## Layer names
@@ -44,8 +43,8 @@ One style across every document.
   and link to the backlog entry. Never describe a plan in the present tense.
 - **Plain, specific, short.** Prefer a table or a list to a paragraph of adjectives; prefer a number to
   "many". Define a term once, in the master architecture.
-- **Dates and decisions.** Decisions are logged with an ISO date (`2026-10-25`) in the layer's decision log
-  and in the backlog; the backlog entry is marked `[done]` when closed.
+- **Dates and decisions.** Decisions are logged with an ISO date (`2026-10-25`) in the layer's decision log.
+  Open work is logged in `POLISH_BACKLOG.md` and listed in `PENDING_WORK.md`.
 - **Code and paths in backticks;** commands in fenced blocks with the language named.
 - **Diagrams** are hand-authored SVG in `docs/diagrams/`, in the brand palette, with a caption that states
   what the picture shows and alt text that says the same.

@@ -1,6 +1,9 @@
 # Layer 7 — Goals & Accountability
 ## NovaAI Architecture | Complete Technical Specification
 
+> **Reading this document.** It is the design. What runs today, and where it departs from the design, is in
+> [Live wiring status](#17-live-wiring-status-current-state); where the two differ, that section is right.
+
 ---
 
 ## 1. What This Layer Is
@@ -1054,151 +1057,26 @@ Layer 7 creates `ProactiveItem` entries using the intake contracts defined in La
 
 ---
 
-## 17. Live Wiring Status (current state)
+## 17. Live wiring status (current state)
 
-This section records how the specification above is realized in `backend/layer7_goals/` and how
-it is wired into the live pipeline. The code is the single source of truth; §1–11 are the design
-intent.
+*As of 2026-12-25.*
 
-**Module map**: SC-1 Goal Extractor → `goal_extractor.py` (`should_run_extractor`, `extract_goal`,
-`is_duplicate_goal`, `GOAL_SIGNAL_KEYWORDS`); SC-2 Goal Store → `goal_store.py` (`GoalStore`,
-`apply_transition`, `STATUS_TRANSITIONS`); SC-3 Progress Monitor → `progress_monitor.py`
-(`classify_progress_signal`, `update_progress_score`, `compute_momentum`, `run_staleness_scan`);
-SC-4 Accountability Response Modifier → `accountability_modifier.py` (`decide_goal_reference` →
-`GoalContextPacket`); SC-5 Goal Decomposer → `goal_decomposer.py` (`decompose_goal`,
-`register_milestones_with_layer6`, `check_milestone_completion`); orchestrator (§8) → `engine.py`
-(`run_goal_pipeline` → `Layer7Output`); dataclasses/enums → `schemas/` package.
+**Entry points:** `api/writers/goals.py::follow` (after a turn), `api/steps/noticing.py::_goal` (during one),
+`background/goal_staleness_job.py` (weekly).
 
-**File-length cleanup (2026-08-11).** `schemas.py` (342 lines, the only file in this layer over
-the cap) split into a `schemas/` package by sub-component (`enums.py`, `goal.py`,
-`extraction.py`, `progress.py`, `context.py`), no behavior change. Every other module in this
-layer was already under the cap. All existing import paths kept working via re-exports.
+- Goals are heard in conversation or added on the Goals page, broken into steps and habits, and followed from what the
+  user mentions.
+- Habits are counted on the user's day, not UTC's.
+- **A quiet goal is `paused`, never `abandoned`.** Only the user can give a goal up, and mentioning a paused one brings it
+  back.
+- A check-in is identified by goal and date, so each deadline can be asked about.
+- `PATCH /goals/{id}` and `POST /goals/{id}/milestones/{milestone_id}/reached` change them by hand.
 
-**Type reuse and dependency direction**: Layer 7 imports `EmotionClassification` from Layer 3 (the
-`emotional_state` used in SC-4's distress check). The SC-5 Layer 6 handoff imports Layer 6's
-`on_goal_milestone_approaching` intake contract and returns Layer 6 `ProactiveItem`s — closing the
-loop the Proactive Engine already consumes (§9.4 there). There is no forward dependency cycle:
-Layer 6's intake takes plain goal fields, and Layer 7 calls it.
+---
 
-**Dependency injection for offline testability**: the three LLM uses are injected: SC-1
-extraction (`llm_fn` returning a dict/JSON), SC-3 post-session deep inference (an LLM call wired
-by the pipeline; the inline path is keyword-only and never blocks), and SC-5 decomposition
-(`llm_fn`). The embedding comparisons — dedup (SC-1), relevance (SC-2), milestone matching (SC-5)
-— accept an injected `similarity_fn` with a token-overlap default. With nothing injected the layer
-degrades exactly as §10 prescribes: SC-1 returns "no goal," SC-5 returns empty milestones, and the
-synchronous path still produces a valid (empty) `GoalContextPacket`.
+## 18. Decision log
 
-**Behavioral deviations from the design text**: lifecycle is folded into the Goal Store rather than
-a separate lifecycle module — the doc lists SC-2 as "Goal Store" with lifecycle management, but the
-explicit `STATUS_TRANSITIONS` table and `apply_transition` live directly in `goal_store.py` (the
-§4.6 table and the §5.6 staleness reasons use different trigger names, `stale_21_days` vs.
-`stale_14_days`; both are encoded, and the 24h scan emits `stale_14_days` for active/on-track goals
-per §5.6). Extraction runs inline only when an `extractor_llm_fn` is supplied, always
-failure-tolerantly (wrapped in `_safe`), so the synchronous response path is never blocked (§10),
-even though §2 describes SC-1 as asynchronous. The May-28 scaffold's `goal_lifecycle`, `task_engine`,
-`conflict_detector`, and `life_event_tracker` modules were removed — lifecycle lives in the store,
-and task plans / goal-conflict detection / life-event cascades are out of scope for the doc's five
-SCs.
-
-**Hard rules as implemented (§10, §11)**: the synchronous path is wrapped so SC-2 failing returns
-`[]` and SC-4 then yields `should_reference_goal=False` — a Layer 7 failure never blocks the
-response. Goals yield to the present moment: `decide_goal_reference` hard-blocks crisis /
-emotional_support / casual modes and brand-new relationships, and only ever references the single
-highest-relevance goal (§6.4). Progress scores are internal only — `GoalContextPacket` carries
-plain-language `response_instruction` / `tone_instruction`, never a numeric score for the user (§11
-principle 2).
-
-**SC-1 Goal Extractor**: live, runs inline per turn via `run_goal_pipeline`/`make_goal_writer`
-when an LLM is configured; always failure-tolerant, so extraction can never block a response.
-
-**SC-2 Goal Store**: live; every turn's extraction/retrieval goes through `GoalStore`. Status now
-correctly transitions to `"completed"`/`"abandoned"` (with a new `status_changed_at` timestamp)
-when `run_goal_pipeline` sees a terminal `progress_signal` — previously no live code path ever set
-a terminal status at all (see Decision Log, 2026-08-09), which also silently starved Year in
-Review's achievement counting (`docs/layer-10-architecture.md`).
-
-**SC-3 Progress Monitor**: live inline (keyword-based `classify_progress_signal` on every turn) plus
-an async post-session deep-inference path. `run_staleness_scan` (the `TENTATIVE`→`ARCHIVED`/
-`ACTIVE`/`ON_TRACK`→`AT_RISK`/`AT_RISK`→`ABANDONED` decay path, §5.6) is wired via
-`background/goal_staleness_job.py`, a new weekly job that loads every non-terminal goal, runs the
-real scan, and persists each `GoalStateChange` through `PostgresGoalStore`
-(`goal_staleness_days` config key, default 7). Without this job a goal the user simply stops
-mentioning would never decay on its own — it could only reach a terminal state through an explicit
-completion/abandonment phrase.
-
-**SC-4 Accountability Response Modifier**: live and runs **pre-generation**, same-turn.
-`decide_goal_reference` is pure/read-only, so `api/state.py::make_goal_provider` calls
-`get_relevant_goals` → `classify_progress_signal` → `decide_goal_reference` directly from the read
-path, using this turn's *live* `conversation_mode`/`emotional_state`/`relationship_stage` — not a
-persisted decision from the post-turn writer. This is deliberate: "goals yield to the present
-moment" (§11 principle 3) is a same-turn invariant, and persisting-and-replaying a decision from
-`make_goal_writer` (which runs post-turn, since Layer 2 is read-only during inference) would
-reference a goal under a stale gate computed under *last* turn's mode — wrong exactly on the turns
-where mode changes (e.g. casual → crisis). `api/assembly.py::_goal_directive` consumes the real
-`GoalContextPacket.response_instruction` directly; its own duplicated `_GOAL_BLOCKED_MODES`/stage
-check was deleted once `decide_goal_reference` was confirmed to already enforce the same §6.3 hard
-rule internally (duplicating it was exactly the drift risk CLAUDE.md warns about — a rule fixed in
-one place, silently unfixed in the other). The directive text is progress-signal-differentiated
-(celebratory on completion, gentle on a distressed setback, a one-sentence topic connection when
-relevant), capped to the single highest-relevance goal.
-
-**SC-5 Goal Decomposer**: live, called from `api/state.py::make_goal_writer` for every goal
-`run_goal_pipeline` newly creates. The goal is reloaded from the store, decomposed via an LLM call
-(JSON milestones with `target_date`/`progress_weight` + habits, per `build_decomposition_prompt`),
-and `goal.milestones`/`goal.habits` are persisted back — `decompose_goal`'s own `_parse_date`
-accepts an ISO `target_date` string from the LLM directly, so no separate date-parsing component
-was needed. `engine.py`'s `Goal(...)` construction threads `deadline_description`,
-`deadline_is_inferred`, `has_metric`, and `metric_description` from the extractor's already-computed
-fields (previously extracted and silently dropped at construction). `Goal.deadline` (a parsed
-`datetime`) is still never populated — no natural-language date parser exists anywhere in this
-codebase, and building one is out of scope for a wiring pass — but `deadline_description` reaching
-the goal is enough for SC-5's decomposition prompt to see the user's stated deadline instead of
-always "open-ended." `register_milestones_with_layer6` (an alternate, earlier Layer-6-handoff path)
-remains deliberately uncalled — it is redundant with `goal_checkin_item`
-(`api/proactive_gen.py`), which already covers the same milestones every turn via
-`make_proactive_writer`; wiring both would risk two divergent paths writing the same
-`GOAL_CHECK_IN` item. `Layer7Output.milestones_decomposed` (a summary/audit field) is not
-populated — cosmetic, not load-bearing.
-
-**Recurring bug class worth remembering**: `Goal.milestones`/`Goal.habits` were declared as bare
-`list` (with only a `# list[Milestone]` comment) rather than the parameterized `list[Milestone]`.
-The shared `infra/db/memory_serde.from_jsonable` only reconstructs nested dataclasses from a real
-parameterized generic — with a bare annotation, a reloaded goal's milestones silently round-tripped
-as plain `dict`s instead of `Milestone` objects, which `goal_checkin_item`'s
-`getattr(ms, "target_date", None)` would then silently read as `None` (the fallback default hides
-the mismatch instead of raising). Fixed to `list[Milestone]`/`list[Habit]`. The same pattern was
-independently found and fixed in Layer 9's `UserFormatProfile.explicit_format_feedback_events` and
-Layer 10's `NarrativeArc.chapters`/`LifeChapter.defining_moments` — worth grepping for bare `list`
-annotations on any dataclass that round-trips through `memory_serde` before adding a new one.
-
-**Test coverage**: 58 unit tests across six files (`test_goal_extractor.py`, `test_goal_store.py`,
-`test_progress_monitor.py`, `test_accountability_modifier.py`, `test_goal_decomposer.py`,
-`test_layer7_engine.py`) covering every sub-component and the orchestrator, plus real
-end-to-end tests through `api/assembly.py`/`api/state.py` proving each wiring fix below against
-real object shapes rather than mocked pipeline steps.
-
-**Newly found gaps (2026-08-11 re-audit):**
-
-- **Three more `Layer7Output` audit fields never populated, extending the existing
-  `milestones_decomposed` note above.** `run_goal_pipeline` only ever sets `goal_context_packet`/
-  `goals_updated`/`new_goals_created`; `proactive_items_created`, `layer2_uwm_update`, and
-  `stale_goals_updated` stay permanently empty/`None`. Consistent with the same reasoning already
-  given for `milestones_decomposed` — the real work happens via direct `GoalStore` persistence
-  and separate background jobs (`goal_staleness_job.py`, `proactive_gen.py`), not through this
-  return value, so `Layer7Output` is a partial summary/audit struct by design, not a bug.
-- **`Habit` check-in tracking is a genuine missing sub-feature, not just unset fields.** SC-5
-  decomposition genuinely constructs `Habit` objects (`title`/`description`/`frequency`/
-  `target_count_per_period`/`goal_id`/`created_at`), but `current_streak`/`best_streak`/
-  `total_check_ins`/`last_checked_in`/`status` (beyond the `"active"` default) are never touched
-  anywhere — there is no habit check-in surface (route, background job, or turn-level detector)
-  in this codebase at all. Real feature work if ever prioritized, not a wiring fix.
-- **Six `Goal` fields never set by extraction or decomposition:** `title_embedding`,
-  `outcome_definition`, `motivation_notes`, `prior_attempts`, `last_setback_at`,
-  `emotional_weight_updated_at`. Every sibling field on the same live, per-turn-updated class is
-  genuinely populated. Left in place — each is a plausible signal a richer extraction prompt
-  could fill in later, following the precedent set in every other layer this pass.
-
-## 18. Decision Log
+- **2026-12-25** Silent goals are paused rather than abandoned; check-ins are per date; goals carry their source message.
 
 - **2026-10-25 (first-principles re-audit):** (1) **Bug fixed — unrelated chatter could complete or
   abandon a goal.** "I'm done for the day, so tired" marked the most recently mentioned goal

@@ -56,49 +56,42 @@ conversation with one person over a very long time.**
 
 ## Quick start
 
-**You need:** Docker with Compose v2, Python 3.11+, Node 20+, and a machine that can run a 7B model (about 16 GB
-of RAM, a GPU helps, and roughly 10 GB of disk for the models).
+**You need** [Docker](https://docs.docker.com/get-docker/) with Compose v2, [Ollama](https://ollama.com/download), and a computer that can
+run a 7B model: about 16 GB of memory and 12 GB of free disk. A graphics card makes it much faster.
 
 ```bash
 git clone https://github.com/varunaditya27/nova-ai.git
 cd nova-ai
 
-# 1. Backing services: Postgres, ChromaDB, Ollama, Kokoro (speech out), faster-whisper (speech in).
-#    The first start downloads the models (qwen2.5:7b, gemma2:2b, nomic-embed-text), which takes a while.
-cp docker/.env.example docker/.env
-docker compose -f docker/docker-compose.yml up -d
-docker compose -f docker/docker-compose.yml logs -f ollama      # wait for "models ready"
+ollama pull qwen2.5:7b
+ollama pull nomic-embed-text
 
-# 2. The API on http://127.0.0.1:8000 (applies database migrations first)
-python3 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
-bash scripts/run_local.sh
-
-# 3. The web app on http://localhost:3000 (in a second terminal)
-cd frontend
-npm install
-npm run dev
+docker compose -f docker/docker-compose.yml --profile app up -d
 ```
 
-Open <http://localhost:3000>. The first visit lands on the welcome page; **Begin** starts the conversation.
+Open <http://localhost:3090>. The first visit lands on the welcome page; **Begin** starts the conversation. If something is
+missing, Nova says what it is.
 
-Check that everything is up: `curl http://127.0.0.1:8000/health/ready` should report Postgres reachable. The
-API explorer is at <http://127.0.0.1:8000/docs>.
+- **On Linux**, Ollama listens only to its own computer by default, which Docker is not part of. Start it with
+  `OLLAMA_HOST=0.0.0.0` (and a firewall), or let Docker run it: add `--profile ollama` to the command above and set
+  `OLLAMA_BASE_URL=http://ollama:11434` in `docker/.env`. The models are then downloaded for you.
+- **Settings**: copy `docker/.env.example` to `docker/.env` for your time zone, the country whose helplines Nova should know, and
+  the model.
+- **Stop it** with the same command and `down`. Your data stays. Privacy, in the app, exports or erases it.
 
-Use different local models with `NOVA_MAIN_MODEL` and `NOVA_MINI_MODEL` (see `docker/.env.example`).
-All services bind to `127.0.0.1` only.
+To work on the code, see [Development](#development).
 
 ---
 
 ## How a turn works
 
-<p align="center"><img src="docs/diagrams/turn.svg" alt="One conversation turn: the message passes perception, recall, classification and generation, then guardrails and delivery, while a crisis scan runs in parallel and can veto the reply; writes happen after the reply and feed the next turn." width="100%"></p>
+<p align="center"><img src="docs/diagrams/turn.svg" alt="One conversation turn. A crisis scan reads the message before anything else, and Layer 3 reads it a second time; either can replace the reply. Otherwise the message is perceived, read, matched with memories and answered in one model call, then checked and delivered. Notes are taken after the reply and feed the next turn." width="100%"></p>
 
-<p align="center"><sub>One turn. The thirteen layers are not a chain: a crisis scan runs beside the pipeline and can veto the reply, tool requests skip generation, and everything that persists is written after you have your answer.</sub></p>
+<p align="center"><sub>One turn. A crisis is noticed before anything else runs; a request for a reminder skips the writing step; notes are taken once you have your answer.</sub></p>
 
-Casual messages take a fast path (System 1: one model call). Emotional or complex ones take the full path
-(System 2: a planner drafts what to say, a refiner adjusts tone and warmth without changing the facts). Both
-use the same local model; the difference is depth, not size.
+One model call reads the message: emotion, intent, what kind of moment it is. One writes the reply, from a brief that holds who you are, what
+is going on in your life, what came to mind, and what time it is for you. Afterwards one more reads the exchange and decides what is worth
+keeping. It is all one local model.
 
 ### The 13 layers
 
@@ -107,21 +100,21 @@ use the same local model; the difference is depth, not size.
 *Figure: the thirteen layers, grouped for reading.*
 
 
-| # | Layer | What it does | State |
-|---|---|---|---|
-| 1 | [Input Perception](docs/layer-1-architecture.md) | Reads time of day, silence, typing behaviour; never shows the model a raw timestamp | Live. Voice-prosody input is not wired |
-| 2 | [Memory](docs/layer-2-architecture.md) | Episodic, semantic and identity memory; competitive recall; forgetting and consolidation; hash-chained audit | Live |
-| 3 | [Emotion & Reasoning](docs/layer-3-architecture.md) | One model call classifies emotion and intent; resolves the conversation mode | Live |
-| 4 | [Persona & Generation](docs/layer-4-architecture.md) | Stable personality, drift detection, plan-then-refine generation | Live |
-| 5 | [Social Intelligence](docs/layer-5-architecture.md) | The people in your life, their events, recurring patterns, coaching | Live |
-| 6 | [Proactive Engagement](docs/layer-6-architecture.md) | Decides when Nova should speak first; timing gates; live push | Live |
-| 7 | [Goals & Accountability](docs/layer-7-architecture.md) | Extracts goals from talk, tracks progress and habits, nudges | Live |
-| 8 | [Tools & Actions](docs/layer-8-architecture.md) | Intent, confirmation, execution and undo for five plugins | Live. Plugins use local in-memory backends |
-| 9 | [Output & Interaction](docs/layer-9-architecture.md) | Pacing, streaming and voice (SSML to Kokoro) | Live |
-| 10 | [Longitudinal Life](docs/layer-10-architecture.md) | Weekly chapters, retrospectives, a life calendar | Live |
-| 11 | [Safety & Crisis](docs/layer-11-architecture.md) | Crisis detection, guardrails, escalation veto, dependency monitor | Live. Best effort, see below |
-| 12 | [Privacy & Data](docs/layer-12-architecture.md) | Genuine deletion with a signed receipt, tamper-evident chains, zero-knowledge sync | Live. Encryption at rest is not deployed |
-| 13 | [Onboarding & Cold Start](docs/layer-13-architecture.md) | Gentle first weeks; learns by watching and asking one question at a time | Live. Feature pacing is not wired |
+| # | Layer | What it does |
+|---|---|---|
+| 1 | [Input Perception](docs/layer-1-architecture.md) | Your local time, the silence before a message, how it was typed. The model never sees a raw timestamp |
+| 2 | [Memory](docs/layer-2-architecture.md) | Facts, moments and what is going on; recall that matches your mood; letting go of what stopped mattering |
+| 3 | [Emotion & Reasoning](docs/layer-3-architecture.md) | What a message means, and what kind of moment it is |
+| 4 | [Persona & Generation](docs/layer-4-architecture.md) | Who Nova is, and the reply |
+| 5 | [Social Intelligence](docs/layer-5-architecture.md) | The people in your life |
+| 6 | [Proactive Engagement](docs/layer-6-architecture.md) | Whether and when Nova writes first |
+| 7 | [Goals & Accountability](docs/layer-7-architecture.md) | Goals heard in conversation, their steps, and habits |
+| 8 | [Tools & Actions](docs/layer-8-architecture.md) | Reminders that arrive on time, and notes |
+| 9 | [Output & Interaction](docs/layer-9-architecture.md) | How a reply looks, arrives and sounds |
+| 10 | [Longitudinal Life](docs/layer-10-architecture.md) | Weeks, chapters and look-backs, written from what happened |
+| 11 | [Safety & Crisis](docs/layer-11-architecture.md) | Noticing a crisis and answering it; checking every reply |
+| 12 | [Privacy & Data](docs/layer-12-architecture.md) | Complete forgetting with a signed receipt, corrections, export, erase |
+| 13 | [Onboarding & Cold Start](docs/layer-13-architecture.md) | The first few conversations |
 
 The canonical description is [`docs/NOVA_AI_MASTER_ARCHITECTURE.md`](docs/NOVA_AI_MASTER_ARCHITECTURE.md).
 
@@ -144,7 +137,7 @@ that Nova **keeps** things, and it looks and sounds like it.
   visitor's real hour before the stamp is pressed, scored with GSAP, with a still, static version for anyone who
   prefers reduced motion. The "how it grows" scene scrubs frames rendered with Remotion.
 - **Plain language.** Enum values, timestamps in ISO format and raw scores never reach the screen.
-- **Accessible and tested.** Playwright runs axe checks on every page in all four lights.
+- **Accessible and tested.** Playwright runs whole journeys against the real backend, and axe checks on every page in all four lights.
 
 More: [`frontend/README.md`](frontend/README.md), [`frontend/BRAND.md`](frontend/BRAND.md),
 [`frontend/PRODUCT_SURFACE.md`](frontend/PRODUCT_SURFACE.md) (screens to endpoints), and [`film/`](film/README.md).
@@ -159,83 +152,72 @@ More: [`frontend/README.md`](frontend/README.md), [`frontend/BRAND.md`](frontend
 
 | Part | Technology |
 |---|---|
-| API | FastAPI, 40+ routes, server-sent events for streaming. Reference: [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) |
-| Relational store | PostgreSQL 16 via SQLAlchemy 2, schema managed by Alembic |
-| Vector store | ChromaDB with `nomic-embed-text` embeddings |
-| Models | Ollama. **Main** tier (`qwen2.5:7b`) writes replies and classifies; **mini** tier (`gemma2:2b`) fills tool parameters |
-| Speech | Kokoro for text to speech, faster-whisper for speech to text |
-| Background work | APScheduler in the API process: memory consolidation, proactive checks, weekly chapters, integrity checks |
+| API | FastAPI. Reference: [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) |
+| Everything Nova keeps | PostgreSQL 16, SQLAlchemy 2, Alembic |
+| Finding memories by meaning | ChromaDB: vectors and ids, never words. Optional |
+| Models | Ollama: `qwen2.5:7b` for everything it says and reads, `nomic-embed-text` for vectors |
+| Speech | Kokoro reads aloud, `speaches` (faster-whisper) listens. Both optional |
+| While you are away | Jobs inside the API process. What was missed while the computer was off is done at the next start |
 
-The cognitive layers themselves are pure Python standard library and dependency-injected; the third-party
-dependencies live in `infra/`, so the whole backend suite runs offline.
+The layers themselves use only the Python standard library and are handed everything they need.
 
 ---
 
 ## Status and limits
 
-Nova is a working, tested system and a research platform, **not a hardened product**. Read this before you put
-real conversations into it.
+Nova is a personal project and a research platform, **not a hardened product**. Read this before you put real conversations into it.
 
-- **Single user, no authentication.** The API trusts whoever can reach it. Keep it on localhost (the default).
-- **No encryption at rest yet.** The hash chains make tampering detectable and deletion is real, but Postgres
-  and the vector store hold plaintext. Encryption (SQLCipher, key management) is designed, not deployed.
-- **Tools are a proof of concept.** Calendar, email, reminders, notes and web search run against local in-memory
-  backends: the confirm, execute and undo pipeline is real, but nothing reaches a real inbox or the internet.
-- **Small local models.** Quality is bounded by a 7B model. The architecture swaps in a larger one with one
-  setting.
-- **Some designed pieces are intentionally unwired** where nothing feeds them yet, for example voice-prosody
-  input and onboarding feature pacing. Each is logged in [`docs/POLISH_BACKLOG.md`](docs/POLISH_BACKLOG.md).
-- **No WebSocket transport.** Server-sent events cover streaming and push.
+- **One person, no sign-in.** Whoever can open the page is you. Everything is bound to this computer, and other websites are refused;
+  keep it that way.
+- **Not encrypted on disk.** Forgetting is complete and tampering shows, but the database is plain. Use disk encryption.
+- **A 7B model.** It misreads things and now and then remembers one wrongly. Everything it keeps can be corrected on the Memory page. A larger
+  model is one setting.
+- **It takes a while.** A reply is two model calls: seconds on a graphics card, up to a minute on a processor alone.
+- **English first.** It copes with mixed Hindi and English; crisis wording is only covered well in English.
 
 ### A note on safety
 
-Nova is not a therapist, a doctor or an emergency service. Crisis detection is best effort (a lexical net, the
-classifier's flag, and an independent scan that can veto the reply) and has not been clinically validated. If you
-or someone near you is in danger, contact local emergency services. The app's Care page lists helplines for India
-(iCall, Vandrevala Foundation, NIMHANS); change them in `frontend/lib/care.ts` for your region.
+Nova is not a therapist, a doctor or an emergency service. Crisis detection is best effort (a list of warning phrases and the
+model's own reading; either can replace the reply) and has not been clinically validated. If you
+or someone near you is in danger, contact local emergency services. Nova gives helplines for India, the US and the UK (`NOVA_REGION`), and
+the international directory anywhere else. The Care page lists the Indian ones; change them in `frontend/lib/care.ts`.
 
 ---
 
 ## Development
 
 ```bash
-.venv/bin/pytest                         # backend: 1657 tests, offline, no services needed
-cd frontend && npm test                  # web logic (vitest)
-cd frontend && npm run test:e2e          # browser and accessibility checks (needs the live stack)
+python3 -m venv .venv && .venv/bin/pip install -r requirements.lock -e ".[dev]"
+docker compose -f docker/docker-compose.yml up -d      # database, vector store, voice
+bash scripts/run_local.sh                              # the backend, on :8000, reloading
+cd frontend && npm install && npm run dev              # the web app, on http://localhost:3000
 ```
 
-```text
-nova-ai/
-├── api/            FastAPI app: routes, streaming, assembly of the layer hooks, state
-├── backend/        layer1_input … layer13_onboarding, and pipeline/ (the conversation orchestrator)
-├── infra/          LLM clients, Postgres and Chroma adapters
-├── background/     Scheduled jobs
-├── migrations/     Alembic schema migrations
-├── config/         defaults.yaml and one file per layer
-├── frontend/       The Next.js web app
-├── film/           Remotion source for the "how it grows" frames
-├── docker/         Compose file and Dockerfiles
-├── docs/           Architecture, API reference, per-layer specs, diagrams
-├── scripts/        run_local.sh
-└── tests/          unit/, integration/, integration_infra/
+```bash
+.venv/bin/ruff check . && .venv/bin/pytest             # backend: seconds, nothing else running
+cd frontend && npm test                                # web logic
+cd frontend && npm run build && npm run test:e2e       # journeys and accessibility, with a scripted model
+.venv/bin/python -m evals                              # how the real model does (needs Ollama)
 ```
+
+<p align="center"><img src="docs/diagrams/repo-layout.svg" alt="The repository's folders and what each one holds." width="80%"></p>
 
 ### Documentation
 
 Start with [`docs/README.md`](docs/README.md), which lists every document, the layer names and the writing style.
 
 - [`docs/NOVA_AI_MASTER_ARCHITECTURE.md`](docs/NOVA_AI_MASTER_ARCHITECTURE.md): the canonical map. Read first.
-- `docs/layer-N-architecture.md`: one deep spec per layer, each ending in an as-built section and a decision log.
+- `docs/layer-N-architecture.md`: one design per layer, each ending in what runs today and a decision log.
 - [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md): every endpoint and schema.
-- [`docs/POLISH_BACKLOG.md`](docs/POLISH_BACKLOG.md) and [`docs/PENDING_WORK.md`](docs/PENDING_WORK.md): what was found while auditing, and what is still open.
+- [`docs/PENDING_WORK.md`](docs/PENDING_WORK.md): what is still open. [`docs/POLISH_BACKLOG.md`](docs/POLISH_BACKLOG.md): the log of what was found and fixed.
 - [`CLAUDE.md`](CLAUDE.md): the working agreement for contributors and coding agents.
 
 When code and a document disagree, the code wins; then the document gets fixed.
 
 ### Contributing
 
-Issues and pull requests are welcome. Keep diffs small, add a test that goes through the real route or
-orchestrator rather than mocked steps, and update every document the change touches in the same commit. The
+Issues and pull requests are welcome. Keep diffs small, add a test that goes through the running app (`tests/app/`)
+rather than mocked steps, and update every document the change touches in the same commit. The
 rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ---

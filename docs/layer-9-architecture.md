@@ -1,6 +1,9 @@
 # Layer 9 — Output & Interaction
 ## NovaAI Architecture | Complete Technical Specification
 
+> **Reading this document.** It is the design. What runs today, and where it departs from the design, is in
+> [Live wiring status](#13-live-wiring-status-current-state); where the two differ, that section is right.
+
 ---
 
 ## 1. What This Layer Is
@@ -1159,90 +1162,32 @@ class Layer9Output:
 
 *This document specifies Layer 9 completely. All four sub-components have full schemas, all algorithms are specified with exact logic, and all gaps from prior documents — the streaming-with-typing-overlay architecture (cold-start problem), response length calibration with Layer 4 upstream injection, the complete six-type micro-interaction taxonomy with trigger conditions and frequency caps, the SSML generation pipeline with prosody tables and filler policy, the voice content transform layer, the TTS engine abstraction interface, the Format Decision Matrix with all seven conversation modes, the markdown prohibition enforcement, the User Format Profile with its update logic, and the engagement signal feedback loop — are fully resolved. No behavior of Layer 9 requires assumptions or inferences from other documents.*
 
-## 13. Live Wiring Status (current state)
+## 13. Live wiring status (current state)
 
-**Voice endpoint**: live over HTTP. `POST /voice` (`api/routes/voice.py`) builds
-prosody-annotated SSML for the given conversation mode and dispatches it to the **Kokoro** backend
-(`build_voice_backend` on `AppState`, httpx transport), returning `audio/mpeg` — or `503` so the
-client falls back to text (Layer-9 degrade-to-text contract). The reply is XML-escaped before it goes into the
-SSML document, the route switches on the spoken-form transforms (links, headers, bullets), and `KokoroBackend` sends
-`ssml: true` + `allow_voice_tags: true`, without which Kokoro-FastAPI reads the tags aloud. See `docs/API_REFERENCE.md`.
+*As of 2026-12-25.*
 
-**Primary `POST /chat` delivery**: live and correct. `ConversationOrchestrator._safe_deliver` now
-writes Layer 9's `deliver()` return value back onto `ctx.response_text` — the field
-`OrchestratedOutput.response_text`/`ChatResponse.response` actually returns — so the
-markdown-stripping backstop (§6.4), emoji limiting, closing signals, and transition phrases
-produced by Layer 9 are what the primary chat response actually contains, not thrown away. (Root
-cause of the original bug: `deliver()` was called and stored on `ctx.delivered`, but nothing
-copied it onto `ctx.response_text`; `/chat/stream` and the persisted message log were unaffected
-because both already read `ctx.delivered` in preference to `ctx.response_text`.)
+**Entry points:** `api/steps/delivering.py::deliver` (every reply), `api/streaming.py`, `api/routes/voice.py`.
 
-**Context parameters forwarded through `api/assembly.py::deliver()`**: `conversation_mode`,
-`crisis_mode_active`, `emotional_intensity`, `relationship_stage`, and `circadian_band` are all
-live-forwarded — these are the parameters with a *visible* effect on delivered text
-(`emotional_intensity > 0.65` drives `compute_format_spec`'s `pure_prose` branch;
-`relationship_stage` drives register/emoji policy; `circadian_band` drives
-`thinking_pause.py`'s late-night/morning multipliers and `voice_synthesizer`'s circadian phrasing).
-`relationship_stage` crosses a real vocabulary mismatch at the boundary: Layer 4's
-`RelationshipState.stage` uses `new/acquaintance/developing/established/close`, while Layer 9's
-modules use `stranger/acquaintance/friend/close_friend` — only `acquaintance` overlaps naturally.
-`api/assembly.py` applies an explicit mapping (`new→stranger`, `developing/established→friend`,
-`close→close_friend`) rather than forwarding the raw value, which would have put every non-`new`
-brand-new user into `register="intimate"`. `semantic_draft` (for self-edit replay),
-`complexity_score`, `turn_type`, `urgency_level`, and `voice_mode` are **not** forwarded —
-`turn_type`/`urgency_level`/`complexity_score` have no live source anywhere upstream, and
-`voice_mode` needs the Layer 1 attachment/multimodal gap (`docs/layer-1-architecture.md`),
-which stays correctly unwired since no backend exists for it; `semantic_draft` was deliberately
-scoped out (see event replay below).
+| | Module | Does |
+|---|---|---|
+| SC-1 | `format_adapter.py` | How the reply looks: prose, or lists and code when the talk is technical. Code is never touched |
+| SC-2 | `pacing.py` | How long each word waits before it appears |
+| SC-3 | `voice_synthesizer.py` | The reply as SSML for Kokoro; code and links are described, not read out |
+| SC-4 | `user_format_profile.py` | What they asked for ("keep it short") sticks; habits move slowly |
 
-**`UserFormatProfile` learning loop**: fully live. A `format_profile` table
-(`infra/db/models/format_profile.py`, one JSONB row per user) backs a `PostgresFormatProfileStore`
-and `api/state.py::make_format_profile_writer` in the post-turn writer chain. The cross-turn "did
-the user skim a long response" signal (§6.6) is self-contained rather than re-querying
-`PostgresMessageStore`: `UserFormatProfile` carries `last_response_length`/`last_response_at`
-bookkeeping fields the writer reads before computing this turn's signals and overwrites at the
-end; latency reuses Layer 1's `response_latency_ms`. `classify_format_feedback` pre-filters so
-ordinary turns don't append a None-preference `FormatFeedbackEvent` — only turns whose text
-matches the module's feedback keywords do. `api/state.py::make_format_profile_provider` feeds the
-persisted profile into `deliver()`'s `user_format_profile` argument, so the length target reflects
-what was actually learned instead of the hardcoded `medium` default. All three previously
-uncomputed schema fields are now real: `avg_user_message_length` blends toward each turn's real
-message length; `emoji_usage_rate` blends toward a 0/1 signal from `format_adapter.py`'s own
-`_EMOJI_RE` (imported, not re-derived, to avoid the two regexes drifting apart); `uses_slang_themselves`
-flips to `True` (sticky) the first time Layer 4's `style_learning.py`'s real `_CASUAL` regex
-matches the user's message — deliberate cross-layer reuse of a signal Layer 4 already computes for
-its own `formality_preference` EMA, rather than a second slang detector. All three use a
-`_ENGAGEMENT_EMA = 0.2` blend rate matching `style_learning.py`'s own rate, and are fed by
-`user_message_text` passed into `update_format_profile` from `ctx.message`.
+- **The stream** is `meta`, `token`…, `done` or `error`, with `: waiting` comments while the model works. The reply is
+  finished and checked before the first word is sent.
+- **Speech in** is `POST /voice/transcribe`, served by `speaches` (faster-whisper).
 
-**Event-sequence replay on `/chat/stream`**: thinking-pause and backchannel events replay live;
-self-edit show/delete replay was confirmed out of scope with the user (not a real product need) —
-`deliver()` never forwards `semantic_draft`, so `self_edit_plan` stays `None` regardless.
-`api/assembly.py::deliver()` stashes the real `orchestrate_output()` event list on
-`ctx.layer9_events` (same mutable-`TurnContext` side-effect pattern as Layer 4's
-`ctx.semantic_draft_obj`); `TurnContext`/`OrchestratedOutput` both carry the field through
-`_to_output`. `api/streaming.py::stream_turn` replays `thinking_pause`/`backchannel` events as new,
-additive SSE frames emitted before the token stream begins — the existing `meta`/`token`/`done`
-contract is unchanged, so a client that doesn't recognize the new frame names simply ignores them.
-`format_spec_applied` (the `FormatSpec` Layer 9 computes every turn) is similarly stashed on
-`ctx`/`OrchestratedOutput` rather than exposed through `ChatResponse` — the same restraint applied
-to Layer 6's ungated `content_basis` (`docs/layer-6-architecture.md`) against inventing API surface
-ahead of a real client need — reachable by a future consumer without a premature contract.
+**Removed:** simulated typing, self-correction and thinking pauses. They pretended to be a person, and they made people
+wait for a reply that was already there. With them went the interaction orchestrator, the length calibrator (length is now
+asked for in the prompt, which works, rather than cut afterwards) and the typing-event schema.
 
-**Verified NOT a bug**: the architecture doc's own `enforce_format_spec` pseudocode (§6.4) has a
-latent no-op — its `lambda m: m.group(1) if m.lastindex else m.group(0)` returns the match
-unchanged for every pattern without a capture group (headers, bullets, numbered lists, horizontal
-rules). The as-built `format_adapter.py` does **not** have this bug: it uses direct
-`pattern.sub("", text)` for those patterns, and only the bold pattern needs (and correctly gets)
-the capture-group substitution (`_BOLD_RE.sub(r"\1", text)`).
+---
 
-**Recurring bug class worth remembering**: `UserFormatProfile.explicit_format_feedback_events` was
-declared as bare `list` rather than `list[FormatFeedbackEvent]` — the same serde-breaking pattern
-(silently round-trips as plain `dict`s through `infra/db/memory_serde`) independently found in
-Layer 7's `Goal.milestones`/`Goal.habits` and Layer 10's `NarrativeArc.chapters`/
-`LifeChapter.defining_moments`. Fixed here to the parameterized form.
+## 14. Decision log
 
-## 14. Decision Log
+- **2026-12-25** Rebuilt as four small modules. Pretend typing, pauses and self-edits removed. Code indentation is preserved; sentence pauses in speech work.
 
 - **2026-07-07:** Voice synthesis exposed over HTTP via `POST /voice`, dispatching real
   prosody-annotated SSML to the Kokoro backend, degrading to `503` so clients fall back to text.

@@ -1,6 +1,9 @@
 # Layer 5 — Social Intelligence
 ## NovaAI Architecture | Complete Technical Specification
 
+> **Reading this document.** It is the design. What runs today, and where it departs from the design, is in
+> [Live wiring status](#14-live-wiring-status-current-state); where the two differ, that section is right.
+
 ---
 
 ## 1. What This Layer Is
@@ -1023,213 +1026,26 @@ When Nova surfaces a pattern observation, it explicitly frames it as optional fo
 
 ---
 
-## 14. Live Wiring Status (current state)
+## 14. Live wiring status (current state)
 
-This section records how the specification above is realized in `backend/layer5_relationship/`
-and its live integration, and what actually runs on a turn today. The code is the single source
-of truth; §1–13 are the design intent.
+*As of 2026-12-25.*
 
-### 14.1 Module map
+**Entry points:** `api/writers/people.py` (after a turn), `background/social_pattern_job.py` (weekly) and
+`api/steps/noticing.py::_coaching` (during a turn).
 
-| Spec sub-component | Module | Key entry point |
-|---|---|---|
-| SC-1 Social Graph Manager | `social_graph.py` | `resolve_entity`, `infer_relationship_from_context`, `create_node`, `update_node_valence`, `decay_confidence`, `is_tentative_match` |
-| SC-2 Interpersonal Event Tracker | `event_tracker.py` + `event_rules.py` | `detect_events_rule_based`, `extract_events`, `EVENT_DETECTION_RULES`, `NEUTRAL_SUMMARY` |
-| SC-3 Social Pattern Recognizer | `pattern_recognizer.py` + `pattern_math.py` | `detect_patterns`, `cluster_by_semantic_similarity`, `compute_mention_counts_by_window`, `is_declining_trend` |
-| SC-4 Coaching Opportunity Detector | `coaching_detector.py` + `coaching_opportunities.py` | `detect_coaching_opportunity`, `gate_1_availability`, `gate_2_timing`, `gate_3_recency` |
-| SC-5 Social Coaching Response Modifier | `coaching_modifier.py` | `inject_observation`, `select_transition` |
-| SocialIntelligencePacket orchestration | `packet_builder.py` | `build_social_intelligence_packet`, `build_social_context_update` |
-| Persistence | `infra/db/models/social.py`, `infra/db/social_serde.py`, `infra/db/social_store.py` | `PostgresSocialStore` |
-| Live adapters | `api/state.py`, `api/assembly.py` | `make_social_writer`, `social_coaching`, `make_proactive_coaching_writer` |
-| Background job | `background/social_pattern_job.py` | registered as `"social_pattern_detection"` |
-| All dataclasses / enums | `schemas/` | — |
+- People and what is said about them come from the Keeper. Each `PersonNote` and `SocialEvent` keeps the id of the
+  message it came from, so forgetting a message or a person is complete.
+- Everything is editable: name, relationship and notes (`PATCH /people/{id}`), or the whole person
+  (`DELETE /people/{id}`).
+- Coaching lines are offered only when the message is not a hard one and there is room in the note.
 
-**File-length cleanup (2026-08-11).** Every module over the 200-line cap split by
-responsibility, no behavior change: `schemas.py` (393) → `schemas/` package (`enums.py`,
-`graph.py`, `events.py`, `patterns.py`, `coaching.py`); `coaching_detector.py` (297) → gates +
-orchestrator, with opportunity construction moved to `coaching_opportunities.py`;
-`event_tracker.py` (267) → extraction logic, with the rule/summary/valence tables moved to
-`event_rules.py`; `pattern_recognizer.py` (228) → the three pattern-scope sections, with the
-clustering/trend math moved to `pattern_math.py`. All existing import paths kept working via
-re-exports.
-
-**Real bug found and fixed (2026-08-11): `social_coaching()` never threaded the turn's pinned
-`ctx.now` into Layer 5.** `api/assembly.py::social_coaching` calls
-`build_social_intelligence_packet(...)` without a `now=` argument — the one hook in this file
-that didn't forward `ctx.now`, unlike every other timing-sensitive hook (Layer 3's `classify()`,
-Layer 10's jobs, etc.). This meant `coaching_detector.py`'s three gates and
-`build_social_context_update` silently read a fresh `datetime.utcnow()` a beat after the rest of
-the turn's `ctx.now`, instead of the turn-consistent timestamp every other computation uses.
-Found while investigating an intermittent failure in five coaching/proactive tests (Layer 4's
-pass had mis-hypothesized a "2026-08-11 date rollover" cause — retracted; the failure could not
-be reliably reproduced even before this fix, so this is a real correctness/consistency fix, not a
-confirmed root-cause fix). `api/assembly.py::social_coaching` now passes `now=ctx.now`.
-
-### 14.2 Type reuse, dependency injection, and test coverage
-
-The pipeline runs L1→L2→L3→L4→L5, so Layer 5 imports rather than redefines upstream types:
-`FinalResponsePacket` and `VoiceParameters` from Layer 4; `EmotionClassification`,
-`BackgroundEmotionalState`, `EmotionIntentPacket` from Layer 3; `ConversationMode` (via Layer 4)
-from Layer 2. Layer 5 owns the richer `SocialGraph`/`SocialNode`/`SocialEdge`/`SocialEvent`/
-`SocialPattern` model — distinct from Layer 2's lighter UWM `RelationshipGraph`/`PersonNode`
-snapshot, which Layer 5 *writes to* via `SocialContextUpdate` (§9). A field group was added to
-Layer 4's `FinalResponsePacket` so SC-5 can mark injection (§7.3): `social_coaching_injected`,
-`coaching_type_injected`, `coaching_person_id` (default to no-injection).
-
-The two LLM uses are injected as plain callables: SC-2 event extraction (`llm_fn`, the
-post-session Pass 2) and the SC-4/orchestrator pattern-reflection / conflict-navigation text
-(`observation_llm_fn`). Entity resolution (SC-1) and conflict-topic clustering (SC-3) accept an
-injected `similarity_fn` with token-overlap defaults — clustering uses the **overlap coefficient**
-(`|A∩B|/min(|A|,|B|)`), not Jaccard, because short conflict-topic summaries share too few tokens
-for Jaccard to group reliably; an embedding `similarity_fn` can be injected to match production.
-With nothing injected the layer degrades exactly as §11 prescribes and the rule-based paths run
-fully offline, which is what the unit suite exercises.
-
-Other behavioral deviations from the design text: the §4.4 `EVENT_DETECTION_RULES` had duplicated
-alternations (`argument|argument`, `didn't|didn't`), deduped in code, plus two rules
-(`support_received`, `conflict_resolution`) added beyond the doc's five examples so SC-3 can
-recognize positive/resolution dynamics; `detect_coaching_opportunity` returns a populated
-opportunity with `opportunity_detected=False` and `delivery_mode="deferred"` when availability
-passes but timing/recency fails (an *empty* opportunity, no `coaching_type`, means nothing was
-available at all).
-
-63 unit tests across six files exercise every sub-component and the orchestrator
-(`test_social_graph.py`, `test_event_tracker.py`, `test_pattern_recognizer.py`,
-`test_coaching_detector.py`, `test_coaching_modifier.py`, `test_layer5_packet_builder.py`), plus
-real-wiring integration tests in `tests/unit/api/test_assembly_turn.py` referenced by name below.
-
-### 14.3 Ethics constraints (§10) as implemented
-
-- Pattern-reflection observations are framed provisionally — "I've noticed … Does that feel
-  accurate to you?" — never as verdicts (Constraint 2; §7.4). The orchestrator's LLM prompt
-  repeats the non-prescriptive, non-diagnostic framing.
-- Events store only a neutral `summary` + `user_perspective`, never raw text (Constraint 3) — see
-  §14.4 SC-2 for how the rule-based path came to genuinely satisfy this.
-- The three-gate model defaults to silence; the recency gate stops surfacing after 3
-  unacknowledged attempts (Constraint 5).
-
-### 14.4 Per sub-component, current state
-
-**SC-1 Social Graph Manager — live**, via `api/state.py::make_social_writer` (post-turn). One LLM
-call (`_extract_social_mentions`) surfaces named third-party mentions + a short context snippet
-each; the real SC-1 functions do the actual work: `resolve_entity` against the persisted graph's
-existing nodes, `infer_relationship_from_context` + `create_node` for a new person. Persisted via
-three new Postgres tables (`social_graph`, `social_event`, `social_pattern`, same JSONB-payload
-shape as every other Layer-2/4 store); `infra/db/social_serde.py` handles `SocialGraph.nodes`/
-`.edges` (untyped `dict[id -> dataclass]` containers the shared generic codec can't reconstruct on
-its own) by reusing `to_jsonable`/`from_jsonable` at the `SocialNode`/`SocialEdge` leaf level.
-`resolve_entity`'s tentative-match confidence band (`[0.65, 0.80)`, `is_tentative_match`) is
-rejected rather than silently merged: a relationship-type-from-context match sitting in that band
-now creates a new node instead of resolving onto an existing one, trading the risk of a duplicate
-node (recoverable) against the risk of silently merging two distinct real people (not recoverable)
-— a deliberate choice, not the default the design text implies. One consequence: a person referred
-to by relationship term rather than name across turns ("my sister Maya" then later just "my
-sister") can now create a duplicate node instead of merging, since this app has no confirmation
-mechanism for tentative matches across sessions. **No `SocialEdge` creation exists**: no real SC-1
-function builds edges (only nodes have create/update/decay functions), so inventing edge-creation
-logic in the adapter would be exactly the reimplement-rather-than-wire-to-the-real-module
-anti-pattern; `SocialGraph.edges` stays permanently empty until Layer 5 itself grows a real
-edge-management function.
-
-**SC-2 Interpersonal Event Tracker — live**, via the same `make_social_writer` call.
-`extract_events` (rule-based Pass 1) attributes an interpersonal event only when the turn resolves
-to exactly one deduplicated person — a turn naming two different people has its events skipped
-rather than guessing which one they're about (§13 principle 2); a turn mentioning the same person
-twice is deduplicated first so it still counts as one-person attribution. Rule-based summaries are
-now genuinely neutral: `_NEUTRAL_SUMMARY`, a per-`SocialEventType` template dict covering the seven
-event types the rule-based patterns can produce, replaced a prior `" ".join(text.split())[:200]`
-near-verbatim copy of the user's message that had silently violated Constraint 3 since before this
-layer had any caller. The optional LLM pass (Pass 2, background-only) remains available and rarely
-exercised.
-
-**SC-3 Social Pattern Recognizer — live**, via `background/social_pattern_job.py`, registered as
-`"social_pattern_detection"` in `background/scheduler.py`'s `JOBS`, on a **fixed weekly interval**
-rather than the doc's literal "every 5 sessions" (§5.4) — that cadence needs a persisted
-sessions-since-last-run counter that doesn't exist anywhere in this codebase (the FCE has the
-identical gap, Layer 2 doc); matching the shape every other job already uses was an explicit
-product decision over building new counter infrastructure for one job. `detect_patterns` is a pure
-function with no memory of prior runs, so the job re-identifies each freshly detected pattern
-against last week's *active* patterns by real identity (`pattern_type` + sorted
-`person_ids_involved`), carrying `pattern_id`/`has_been_surfaced`/`surface_count`/
-`user_acknowledged`/`last_activation` forward when still active, and deactivating patterns no
-longer detected — without this, the same recurring conflict would duplicate into a new, unsurfaced
-row every week. The job passes an explicit tz-aware `now=datetime.now(timezone.utc)`, since
-`detect_patterns`' own default (`datetime.utcnow()`, naive) would otherwise mismatch the tz-aware
-`SocialEvent.reported_timestamp` — the same naive/aware bug class as Layer 3's BES.
-
-**SC-4 Coaching Opportunity Detector — live**, via `api/assembly.py::social_coaching`, which calls
-the real Layer 5 orchestrator `packet_builder.build_social_intelligence_packet` directly (not
-`detect_coaching_opportunity`/`inject_observation` called separately — an earlier version did that
-and silently skipped LLM-based observation regeneration for `PATTERN_REFLECTION`/
-`CONFLICT_NAVIGATION` and `proactive_coaching_queue` population, corrected 2026-08-09; see the
-Decision Log). Cold start is safe by construction: gate 1 already returns "no opportunity" on an
-empty graph/events/patterns, which is every account's state until the background job has run at
-least once. Both templated coaching types (`STRENGTH_ACKNOWLEDGMENT`, `SUPPORT_NETWORK_NUDGE`,
-canned `OBSERVATION_TEMPLATES`, no LLM call, always `DeliveryMode.INLINE`) and the LLM-generated
-`PATTERN_REFLECTION` type are proven end-to-end through the real orchestrator.
-
-**SC-5 Social Coaching Response Modifier — live.** The hook runs in `_generate_normal` right after
-generation (both System 1 and System 2), before SC-1 Ethical Guardrails, so guardrails always gets
-final say over the delivered text. `gate_3_recency`'s repeat-suppression is no longer permanently
-inert: `PostgresSocialStore.mark_pattern_surfaced` (called only when `inject_observation` actually
-delivered the observation, not when deferred for lack of length headroom) now sets
-`has_been_surfaced`/`surface_count`/`last_observed` — the field `gate_3_recency` actually reads is
-`last_observed`, not `last_activation`, which the first version of this fix missed.
-
-**Layer 6 handoff (§9.3 intake) — live.** A deferred `CoachingOpportunity` (gate 2/3 blocked, or
-`inject_observation` deferred for lack of length headroom) is no longer dropped:
-`api/state.py::make_proactive_coaching_writer` turns `packet.proactive_coaching_queue` entries into
-durable `ProactiveItem`s via Layer 6's real `on_deferred_coaching` intake contract and upserts them
-into `PostgresProactiveQueue`. Full detail: `docs/layer-6-architecture.md`.
-
-**UWM reconciliation — live, Layer 5 is now the sole person-mention resolver.** Rather than run two
-independent LLM calls both trying to notice "who did the user mention" — the divergent-
-reimplementation smell CLAUDE.md's audit flags elsewhere — `_extract_uwm_signals`'s prompt no
-longer asks about people at all; `make_state_update_writer` projects the turn's touched
-`SocialNode`s onto `UWM.relationship_graph.people` via `_person_projection` (a lossy display
-mapping from Layer 5's richer `RelationshipType` taxonomy to the UWM's loose free-text tier — the
-real classification is still `infer_relationship_from_context`'s). The pre-Layer-5 fallback path
-(no `social_writer_fn`) is still exercised by Layer 2's original UWM test, so both paths stay
-covered.
-
-### 14.5 Test coverage for the live-wiring claims
-
-`tests/unit/api/test_assembly_turn.py::test_real_layer5_wiring_coaching_observation_reaches_delivered_response`,
-`..._strength_acknowledgment_delivers_a_templated_inline_observation`,
-`..._support_network_nudge_delivers_a_templated_inline_observation`, and
-`..._deferred_coaching_reaches_the_layer6_proactive_queue` prove the coaching paths end-to-end
-through the real orchestrator. `tests/unit/test_event_tracker.py::test_rule_based_summary_is_neutral_never_raw_text`
-and `test_social_pattern_job_does_not_duplicate_the_same_pattern_across_runs` cover the two fixed
-bugs directly.
-
-### 14.6 Newly found gaps (2026-08-11 re-audit)
-
-Several fields on otherwise-live, per-turn-constructed classes are never set by their real
-producer, unlike their sibling fields. Left in place (not deleted) — each is a plausible signal
-a future refinement could compute, following the precedent set in Layers 1/2/4 of not deleting
-fields on classes that are genuinely, actively constructed:
-
-- **`SocialNode.narrative_stability`/`support_quality`** — `create_node` accepts `**kwargs` so
-  either could be passed in, but no caller currently supplies either.
-- **`SocialEvent.resolution_timestamp`/`resolution_summary`/`related_event_ids`** — `is_resolved`
-  is genuinely set (rule-based `CONFLICT_RESOLUTION` events, or the LLM extraction pass), but the
-  accompanying detail of *when*/*how* it resolved is never recorded.
-- **Six of `SocialContextUpdate`'s ten fields** — `build_social_context_update` only computes
-  `active_conflicts`, `patterns_newly_detected`, `support_network_size`,
-  `support_network_health`; `nodes_added`/`nodes_updated`/`nodes_gone_stale`/
-  `recent_positive_events`/`patterns_resolved`/`social_engagement_trend` are never touched.
-- **`SocialIntelligencePacket.events_pending_confirmation`/`processing_latency_ms`** — never set
-  by `build_social_intelligence_packet`.
-
-`SocialEdge`'s always-empty fields (`shared_contexts`, `co_mentions`, `tie_strength_trend`) are
-*not* new findings — already covered by the documented "no `SocialEdge` creation exists" gap
-above (§14.4 SC-1).
+**Not kept:** edges between two other people. There is no producer that is right often enough.
 
 ---
 
-*This document specifies Layer 5 completely. All five sub-components have full schemas, all algorithms are specified with exact logic, and all gaps in the original design — the Social Graph Manager schema, entity resolution mechanism, event taxonomy and detection, pattern recognition algorithm, coaching opportunity gating, response injection mechanics, UWM social context update contract, and ethical constraints for third-party data — are fully resolved. Section 14 records the as-built implementation and current live-wiring state. No behavior of Layer 5 requires assumptions or inferences from other documents.*
+## 15. Decision log
 
-## 15. Decision Log
+- **2026-12-25** People come from the Keeper with their source message; people can be corrected and forgotten.
 
 - **2026-08-04 (Phase 5 polish pass):** `backend/layer5_relationship/` itself was clean (all 63
   tests passing, no bugs), but the layer had **zero production callers of any kind** — no

@@ -1,518 +1,740 @@
-# Nova AI — API Reference
+# Nova AI — API reference
 
-Complete reference for the Nova AI HTTP backend: every endpoint, its request/response schema, and
-the conventions a frontend needs. Generated from the live FastAPI app (`api/main.py`); the
-machine-readable schema is always available at **`GET /openapi.json`** and an interactive explorer at
-**`GET /docs`** (Swagger UI) / **`GET /redoc`**.
+Every endpoint of the backend and what it sends and returns. The running app has the same at `/docs` and `/openapi.json`;
+`tests/unit/test_docs.py` fails when a route is missing here.
 
-- **Base URL (local):** `http://127.0.0.1:8000`
-- **Content type:** `application/json` for all request/response bodies except `POST /chat/stream`
-  (`text/event-stream`) and `POST /voice` (`audio/mpeg`).
-- **Auth:** none yet — single-user. The active user is `config.system.default_user_id`
-  (env `NOVA_USER_ID`, default `local-user`). Auth/multi-user is a deliberate follow-up.
-- **CORS:** allowed origins come from `config.api.cors_origins` (`config/defaults.yaml`, overridable
-  via `config/local.yaml`). Add your frontend origin there (e.g. `http://localhost:5173`).
-- **Errors:** uniform FastAPI shape `{"detail": "<message>"}`. Codes used: `404` (not found),
-  `422` (request validation), `503` (a backend dependency — DB/model/TTS — is unavailable),
-  `500` (unexpected job failure). `POST /chat` degrades internally and returns `503` only if the
-  whole turn throws.
+- **Address:** `http://127.0.0.1:8000` in development, `http://127.0.0.1:8090` in Docker. The web app reaches it through its own
+  `/api/*`.
+- **No sign-in.** One user, one computer. Requests that change anything are refused when they come from another site's page, or
+  under a host name that is not in `api.allowed_hosts`.
+- **Errors** are `{"detail": "…"}`: `403` not one of Nova's pages, `404` not there, `409` not possible now, `422` not understood,
+  `503` something Nova needs is not running.
+- **Times** are ISO 8601 with their zone. Days (`YYYY-MM-DD`) are the user's own.
 
----
+## Streaming a reply
 
-## Conventions
+`POST /chat/stream` answers with server-sent events. `: waiting` comments arrive while Nova thinks.
 
-- **Timestamps** in responses are ISO-8601 strings (or `null`). The LLM itself never sees raw
-  timestamps (Layer-1 fuzzy labels), but the API surfaces real ISO times for the UI.
-- **No raw scores reach the model**, but the API *does* expose numeric fields (recall importance,
-  relationship calibration, priorities) for the UI to render.
-- **Single `ToolManager` + `voice_backend` + orchestrator** live on the app for the process, so a
-  tool confirmation issued during a `/chat` turn is confirmable later via `/tools/confirm`.
+| Event | Data |
+|---|---|
+| `meta` | `session_id`, `message_id`, `conversation_mode`, `crisis_active` |
+| `token` | `token` and `delay_ms`: how long to wait before showing it. Joined, the tokens are the reply exactly |
+| `done` | The same, with `tool_invoked` and `echoes` |
+| `error` | Nova could not answer. Nothing was stored |
 
----
+Send a `client_message_id` with every message. If the stream breaks, send the same message again with the same id: Nova answers
+with the reply she already wrote, not a second one.
 
-## Health
+## The conversation
 
-### `GET /health`
-Liveness. Always `200`.
-```json
-{ "status": "ok" }
-```
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `POST /chat` | One turn; returns the finished reply. |  | [ChatRequest](#chatrequest) | [ChatResponse](#chatresponse) |
+| `POST /chat/stream` | The same turn as server-sent events. See below. |  | [ChatRequest](#chatrequest) |  |
+| `GET /messages` | The conversation, newest first. Page back with `before`. | `limit`, `before` |  | list of [MessageOut](#messageout) |
+| `GET /messages/search` | Exact words, with an optional date range. | `q`, `start`, `end`, `limit` |  | list of [MessageOut](#messageout) |
+| `POST /messages/{message_id}/bookmark` | Save it, with an optional category. |  | [BookmarkIn](#bookmarkin) | [MessageOut](#messageout) |
+| `DELETE /messages/{message_id}/bookmark` | Unsave it. |  |  | [MessageOut](#messageout) |
+| `GET /bookmarks` | Saved messages. | `category` |  | list of [MessageOut](#messageout) |
+| `POST /messages/{message_id}/milestone` | Mark a moment that mattered. |  | [MilestoneIn](#milestonein) | [MessageOut](#messageout) |
+| `DELETE /messages/{message_id}/milestone` | Unmark it. |  |  | [MessageOut](#messageout) |
+| `DELETE /messages/{message_id}` | Forget one exchange and everything Nova took from it. |  |  | [ForgottenOut](#forgottenout) |
+| `GET /milestones` | Moments that mattered. |  |  | list of [MessageOut](#messageout) |
 
-### `GET /health/ready`
-Readiness — probes Postgres. `200` when reachable, `503` otherwise (never leaks DB detail).
-```json
-{ "status": "ready" }                          // 200
-{ "status": "not_ready", "component": "postgres" }  // 503
-```
+## Today, days and firsts
 
----
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `GET /home` | The Today page. |  |  | [HomeOut](#homeout) |
+| `GET /calendar` | Messages per local day. | `start`, `end` |  | [CalendarOut](#calendarout) |
+| `GET /museum` | The firsts. |  |  | [MuseumOut](#museumout) |
 
-## Conversation
+## What Nova knows
 
-### `POST /chat`
-Drive one full conversation turn (all 13 layers: crisis veto → recall → classify → cold-start
-overlay → tool use → generate → SC-1 guardrails → Layer-9 delivery → post-turn writes).
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `GET /memory/audit` | Every moment and fact, with why it is kept. |  |  | [MemoryAuditOut](#memoryauditout) |
+| `GET /memory/integrity` | Whether the three chains are intact. |  |  | [IntegrityOut](#integrityout) |
+| `GET /memory/search` | By meaning, or by words if the model is away. | `q`, `limit` |  | list of [MemoryOut](#memoryout) |
+| `POST /memory/receipt` | Check a receipt. |  | [ReceiptIn](#receiptin) | [ReceiptOut](#receiptout) |
+| `GET /memory/{memory_id}` | One moment. |  |  | [MemoryOut](#memoryout) |
+| `DELETE /memory/{memory_id}` | Forget it; `and_messages=false` keeps the messages. | `and_messages` |  | [ForgottenOut](#forgottenout) |
+| `POST /memory/{memory_id}/correct` | Reword it, keep it for good, or let it fade. |  | [MemoryCorrectionIn](#memorycorrectionin) | [MemoryOut](#memoryout) |
+| `GET /knowledge` | Everything Nova knows: name, facts, what is going on, what helps and upsets. |  |  | [KnowledgeOut](#knowledgeout) |
+| `PUT /knowledge/name` | What to call them. |  | [NameIn](#namein) |  |
+| `POST /knowledge/facts` | Tell Nova something. |  | [FactIn](#factin) | [SemanticOut](#semanticout) |
+| `PUT /knowledge/facts/{fact_id}` | Reword a fact. |  | [FactIn](#factin) |  |
+| `DELETE /knowledge/facts/{fact_id}` | Forget a fact. | `and_messages` |  | [ForgottenOut](#forgottenout) |
+| `POST /knowledge/ongoing/{situation_id}/over` | This has ended. |  |  |  |
+| `DELETE /knowledge/ongoing/{situation_id}` | Forget it. |  |  | [ForgottenOut](#forgottenout) |
+| `DELETE /knowledge/upsets/{trigger_id}` | This does not upset me. |  |  |  |
+| `DELETE /knowledge/helps` | Clear what helps. |  |  |  |
 
-**Request — `ChatRequest`**
-| field | type | required | notes |
-|---|---|---|---|
-| `message` | string | yes | the user's message |
-| `session_id` | string \| null | no | only adopted for the very first message; afterwards the server owns session boundaries — a message within `system.session_gap_minutes` (30) of the last continues that session, a later one starts a new UUID. Always echoed in the response |
+## People
 
-**Response — `ChatResponse`**
-| field | type | notes |
-|---|---|---|
-| `response` | string | the delivered, guardrailed text |
-| `conversation_mode` | string | `casual` \| `emotional_support` \| `crisis` \| `celebration` \| `technical_discussion` \| `goal_planning` \| `social_coaching` \| `life_review` |
-| `cognitive_system` | string | `system1` (fast, local) or `system2` (deep) |
-| `crisis_active` | bool | true when Layer-11 replaced the response |
-| `crisis_tier` | string \| null | `tier_1` \| `tier_2` \| `tier_3` when crisis, else null |
-| `refined` | bool | Agent 4b emotion-refinement ran |
-| `tool_invoked` | bool | a Layer-8 tool handled the turn (see `/tools/*`) |
-| `confabulation_guard` | bool | true when no memories were recalled (model told not to invent) |
-| `echoes` | list | memories Nova recalled this turn: `{summary, when, created_at}` — render as tiny dismissible "echoes" |
-| `session_id` | string | the resolved session id (may differ from the one sent) |
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `GET /people` | Everyone Nova knows of. |  |  | list of [PersonOut](#personout) |
+| `GET /people/{person_id}` | One person: notes, events, patterns. |  |  | [PersonDetailOut](#persondetailout) |
+| `PATCH /people/{person_id}` | Put it right. |  | [PersonEdit](#personedit) | [PersonOut](#personout) |
+| `DELETE /people/{person_id}` | Forget them. | `and_messages` |  | [ForgottenOut](#forgottenout) |
 
-`curl -X POST /chat -d '{"message":"hey Nova","session_id":"s1"}'`
+## Goals
 
-### `POST /chat/stream`
-The **same full turn**, streamed as Server-Sent Events. Not token-from-LLM: the whole turn (crisis
-veto + guardrails + post-turn writes) runs first, then the delivered text is replayed as
-overlay-paced token frames — so SC-1 always runs before delivery. Response header `X-Session-Id`
-carries the session id. Media type `text/event-stream`.
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `GET /goals` | Goals, by status if given. | `status` |  | list of [GoalOut](#goalout) |
+| `POST /goals` | Add one. |  | [GoalCreate](#goalcreate) | [GoalOut](#goalout) |
+| `GET /goals/{goal_id}` | One goal with its steps and habits. |  |  | [GoalOut](#goalout) |
+| `PATCH /goals/{goal_id}` | Change its words, date or status. |  | [GoalUpdate](#goalupdate) | [GoalOut](#goalout) |
+| `DELETE /goals/{goal_id}` | Remove it. |  |  |  |
+| `POST /goals/{goal_id}/milestones/{milestone_id}/reached` | A step is done. |  |  | [GoalOut](#goalout) |
 
-**Frame sequence:** one `meta`, then zero-or-more `thinking_pause`/`backchannel`, then N `token`,
-then one `done`. On failure a terminal `error`. The `thinking_pause`/`backchannel` frames (added
-2026-08-09) replay Layer 9's real pre-response event sequence — additive only, a client that
-doesn't recognize them can ignore them and the `meta`/`token`/`done` contract is unchanged.
-```
-event: meta
-data: {"session_id":"s1","conversation_mode":"casual","cognitive_system":"system1",
-       "crisis_active":false,"refined":false,"confabulation_guard":false}
+## Reminders and notes
 
-event: thinking_pause
-data: {"duration_ms":1025}                    // optional, before typing starts
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `GET /tools/records/{name}` | `reminders` or `notes` still open. |  |  | list of [ToolRecordOut](#toolrecordout) |
+| `POST /tools/records/{name}` | Add one. |  | [ToolRecordIn](#toolrecordin) | [ToolResultOut](#toolresultout) |
+| `POST /tools/records/{name}/{record_id}/{operation}` | `complete` or `delete` one. |  |  | [ToolResultOut](#toolresultout) |
+| `GET /tools/pending` | Waiting for a yes. |  |  | list of [ToolConfirmationOut](#toolconfirmationout) |
+| `POST /tools/confirm/{request_id}` | Yes. |  |  | [ToolResultOut](#toolresultout) |
+| `POST /tools/deny/{request_id}` | No. |  |  |  |
+| `POST /tools/undo/{action_id}` | Take it back. |  |  |  |
+| `GET /tools/history` | What Nova did. |  |  | list of [ToolActionOut](#toolactionout) |
 
-event: backchannel
-data: {"text":"Oh no...","delay_ms":600}      // optional, a brief acknowledgment bubble
+## The longer story
 
-event: token
-data: {"token":"Hey ","delay_ms":40}          // concatenating all tokens == response text
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `GET /longitudinal/summaries` | Weeks, newest first. | `limit` |  | list of [LongitudinalSummaryOut](#longitudinalsummaryout) |
+| `GET /longitudinal/latest` | The last week written, or `null`. |  |  | [LongitudinalSummaryOut](#longitudinalsummaryout) |
+| `GET /longitudinal/chapters` | Chapters, newest first. |  |  | list of [ChapterOut](#chapterout) |
+| `GET /longitudinal/lookbacks` | Anniversaries, milestones and years. |  |  | list of [LookBackOut](#lookbackout) |
 
-event: done
-data: {"session_id":"s1","conversation_mode":"casual","cognitive_system":"system1",
-       "crisis_active":false,"refined":false}
+## When Nova writes first
 
-event: error
-data: {"session_id":"s1","message":"stream interrupted; please retry"}   // only on failure
-```
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `GET /settings` | Whether and when Nova may write first. |  |  | [SettingsOut](#settingsout) |
+| `PUT /settings` | Change it. |  | [SettingsIn](#settingsin) | [SettingsOut](#settingsout) |
+| `GET /proactive` | What Nova wrote first and has not heard back about: at most one. |  |  | list of [ProactiveItemOut](#proactiveitemout) |
+| `GET /proactive/stream` | Server-sent events: a message from Nova just arrived. |  |  |  |
 
-### `POST /voice`
-Synthesize a text response to speech (Layer-9 SSML → Kokoro TTS). Returns raw audio
-(`audio/mpeg`), or `503` if TTS is unavailable/failed (fall back to text).
+## The two of you
 
-**Request — `VoiceRequest`**
-| field | type | required | notes |
-|---|---|---|---|
-| `text` | string | yes | text to speak |
-| `conversation_mode` | string | no | the mode `/chat` returned; mapped to a Layer-9 prosody profile. Default `casual` |
-| `voice_id` | string \| null | no | Kokoro voice (`af_sky`, `af_bella`, `am_adam`, …); default from config |
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `GET /relationship` | How well they know each other, and how the user likes to talk. |  |  | [RelationshipOut](#relationshipout) |
+| `GET /onboarding` | Whether they are still new to each other. |  |  | [OnboardingOut](#onboardingout) |
+| `GET /sessions` | The sittings. |  |  | list of [SessionOut](#sessionout) |
 
-Response body: binary MP3. `curl -X POST /voice -d '{"text":"hello"}' --output out.mp3`
+## Their data as a whole
 
-### `POST /voice/transcribe` → `TranscribeOut`
-Multipart audio upload (`file`), transcribed by the local faster-whisper STT backend (fully
-offline). Returns `{transcript, confidence, language}`. `503` if the STT backend is unavailable or
-transcription fails — the client should fall back to letting the user type.
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `GET /export` | Everything, as one JSON file. |  |  |  |
+| `POST /import` | Bring an export back, into an empty Nova only. |  | a file, as `file` | [ImportOut](#importout) |
+| `POST /wipe` | Erase everything. `confirm` must be `forget everything`. |  | [WipeIn](#wipein) |  |
 
----
+## Voice
 
-## Conversation log + annotations
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `POST /voice` | Read text aloud (`audio/mpeg`). `503` when Kokoro is off. |  | [VoiceRequest](#voicerequest) |  |
+| `POST /voice/transcribe` | Speech to text. `503` when it is off. |  | a file, as `file` | [TranscribeOut](#transcribeout) |
 
-The single permanent thread. Every turn (user + Nova) is persisted; the UI loads history here rather
-than replaying `/chat`. Navigate by search / jump / continue-from-bottom, never long scrolling.
+## Safety
 
-### `GET /messages?limit=50&before=<cursor>` → `[MessageOut]`
-Newest-first page (max `limit` 200). To page **back** (older), pass the last item's `cursor` as
-`before`; a page shorter than `limit` means you've reached the start. Each item:
-| field | type | notes |
-|---|---|---|
-| `message_id` | string | annotate via the endpoints below |
-| `cursor` | int | monotonic row id; pass the last item's value as `before=` to page back |
-| `role` | string | `user` \| `nova` |
-| `content` | string | |
-| `created_at` | iso \| null | |
-| `conversation_mode` | string \| null | on Nova turns |
-| `crisis_active` / `tool_invoked` | bool | on Nova turns |
-| `echoes` | list | `{summary, when, created_at}` recalled that turn |
-| `bookmarked` / `bookmark_category` | bool / string | |
-| `is_milestone` / `milestone_label` | bool / string | |
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `GET /safety/events` | Times the safety layer stepped in. | `limit` |  | list of [SafetyEventOut](#safetyeventout) |
 
-### `GET /messages/search?q=&start=&end=&limit=` → `[MessageOut]`
-Deterministic **keyword + date-range** search (`start`/`end` are ISO datetimes). Predictable, no AI.
+## Sync
 
-### `GET /memory/search?q=&limit=5` → `[MemoryOut]`
-Semantic **"AI" search** over episodic memory ("the time I was scared") — embeds the query and returns
-nearest episodes; degrades to a keyword scan when the vector index is cold. Distinct from keyword search.
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `POST /sync/push` | Store an encrypted delta. |  | [SyncDeltaIn](#syncdeltain) | [SyncPushOut](#syncpushout) |
+| `GET /sync/pull` | Deltas from other devices. | `device_id`, `after` |  | [SyncPullOut](#syncpullout) |
+| `GET /sync/status` | What the relay holds. |  |  | [SyncStatusOut](#syncstatusout) |
 
-### Bookmarks
-- `POST /messages/{id}/bookmark` `{ "category"?: string }` → `MessageOut` (`404` if unknown)
-- `DELETE /messages/{id}/bookmark` → `MessageOut`
-- `GET /bookmarks?category=` → `[MessageOut]`
+## Machinery
 
-### Milestones
-- `POST /messages/{id}/milestone` `{ "label"?: string }` → `MessageOut`
-- `DELETE /messages/{id}/milestone` → `MessageOut`
-- `GET /milestones` → `[MessageOut]` (oldest-first — a life album)
+| Endpoint | Does | Query | Sends | Returns |
+|---|---|---|---|---|
+| `GET /health` | The process is up. |  |  |  |
+| `GET /health/ready` | Whether the database, the model and the vector store answer. `503` when Nova cannot talk. |  |  | [ReadyOut](#readyout) |
+| `GET /admin/jobs` | Each background job and when it last ran. |  |  | list of [JobStatusOut](#jobstatusout) |
+| `POST /admin/jobs/{name}` | Run one now. |  |  | [JobRunOut](#jobrunout) |
 
----
+## Schemas
 
-## Continuity — Today / calendar / firsts
+Fields marked * must be sent.
 
-Lenses derived over data other layers already produce; the chat is never touched.
+### BookmarkIn
 
-### `GET /home` → `HomeOut`
-Feeds the Today page and the first-run check. `name` is the preferred name Nova learned (null until known); `top_proactive` is the real generated message, not the internal content basis. The web app computes its own greeting from the local clock and ignores `greeting`.
-```
-{ "greeting": "Good evening", "name": <string|null>, "current_chapter": <latest longitudinal theme|null>,
-  "relationship_stage": "acquaintance", "last_interaction_at": <iso|null>,
-  "weather": "sunny|clear|cloudy|distant",  "active_goals": 4,
-  "top_proactive": <the thought Nova is holding|null>, "cold_start_active": false,
-  "message_count": 128 }
-```
+| Field | Type |
+|---|---|
+| `category` | string or null |
 
-### `GET /calendar?start=&end=` → `CalendarOut`
-Per-day message counts for a heatmap (defaults to the current month).
-```
-{ "start": iso, "end": iso, "days": { "2026-07-07": 12, "2026-07-08": 3 } }
-```
+### CalendarOut
 
-### `GET /museum` → `MuseumOut`
-"Firsts" derived from the log + milestones + goals.
-```
-{ "entries": [ { "label": "First conversation", "content": "...", "when": iso }, … ] }
-```
+| Field | Type |
+|---|---|
+| `start` | string or null |
+| `end` | string or null |
+| `days` | object |
 
----
+### ChapterOut
 
-## Goals (Layer 7)
+| Field | Type |
+|---|---|
+| `chapter_id` | string |
+| `title` | string |
+| `start_date` | string |
+| `end_date` | string or null |
+| `is_current` | boolean |
+| `narrative` | string |
+| `growth` | list of string |
 
-### `GET /goals?status=<status>`
-Active goals by default; pass `status` to filter (`tentative`|`active`|`on_track`|`at_risk`|…).
-Returns `[GoalOut]`.
+### ChatRequest
 
-### `GET /goals/{goal_id}` → `GoalOut` (`404` if absent)
+| Field | Type |
+|---|---|
+| `message`* | string |
+| `session_id` | string or null |
+| `client_message_id` | string or null |
+| `user_typing_started_at` | date-time or null |
+| `deletion_occurred` | boolean |
+| `deletion_count` | integer |
+| `peak_draft_length_chars` | integer |
+| `final_draft_length_chars` | integer |
+| `is_burst` | boolean |
+| `burst_count` | integer |
 
-### `POST /goals` → `GoalOut` (`201`)
-**Request — `GoalCreate`:** `{ "title": string, "description": string? }`
+### ChatResponse
 
-### `PATCH /goals/{goal_id}` → `GoalOut` (`404` if absent)
-Update a goal's `status` and/or `progress_score`. **Request — `GoalUpdate`:**
-`{ "status": string?, "progress_score": float? }`. `progress_score` is clamped to `[0,1]`; an
-invalid `status` (not a `GoalStatus`) is `422`.
+| Field | Type |
+|---|---|
+| `response` | string |
+| `message_id` | string or null |
+| `conversation_mode` | string |
+| `crisis_active` | boolean |
+| `crisis_tier` | string or null |
+| `tool_invoked` | boolean |
+| `echoes` | list of [EchoOut](#echoout) |
+| `session_id` | string |
 
-### `DELETE /goals/{goal_id}` → `204` (`404` if absent)
-Permanently removes the goal row (user-scoped).
+### EchoOut
 
-**`GoalOut`**
-| field | type |
+| Field | Type |
+|---|---|
+| `memory_id` | string or null |
+| `summary` | string |
+| `when` | string or null |
+| `created_at` | string or null |
+
+### FactIn
+
+| Field | Type |
+|---|---|
+| `text`* | string |
+
+### ForgottenOut
+
+| Field | Type |
+|---|---|
+| `receipt` | string |
+
+### GoalCreate
+
+| Field | Type |
+|---|---|
+| `title`* | string |
+| `description` | string |
+
+### GoalOut
+
+| Field | Type |
 |---|---|
 | `goal_id` | string |
 | `title` | string |
 | `status` | string |
-| `progress_score` | float |
+| `progress_score` | number |
 | `description` | string |
-| `deadline` | ISO datetime \| null — from the user's stated date |
-| `deadline_description` | string \| null — e.g. "by December" |
-| `milestones` | `[{title, target_date \| null, status}]` — from Layer-7 decomposition |
-| `habits` | `[{title, frequency, current_streak, best_streak, total_check_ins}]` — active habits; checked in from chat ("I went for a run") |
+| `deadline` | string or null |
+| `deadline_description` | string or null |
+| `milestones` | list of [MilestoneOut](#milestoneout) |
+| `habits` | list of [HabitOut](#habitout) |
 
-> Goals are also **extracted automatically** from `/chat` messages (Layer-7 pipeline). A goal with an
-> upcoming `deadline`/milestone seeds a proactive check-in (see `/proactive`).
+### GoalUpdate
 
----
-
-## Memory (Layer 2) + Privacy (Layer 12)
-
-### `GET /memory/audit` → `MemoryAuditOut`
-```
-{ "episodic": [MemoryOut], "semantic": [SemanticOut] }
-```
-- **`MemoryOut`**: `memory_id, summary, importance (float), created_at (iso|null), topic_tags[]`
-- **`SemanticOut`**: `memory_id, statement, confidence (float)`
-
-### `GET /memory/{memory_id}` → `MemoryOut` (`404` if absent or deleted)
-
-### `GET /memory/integrity` → `IntegrityOut`
-Verifies all three tamper-evident hash chains (Layer 2 memory audit, Layer 11 safety record,
-Layer 12 privacy audit).
-```
-{ "status": "INTACT" | "TAMPER_DETECTED", "audit_chain_ok": bool, "privacy_chain_ok": bool,
-  "safety_chain_ok": bool }
-```
-
-### `DELETE /memory/{memory_id}` → `MemoryDeletionOut`
-Real Layer-12 selective deletion — a genuine "forget" (content/embedding zeroed, unrecallable; row
-retained for proof), a signed certificate, and a privacy-audit chain entry. Cascade-affected
-semantic facts and weekly summaries are genuinely redacted in place (references stripped; a fact
-left with zero support is deprecated), not just reported. `404` if already gone.
-```
-{ "deleted": int, "memory_id": string, "certificate": string, "cascade": string }
-```
-
-### `GET /memory/audit/full` → `MemoryAuditViewOut`
-Layer-12 SC-3's richer transparency view — human-readable importance labels, semantic facts,
-identity beliefs, and crisis/goal counts. Distinct from `GET /memory/audit` above.
-```
-{ "user_id": string, "generated_at": iso, "total_memory_count": int,
-  "episodic": [AuditableMemoryOut], "semantic": [AuditableFactOut], "identity": [AuditableFactOut],
-  "crisis_session_count": int, "active_goal_count": int }
-```
-- **`AuditableMemoryOut`**: `memory_id, date_formed, human_readable_summary, importance_label
-  ("Low"|"Medium"|"High"|"Anchored"), topic_tags[], emotion_at_formation, reinforcement_count`
-- **`AuditableFactOut`**: `fact_id, fact_text, category, confidence (float), source_episode_ids[],
-  is_user_confirmed (bool)`
-
-### `GET /memory/audit/query?q=` → `AuditQueryResultOut`
-Natural-language audit query — "what do you know about my job?" Returns matching record ids only;
-fetch detail via `GET /memory/{id}`.
-```
-{ "query": string, "total_count": int, "intent_type": string, "memory_ids": [string] }
-```
-
-### `POST /memory/{memory_id}/correct` → `CorrectionResultOut`
-Layer-12 SC-3 Memory Correction — accepted without debate. Body: `{ "correction_type":
-"edit"|"downgrade"|"decontextualize"|"anchor"|"expire"|"confirm", "new_content"?, "new_importance"?,
-"tags_to_remove"?, "expiry_date"? }`.
-```
-{ "success": bool, "memory_id": string, "correction_type": string, "detail": string }
-```
-
----
-
-## Safety (Layer 11)
-
-### `GET /safety/events?limit=20` → `[SafetyEventOut]`
-Recent crisis assessments (append-only log; `NONE` tier turns are not logged).
-| field | type |
+| Field | Type |
 |---|---|
-| `tier` | string (`tier_1`\|`tier_2`\|`tier_3`) |
-| `confidence` | float |
-| `detected_at` | iso \| null |
-| `signal_types` | list |
+| `status` | string or null |
+| `progress_score` | number or null |
 
----
+### HabitOut
 
-## Relationship (Layer 4/5)
-
-### `GET /relationship` → `RelationshipOut`
-Per-user relationship state — stage progression **and** the learned communication-style calibration
-(persona-param learning). Every `/chat` turn advances it.
-| field | type | notes |
-|---|---|---|
-| `stage` | string | `new`→`acquaintance`→`developing`→`established`→`close` (by session count) |
-| `total_sessions` | int | |
-| `total_messages_exchanged` | int | |
-| `tie_strength` | float | |
-| `trust_score` | float | |
-| `formality_preference` | float | 0=casual … 1=formal (learned) |
-| `response_length_preference` | float | 0=terse … 1=verbose (learned) |
-| `question_tolerance` | float | 0=dislikes being asked … 1=welcomes it (learned) |
-| `unsolicited_advice_tolerance` | float | 0=don't advise … 1=open to suggestions (learned) |
-
----
-
-## People (Layer 5)
-
-Read-only view of Layer 5's persisted social graph — people Nova knows about, built exclusively
-from what the user has stated, never inferred.
-
-### `GET /people` → `PersonOut[]`
-Every person in the graph, sorted by `mention_count` descending.
-| field | type | notes |
-|---|---|---|
-| `person_id` | string | |
-| `display_name` | string | |
-| `relationship_type` | string | e.g. `close_friend`, `family_immediate`, `colleague` |
-| `relationship_valence` | float | -1.0…1.0 |
-| `valence_trend` | float | + improving, − worsening |
-| `interaction_frequency` | string | |
-| `is_support_source` | bool | |
-| `active_conflict` | bool | |
-| `mention_count` | int | |
-| `last_mentioned` | string\|null | ISO datetime |
-
-### `GET /people/{person_id}` → `PersonDetailOut`
-`PersonOut` fields plus:
-| field | type | notes |
-|---|---|---|
-| `recent_events` | `SocialEventOut[]` | that person's event timeline, newest first |
-| `active_patterns` | `SocialPatternOut[]` | active `SocialPattern`s involving them |
-
-`404` if the id doesn't exist.
-
----
-
-## Onboarding (Layer 13)
-
-### `GET /onboarding` → `OnboardingOut`
-```
-{ "cold_start_active": bool, "session_index": int }
-```
-While `cold_start_active`, Nova runs **active elicitation** — it weaves at most one onboarding
-question per session into `/chat` replies when a natural topic arises (never front-loaded, never
-repeated). It self-graduates at `config.onboarding.graduation_sessions` (default 5).
-
----
-
-## Sessions
-
-### `GET /sessions` → `[SessionOut]`
-`{ "session_key": string, "turn_count": int }` per session.
-
----
-
-## Proactivity (Layer 6)
-
-### `GET /proactive?limit=5` → `[ProactiveItemOut]`
-Top pending outreach candidates (highest priority first), gated server-side through the real SC-3
-Timing & Delivery Gate — an item only appears here once it genuinely clears every block group
-(crisis aftermath, relationship-too-new, daily cap, min-gap, user preferences, content quality).
-Populated per-turn from active goals with an upcoming deadline/milestone; maintained
-(re-prioritized/expired/message-generated) by the `proactive_check` job. Empty while the user is
-cold-starting.
-| field | type |
+| Field | Type |
 |---|---|
-| `item_id` | string |
-| `item_type` | string (e.g. `goal_check_in`) |
-| `status` | string (`pending`\|`deferred`) |
-| `content_basis` | string (internal fragment, e.g. `"Goal: X \| Milestone: Y"`) |
-| `message` | string (the real SC-4-generated delivery text; `""` until the background job has produced one) |
-| `current_priority` | float |
+| `title` | string |
+| `frequency` | string |
+| `current_streak` | integer |
+| `best_streak` | integer |
+| `total_check_ins` | integer |
 
-### `GET /proactive/stream` → `text/event-stream`
-SC-3/SC-4 push channel. Bounded-lifetime SSE connection (~25 min; the client's `EventSource`
-auto-reconnects natively on close). Frames: `connected` (once), `heartbeat` (every ~30s),
-`item` (`{item_id, item_type, message, current_priority}`) the moment a candidate is both
-gate-passing and already has a real generated message — never pushes `content_basis`.
+### HomeOut
 
-### `POST /proactive/{item_id}/delivered` → `{item_id, status}`
-SC-5: call this the moment a client actually shows a proactive item to the user (e.g. right after
-receiving it). Transitions the item to `sent` with a real `sent_at` timestamp, which the next
-`/chat` turn's `is_reply_to_proactive: true` flag uses to attribute a reply and close the
-response-tracking loop. `404` if the item doesn't exist.
+| Field | Type |
+|---|---|
+| `greeting` | string |
+| `current_chapter` | string or null |
+| `relationship_stage` | string |
+| `last_interaction_at` | string or null |
+| `weather` | string |
+| `active_goals` | integer |
+| `top_proactive` | string or null |
+| `cold_start_active` | boolean |
+| `message_count` | integer |
+| `name` | string or null |
 
----
+### ImportOut
 
-## Longitudinal (Layer 10)
+| Field | Type |
+|---|---|
+| `restored` | object |
 
-### `GET /longitudinal/summaries?limit=10` → `[LongitudinalSummaryOut]`
-### `GET /longitudinal/latest` → `LongitudinalSummaryOut` (`404` if none yet)
-| field | type |
+### IntegrityOut
+
+| Field | Type |
+|---|---|
+| `status` | string |
+| `audit_chain_ok` | boolean |
+| `privacy_chain_ok` | boolean |
+| `safety_chain_ok` | boolean |
+
+### JobRunOut
+
+| Field | Type |
+|---|---|
+| `job` | string |
+| `result` | object |
+
+### JobStatusOut
+
+| Field | Type |
+|---|---|
+| `job` | string |
+| `every_minutes` | integer |
+| `last_run` | string or null |
+| `last_result` | object |
+
+### KnowledgeOut
+
+| Field | Type |
+|---|---|
+| `name` | string or null |
+| `facts` | list of [SemanticOut](#semanticout) |
+| `ongoing` | list of [SituationOut](#situationout) |
+| `helps` | list of string |
+| `upsets` | list of [SensitivityOut](#sensitivityout) |
+| `nova_believes` | list of string |
+
+### LongitudinalSummaryOut
+
+| Field | Type |
 |---|---|
 | `summary_id` | string |
-| `week_start_date` / `week_end_date` | iso \| null |
-| `session_count` | int |
+| `week_start_date` | string or null |
+| `week_end_date` | string or null |
+| `session_count` | integer |
 | `dominant_theme` | string |
 | `week_narrative` | string |
 
-> Summaries are generated by the `longitudinal_summary` job (runs on the scheduler, or on demand via
-> `POST /admin/jobs/longitudinal_summary`).
+### LookBackOut
 
----
+| Field | Type |
+|---|---|
+| `packet_id` | string |
+| `kind` | string |
+| `headline` | string |
+| `narrative` | string |
+| `questions` | list of string |
+| `reference_date` | string or null |
 
-## Tools (Layer 8)
+### MemoryAuditOut
 
-Natural-language tool requests are detected during `/chat` (`tool_invoked: true`). A fast model
-(gemma2:2b) fills the parameters; AUTO actions execute immediately, while SOFT/HARD actions register
-a pending confirmation surfaced here.
+| Field | Type |
+|---|---|
+| `episodic` | list of [MemoryOut](#memoryout) |
+| `semantic` | list of [SemanticOut](#semanticout) |
 
-### `GET /tools/pending` → `[ToolConfirmationOut]`
-| field | type | notes |
-|---|---|---|
-| `request_id` | string | pass to confirm/deny |
-| `tool_name` | string | `email`\|`calendar`\|`reminders`\|`notes`\|`web_search` |
-| `action_type` | string | |
-| `action_description` | string | human-readable |
-| `tier` | string | `soft`\|`hard` (real gate) |
-| `reversible` | bool | false for irreversible actions (e.g. send email) |
+### MemoryCorrectionIn
 
-### `POST /tools/confirm/{request_id}` → `ToolResultOut`
-Executes the pending action (single-use, ownership-checked). `404` if the id is unknown.
-```
-{ "ok": bool, "tool_name": string, "operation": string, "outcome": string,
-  "result_summary": string, "error_message": string|null }
-```
+| Field | Type |
+|---|---|
+| `correction_type`* | string |
+| `new_content` | string or null |
+| `expiry_date` | string or null |
 
-### `POST /tools/deny/{request_id}`
-Drops the pending action. `{ "denied": "<request_id>" }`; `404` if unknown.
+### MemoryOut
 
-### `GET /tools/history` → `[ToolActionOut]`
-Durable audit of executed actions.
-`{ action_id, tool_name, operation, action_type, outcome, result_summary, undone }`
+| Field | Type |
+|---|---|
+| `memory_id` | string |
+| `summary` | string |
+| `importance` | number |
+| `created_at` | string or null |
+| `topic_tags` | list of string |
+| `kept_for_good` | boolean |
+| `faded` | boolean |
+| `forget_on` | string or null |
 
-### `POST /tools/undo/{action_id}` → `{ "undone": bool }`
-Exposes `ToolManager.undo_action` (implemented and tested before it had a route). `false` if the
-tool/action has no reverse operation or the action wasn't found.
+### MessageOut
 
----
+| Field | Type |
+|---|---|
+| `message_id` | string |
+| `cursor` | integer |
+| `role` | string |
+| `content` | string |
+| `created_at` | string or null |
+| `session_key` | string |
+| `conversation_mode` | string or null |
+| `crisis_active` | boolean |
+| `tool_invoked` | boolean |
+| `echoes` | list of [EchoOut](#echoout) |
+| `bookmarked` | boolean |
+| `bookmark_category` | string or null |
+| `is_milestone` | boolean |
+| `milestone_label` | string or null |
+| `from_nova_first` | boolean |
+| `redacted` | boolean |
 
-## Sync (Layer 12 — zero-knowledge)
+### MilestoneIn
 
-The server is a **blind relay**: it stores opaque AES ciphertext produced on-device and hands each
-device the deltas from *other* devices past its cursor. It never holds the key or decrypts.
+| Field | Type |
+|---|---|
+| `label` | string or null |
 
-### `POST /sync/push` → `SyncPushOut` (`201`)
-**`SyncDeltaIn`:** `{ delta_id, source_device, seq, encrypted_payload, size_bytes? }`
-(`encrypted_payload` is opaque base64 ciphertext). Idempotent on `delta_id`.
-Response: `{ "stored": bool, "delta_id": string }`
+### MilestoneOut
 
-### `GET /sync/pull?device_id=<id>&after=<cursor>` → `SyncPullOut`
-```
-{ "deltas": [ {cursor, delta_id, source_device, seq, encrypted_payload, size_bytes} ], "cursor": int }
-```
+| Field | Type |
+|---|---|
+| `milestone_id` | string |
+| `title` | string |
+| `target_date` | string or null |
+| `status` | string |
 
-### `GET /sync/status` → `SyncStatusOut`
-`{ "total_deltas": int, "by_device": { device: count }, "latest_cursor": int }`
+### MuseumEntryOut
 
----
+| Field | Type |
+|---|---|
+| `label` | string |
+| `content` | string |
+| `when` | string or null |
 
-## Admin
+### MuseumOut
 
-### `POST /admin/jobs/{name}` → `JobRunOut`
-Run a background job on demand (single-user, no auth). `404` for an unknown job, `500` on failure.
-Jobs: **`integrity_check`**, **`memory_consolidation`**, **`proactive_check`**,
-**`longitudinal_summary`**, **`pattern_detection`**, **`social_pattern_detection`**,
-**`dependency_monitor`**, **`narrative_arc`**, **`life_calendar`**.
-```
-{ "job": string, "result": { … job-specific summary … } }
-```
+| Field | Type |
+|---|---|
+| `entries` | list of [MuseumEntryOut](#museumentryout) |
 
-> The same jobs run automatically on the in-process scheduler (`config.scheduler.enabled: true` by
-> default). Set it to `false` to opt out and drive jobs only through this endpoint.
+### NameIn
 
----
+| Field | Type |
+|---|---|
+| `name`* | string |
 
-## Endpoint index (44 paths)
+### OnboardingOut
 
-| Method | Path | Layer |
-|---|---|---|
-| GET | `/health`, `/health/ready` | infra |
-| POST | `/chat`, `/chat/stream` | 1–13 |
-| POST | `/voice`, `/voice/transcribe` | 9 |
-| GET | `/people`, `/people/{id}` | 5 |
-| GET | `/messages`, `/messages/search` | log |
-| POST/DELETE | `/messages/{id}/bookmark`, `/messages/{id}/milestone` | log |
-| GET | `/bookmarks`, `/milestones` | log |
-| GET | `/home`, `/calendar`, `/museum` | continuity |
-| GET/POST | `/goals`, `/goals/{id}` | 7 |
-| GET/DELETE | `/memory/audit`, `/memory/integrity`, `/memory/search`, `/memory/{id}` | 2/12 |
-| GET | `/safety/events` | 11 |
-| GET | `/relationship` | 4/5 |
-| GET | `/onboarding` | 13 |
-| GET | `/sessions` | — |
-| GET | `/proactive` | 6 |
-| GET | `/longitudinal/summaries`, `/longitudinal/latest` | 10 |
-| GET/POST | `/tools/pending`, `/tools/confirm/{id}`, `/tools/deny/{id}`, `/tools/history`, `/tools/undo/{id}` | 8 |
-| POST/GET | `/sync/push`, `/sync/pull`, `/sync/status` | 12 |
-| POST | `/admin/jobs/{name}` | infra |
+| Field | Type |
+|---|---|
+| `cold_start_active` | boolean |
+| `session_index` | integer |
+
+### PersonDetailOut
+
+| Field | Type |
+|---|---|
+| `person_id` | string |
+| `display_name` | string |
+| `relationship_type` | string |
+| `role` | string or null |
+| `notes` | list of string |
+| `relationship_valence` | number |
+| `valence_trend` | number |
+| `interaction_frequency` | string |
+| `is_support_source` | boolean |
+| `active_conflict` | boolean |
+| `mention_count` | integer |
+| `last_mentioned` | string or null |
+| `recent_events` | list of [SocialEventOut](#socialeventout) |
+| `active_patterns` | list of [SocialPatternOut](#socialpatternout) |
+
+### PersonEdit
+
+| Field | Type |
+|---|---|
+| `display_name` | string or null |
+| `relationship_type` | string or null |
+| `role` | string or null |
+
+### PersonOut
+
+| Field | Type |
+|---|---|
+| `person_id` | string |
+| `display_name` | string |
+| `relationship_type` | string |
+| `role` | string or null |
+| `notes` | list of string |
+| `relationship_valence` | number |
+| `valence_trend` | number |
+| `interaction_frequency` | string |
+| `is_support_source` | boolean |
+| `active_conflict` | boolean |
+| `mention_count` | integer |
+| `last_mentioned` | string or null |
+
+### ProactiveItemOut
+
+| Field | Type |
+|---|---|
+| `item_id` | string |
+| `item_type` | string |
+| `status` | string |
+| `message` | string |
+| `message_id` | string |
+| `sent_at` | string or null |
+
+### ReadyOut
+
+| Field | Type |
+|---|---|
+| `status` | `ready` / `not_ready` |
+| `missing` | `database` / `ollama` / `model` or null |
+| `model` | string or null |
+
+### ReceiptIn
+
+| Field | Type |
+|---|---|
+| `receipt`* | string |
+
+### ReceiptOut
+
+| Field | Type |
+|---|---|
+| `genuine` | boolean |
+| `kind` | string or null |
+| `places` | integer |
+| `at` | string or null |
+
+### RelationshipOut
+
+| Field | Type |
+|---|---|
+| `stage` | string |
+| `total_sessions` | integer |
+| `total_messages_exchanged` | integer |
+| `tie_strength` | number |
+| `trust_score` | number |
+| `formality_preference` | number |
+| `response_length_preference` | number |
+| `question_tolerance` | number |
+| `unsolicited_advice_tolerance` | number |
+
+### SafetyEventOut
+
+| Field | Type |
+|---|---|
+| `tier` | string |
+| `confidence` | number |
+| `detected_at` | string or null |
+| `signal_types` | list of any |
+
+### SemanticOut
+
+| Field | Type |
+|---|---|
+| `memory_id` | string |
+| `statement` | string |
+| `confidence` | number |
+| `learned_at` | string or null |
+| `times_confirmed` | integer |
+
+### SensitivityOut
+
+| Field | Type |
+|---|---|
+| `trigger_id` | string |
+| `description` | string |
+
+### SessionOut
+
+| Field | Type |
+|---|---|
+| `session_key` | string |
+| `turn_count` | integer |
+
+### SettingsIn
+
+| Field | Type |
+|---|---|
+| `outreach_enabled` | boolean or null |
+| `quiet_days` | integer or null |
+
+### SettingsOut
+
+| Field | Type |
+|---|---|
+| `outreach_enabled` | boolean |
+| `outreach_quiet_until` | string or null |
+| `timezone` | string |
+
+### SituationOut
+
+| Field | Type |
+|---|---|
+| `situation_id` | string |
+| `description` | string |
+| `stressful` | boolean |
+| `started_at` | string or null |
+
+### SocialEventOut
+
+| Field | Type |
+|---|---|
+| `event_id` | string |
+| `event_type` | string |
+| `summary` | string |
+| `event_valence` | number |
+| `event_timestamp` | string or null |
+| `is_resolved` | boolean |
+
+### SocialPatternOut
+
+| Field | Type |
+|---|---|
+| `pattern_id` | string |
+| `pattern_type` | string |
+| `plain_language_description` | string |
+| `pattern_confidence` | number |
+| `is_active` | boolean |
+
+### SyncDeltaIn
+
+| Field | Type |
+|---|---|
+| `delta_id`* | string |
+| `source_device`* | string |
+| `seq` | integer |
+| `encrypted_payload`* | string |
+| `size_bytes` | integer or null |
+
+### SyncDeltaOut
+
+| Field | Type |
+|---|---|
+| `cursor` | integer |
+| `delta_id` | string |
+| `source_device` | string |
+| `seq` | integer |
+| `encrypted_payload` | string |
+| `size_bytes` | integer |
+
+### SyncPullOut
+
+| Field | Type |
+|---|---|
+| `deltas` | list of [SyncDeltaOut](#syncdeltaout) |
+| `cursor` | integer |
+
+### SyncPushOut
+
+| Field | Type |
+|---|---|
+| `stored` | boolean |
+| `delta_id` | string |
+
+### SyncStatusOut
+
+| Field | Type |
+|---|---|
+| `total_deltas` | integer |
+| `by_device` | object |
+| `latest_cursor` | integer |
+
+### ToolActionOut
+
+| Field | Type |
+|---|---|
+| `action_id` | string |
+| `tool_name` | string |
+| `operation` | string |
+| `action_type` | string |
+| `outcome` | string |
+| `result_summary` | string |
+| `undone` | boolean |
+
+### ToolConfirmationOut
+
+| Field | Type |
+|---|---|
+| `request_id` | string |
+| `tool_name` | string |
+| `action_type` | string |
+| `action_description` | string |
+| `tier` | string |
+| `reversible` | boolean |
+
+### ToolRecordIn
+
+| Field | Type |
+|---|---|
+| `text`* | string |
+| `due_at` | string or null |
+
+### ToolRecordOut
+
+| Field | Type |
+|---|---|
+| `record_id` | string |
+| `kind` | string |
+| `text` | string |
+| `due_at` | string or null |
+
+### ToolResultOut
+
+| Field | Type |
+|---|---|
+| `ok` | boolean |
+| `tool_name` | string |
+| `operation` | string |
+| `outcome` | string |
+| `result_summary` | string |
+| `error_message` | string or null |
+
+### TranscribeOut
+
+| Field | Type |
+|---|---|
+| `transcript` | string |
+| `confidence` | number |
+| `language` | string or null |
+
+### VoiceRequest
+
+| Field | Type |
+|---|---|
+| `text`* | string |
+| `conversation_mode` | string |
+| `voice_id` | string or null |
+
+### WipeIn
+
+| Field | Type |
+|---|---|
+| `confirm`* | string |

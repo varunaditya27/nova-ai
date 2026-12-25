@@ -1,6 +1,9 @@
 # Layer 11 — Safety & Crisis
 ## NovaAI Architecture | Complete Technical Specification
 
+> **Reading this document.** It is the design. What runs today, and where it departs from the design, is in
+> [Live wiring status](#14-live-wiring-status-current-state); where the two differ, that section is right.
+
 ---
 
 ## 1. What This Layer Is
@@ -1363,93 +1366,32 @@ This independence — a dedicated classifier that the conversation cannot reach 
 
 ---
 
-## 14. Live Wiring Status (current state)
+## 14. Live wiring status (current state)
 
-**Module map:** SC-1 `ethical_guardrails.py` (the six checks, §3); SC-2 `crisis_classifier.py`
-(three-layer detection + fusion, §4); SC-3 `escalation_engine.py` (Tier 1/2 responses + regional
-registry, §5/§10) with `safe_mode_enforcer.py` (crisis output override, §5.2); SC-4
-`dependency_monitor.py` (§6); `safety_record.py` (tamper-evident audit, §8); `safety_agent.py`
-(coordinator → `SafetyAgentDecision`, §7); `schemas.py`. Dependency injection throughout: the
-semantic classifier (`semantic_fn`) and the crisis acknowledgment model (`crisis_llm_fn`) are
-injected callables, and dependency-indicator detection is an injected `indicator_detector` — so
-the layer runs and is tested fully offline with no model or DB. `backend/layer11_safety/` was the
-best-built module found across the whole audit pass — zero bugs — so everything below is real,
-scoped follow-up work, not bug-fixing.
+*As of 2026-12-25.*
 
-- **SC-1 Ethical Guardrails** — live. `run_all_checks` runs post-generation on every response via
-  `api/assembly.py`; the guardrail filter's modifications/replacements are applied before Layer 9
-  delivers (per the crisis/safety ownership invariant, §12).
-- **SC-2 Crisis Detection Engine** — live, but only two of its three layers fire in production.
-  The **lexical layer** runs on every message via the orchestrator's independent crisis scan
-  (`api/assembly.py::safety_scan`). The **longitudinal layer** is now wired: `safety_scan` forwards
-  `episodic_memories`/`emotional_records` into `evaluate(...)`, converted via Layer 10's own
-  `background._adapters.episodic_records`/`emotional_records` helpers (reused, not reimplemented —
-  they already produce the `.date`/`.topics`/`.valence` shape `evaluate_longitudinal_pattern`
-  expects). This is safe despite SC-2's "must run before/parallel to Layer 2 recall" constraint
-  (§2) because `memory_store.active_episodic(user_id)` is a raw store read, not Layer 2's
-  recall/scoring pipeline — `classify()` already relies on the same fact for the BES's episodic
-  inputs (`docs/layer-3-architecture.md`). An explicit tz-aware `now` is passed rather than
-  relying on `evaluate_longitudinal_pattern`'s own `date.today()` default, matching how "today" is
-  computed everywhere else in this codebase (`timezone_offset_hours`-adjusted). Proven end to end
-  by `tests/unit/api/test_assembly_turn.py::
-  test_real_layer11_wiring_longitudinal_signal_reaches_the_veto_even_with_a_neutral_message`: a
-  real escalating-distress pattern (crisis-tagged topics, declining valence across persisted
-  episodes) triggers the veto even though the current turn's message is lexically and semantically
-  neutral — proving the longitudinal layer specifically is what fired. The **semantic layer**
-  remains correctly unwired: no fine-tuned crisis-classifier model exists to inject as `semantic_fn`
-  (modeled as an injected interface per §14's original design; offline, lexical + longitudinal
-  still operate, matching §9's degraded mode). Practical effect: the doc's three-layer
-  defense-in-depth (§4.3) runs as two layers live; this isn't a live safety hole because Layer 3
-  runs its own independent lexical crisis check that ORs into the same veto.
-- **SC-3 Escalation Protocol** — live. `generate_crisis_response` runs on the veto path; crisis
-  resources come **only** from `CRISIS_RESOURCES` (the LLM writes only the acknowledgment), and any
-  LLM failure degrades to a static fallback that still contains a real resource (§9) — a Tier 1
-  response is never empty. `region` is no longer hardcoded: `config/layer11.yaml`'s
-  `escalation.default_region: india` was already merged into the running config (`load_config`
-  merges every `layerN.yaml`) but had no reader; `api/state.py::build_app_state` now passes
-  `region=config.get("layer11", {}).get("escalation", {}).get("default_region", "india")` into
-  `build_pipeline_steps` instead of relying on that function's own hardcoded `"india"` default
-  standing in forever. Same effective value today (both are `"india"`), but now a real, changeable
-  config read — matches CLAUDE.md's "wire each cross-cutting config gap as its layer is revisited"
-  guidance rather than inventing a new competing config key.
-- **SC-4 Dependency Monitor** — live. `compute_dependency_score` runs weekly via
-  `background/dependency_monitor_job.py`.
-- **Safety Agent coordinator (§7)** — the `SafetyAgent` class itself has zero callers, and this is
-  correct, not a gap: `api/assembly.py` calls the SC-1/2/3/4 functions directly, and
-  `ConversationOrchestrator` implements the equivalent coordination logic itself (crisis veto
-  OR-ing, post-generation guardrails). Confirmed to produce the same effective behavior the doc's
-  `SafetyAgent.process_incoming_message` specifies — an as-built deviation, not a live gap.
-- **Safety Record hash chain (§8)** — live. `safety_record.py`'s `SafetyRecord` class (real chain
-  math — `append`/`verify_chain`) was complete and tested but had zero callers; it was wired, not
-  reimplemented. `infra/db/safety_record_store.py::PostgresSafetyRecordStore` loads prior entries
-  into a fresh in-memory `SafetyRecord` on each call, delegates to its real `.append()`, and
-  persists just the new entry to a `safety_record_entry` table — the same load-head-then-append
-  shape `infra/db/audit_trail.py::PostgresAuditTrail` already uses for Layer 2's chain.
-  `api/state.py::make_safety_writer` appends a `crisis_signal_detected` entry alongside every real
-  `PostgresSafetyLog` write. `content_hash` covers the actual turn's message+response text, but
-  only the SHA-256 digest is ever persisted — satisfying §8's access policy
-  (`"crisis_session_content_in_record": "metadata_only"`) by construction, not by convention.
-  `GET /memory/integrity` and the `integrity_check` background job verify three chains (Layer 2
-  memory audit, Layer 11 safety record, Layer 12 privacy audit) via `IntegrityOut.safety_chain_ok`.
-  Proven by `tests/unit/api/test_state.py::
-  test_safety_writer_chains_a_real_tamper_evident_safety_record`: two real crisis turns produce a
-  chain that verifies intact, and a test that directly mutates a persisted row's payload confirms
-  `verify_chain()` actually detects it. **Scope, stated plainly:** only `crisis_signal_detected`
-  entries flow through the chain today (the one call site with a real, live signal to log). §8's
-  other entry types (`guardrail_violation`, `dependency_score_computed`, etc.) have no live callers
-  of their own yet — wiring those means touching SC-1's guardrail path and SC-4's dependency
-  monitor separately.
-- **Design deviations from the original May-28 scaffold (reconciled, not a gap):** the scaffold's
-  five-level taxonomy (NONE/MONITORING/ELEVATED/CRISIS/IMMINENT, Tier0-3) was replaced by the
-  authoritative three-tier model (TIER_1/2/3 + NONE); `ethical_guardrails`, `dependency_monitor`,
-  and `safety_record` were added (absent from the scaffold). **Doc off-by-one:** §6 prose says "15
-  DependencyIndicators" but enumerates 14 (SS×4, AE×4, EI×3, UP×3); the enumerated set of 14 is
-  what's implemented.
-- **Test coverage:** 63 unit tests across `test_crisis_classifier` (13), `test_ethical_guardrails`
-  (11), `test_escalation_engine` (10), `test_dependency_monitor` (9), `test_safe_mode_enforcer` (5),
-  `test_safety_record` (7), `test_safety_agent` (8).
+**Entry points:** `api/steps/crisis.py` (`scan`, `confirm`, `escalate`), `api/steps/delivering.py::guardrails`,
+`background/dependency_monitor_job.py`.
 
-## 15. Decision Log
+- **Two readers.** The word patterns (`crisis_lexicon.py`) run first, on every message, waiting for nothing. Layer 3's model
+  then reads the same message, and can raise what the patterns missed or clear what they were unsure about ("this
+  exam is killing me"). If the model cannot answer, an unsure message is treated as a crisis.
+- **Who is in danger matters.** `CrisisKind` separates harm to oneself, harm from others and harm to others, each with its
+  own words and helplines.
+- **The first crisis reply is fixed text** with real numbers for `safety.region` (India, US and UK; elsewhere the
+  international directory). Later ones in the same crisis are written by the model and still carry a number.
+- **For 48 hours afterwards** Nova stays gentle, does not write first, and asks once how they are.
+- **Guardrails** check every reply and every outreach message for engineered dependence, claimed human feelings and
+  discouraging other help. If they cannot run, nothing ships.
+- **The dependency monitor** is weekly and changes how Nova talks; it never restricts use.
+
+Detection is best effort. It has not been clinically validated.
+
+---
+
+## 15. Decision log
+
+- **2026-12-25** Two readers instead of one; three kinds of crisis; adverbs no longer hide a warning ("I just want to die"); replies and outreach share one set of guardrails.
 
 - **2026-08-04 (Phase 11 polish pass):** Audited `backend/layer11_safety/` — found zero bugs, the
   cleanest layer in the pass. Identified three real (non-bug) gaps: SC-2's semantic/longitudinal

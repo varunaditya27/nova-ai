@@ -1,18 +1,52 @@
-# Nova AI — Polish Backlog
+# Nova AI — Polish backlog
 
-Running log of follow-up work surfaced while auditing each layer, one phase at a time (see
-CLAUDE.md's "Polish phases" pointer). Each phase reads its layer's code end-to-end, verifies it
-does what its architecture doc says, removes dead/bloated code, fixes what's cheaply fixable, and
-logs the rest here instead of fixing it on the spot — scope creep between layers is exactly what
-this file exists to prevent.
+The log of what was found while auditing Nova and what became of it. Mark an entry `[done, DATE]` when it is closed instead of deleting it.
+The open ones are described in [`PENDING_WORK.md`](PENDING_WORK.md).
 
-Entries are grouped by the layer that surfaced them. Mark an entry `[done]` with the commit/PR
-that closed it instead of deleting the entry — it's the record of what got skipped and why.
+---
 
-**This file is the source of truth.** `docs/PENDING_WORK.md` is a generated filtered view — only
-the entries here still missing `[done]`, regrouped for planning. When you close an item, mark it
-`[done, DATE]` here first, then update its corresponding bullet in `PENDING_WORK.md` (or remove it
-if nothing about the still-open item remains).
+## The rebuild of 2026-12-25
+
+A second look at the whole app, by talking to it instead of reading it. The tests were green while much of it did nothing, because they
+mocked the steps they were testing. What follows was all `[done]` on the `nova-v2` branch, each with a test that goes through the running app.
+
+**Safety**
+- "I don't know, I just want to die" was not noticed: a word between "I" and "want" hid it.
+- Harm by others and harm to others were answered with the words for suicide.
+- A crisis could wait behind the previous turn's notes. It now waits for nothing.
+
+**Memory and truth**
+- Facts competed for three recall slots, so Nova forgot names. They are always present now.
+- Situations never ended; "tomorrow" was stored as "tomorrow".
+- Conversation history lived in process memory and was lost at every restart.
+- Forgetting left traces in facts, people, threads, chapters, outreach and under later replies.
+- The integrity check raised false alarms: an id that changed shape in JSON, a wipe, or two writers at once looked like tampering.
+
+**Conversation**
+- The two-stage reply doubled the wait and blurred the answer. One call writes it.
+- Instructions at the end of the system prompt were ignored by the model; they moved beside the message.
+- Ollama's default window dropped the start of long prompts, which is who Nova is.
+- Code lost its indentation. Thinking pauses and pretend typing made people wait for a finished reply.
+
+**Reaching out**
+- Nova could never write first: items read back from the database crashed the gate.
+- Outreach was a card nobody saw. It is now a message in the conversation.
+- Each goal could be asked about once, ever. Quiet goals were marked abandoned.
+- Weekly jobs were skipped whenever the computer was off at the right minute.
+
+**Tools**
+- Calendar, email and web search pretended to work. They are gone. Reminders used to be stored and never said.
+
+**Around it**
+- Any website open in the same browser could write to the API.
+- Every date was worked out in the server's zone.
+- The database was never migrated, only created.
+- The app gave no reason when Ollama was not running or the model was missing.
+
+**Still open:** encryption at rest · crisis wording in Hindi and Kannada · notifications outside the app · a client for `/sync/*` · pictures
+and documents · tone of voice · calendar and email · more than one person.
+
+Everything below was written before this and describes code that has since changed or gone.
 
 ---
 

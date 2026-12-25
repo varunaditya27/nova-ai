@@ -1,6 +1,9 @@
 # Layer 6 — Proactive Engagement
 ## NovaAI Architecture | Complete Technical Specification
 
+> **Reading this document.** It is the design. What runs today, and where it departs from the design, is in
+> [Live wiring status](#14-live-wiring-status-current-state); where the two differ, that section is right.
+
 ---
 
 ## 1. What This Layer Is
@@ -1034,193 +1037,28 @@ This is a deliberate design choice: explicit metadata ("Nova sent this because: 
 
 ---
 
-## 14. Live Wiring Status (current state)
+## 14. Live wiring status (current state)
 
-Layer 6 (`backend/layer6_proactivity/`) is clean and fully wired end-to-end: 76 unit tests pass,
-all five sub-components plus all seven intake contracts have real production callers, and no bugs
-were found in the module itself across the whole polish pass.
+*As of 2026-12-25.*
 
-**Module map:**
+**Entry point:** `api/outreach.py::check`, every 15 minutes, when nobody is talking.
 
-| Spec sub-component | Module | Key entry point |
-|---|---|---|
-| SC-1 Proactive Queue Manager | `queue_manager.py` | `ProactiveQueueManager`, `recompute_priority`, `compute_age_weight`/`compute_bes_weight`/`compute_context_weight`, `BASE_PRIORITY_BY_TYPE`, `BES_WEIGHTS` |
-| SC-2 Initiative Classifier | `initiative_classifier.py` | `classify_initiative` |
-| SC-3 Timing & Delivery Gate | `timing_gate.py` | `evaluate_timing_gate` |
-| SC-4 Proactive Message Generator | `message_generator.py` | `generate_proactive_message`, `validate_proactive_message`, `build_proactive_prompt` |
-| SC-5 Response Tracker | `response_tracker.py` | `classify_response`, `compute_engagement_score`, `update_queue_from_response` |
-| Intake contracts (§9) | `intake.py` | `on_thread_due`, `on_post_distress_gap`, `on_deferred_coaching`, `on_goal_milestone_approaching`, `on_behavioral_pattern`, `on_retrospective_ready`, `on_calendar_entry_due` |
-| Orchestrator (§8) | `engine.py` | `run_proactive_cycle` → `ProactiveEngineOutput` |
-| Delivery (route-shared) | `api/proactive_delivery.py` | `build_timing_context`, `gate_passes`, `build_proactive_context`, `generate_message_for_item` |
-| All dataclasses / enums | `schemas/` | — |
-
-**File-length cleanup (2026-08-11).** `schemas.py` (343 lines) split into a `schemas/` package by
-sub-component (`enums.py`, `item.py`, `classifier.py`, `gate.py`, `generator.py`, `tracker.py`),
-all under the 200-line cap, no behavior change. Every other module in this layer was already
-under the cap. All existing import paths kept working via re-exports.
-
-**Newly found gap (2026-08-11 re-audit).** `ProactiveDeliveryPayload`'s `delivery_channel`/
-`delivery_channel_priority`/`expiry_after_send` are computed into a real, live-constructed object
-(`message_generator.generate_proactive_message`, called from `api/proactive_delivery.py::
-generate_message_for_item`), but the caller only ever extracts `payload.message_text` and
-discards the rest — the multi-channel (push/in-app/WhatsApp) routing concept the schema was
-designed for is superseded by the simpler SSE-stream delivery mechanism described below, which
-needs no channel prioritization. Not a bug (the SSE transport is a deliberate, documented,
-simpler design than the original multi-channel spec) and not touched this pass — logged since the
-fields are real dead weight on an otherwise-live object, pending a decision on whether to trim
-`ProactiveDeliveryPayload` down to what SSE delivery actually uses.
-
-**Type reuse and dependency direction.** Layer 6 imports rather than redefines upstream types:
-`NarrativeThread` from Layer 1 (§9.1 intake) and `CoachingOpportunity` from Layer 5 (§9.3 intake).
-The Layer 7 goal intake (§9.4) takes goal fields as plain arguments rather than importing an
-unbuilt `Goal` type, so Layer 6 has no forward dependency on Layer 7.
-
-**Dependency injection for offline testability.** The single LLM call (SC-4) is injected as
-`llm_fn` (`str -> str`). The two external lookups are likewise injected: source-memory strength in
-the gate (`memory_strength_fn`, B5.1 — skipped when absent) and the per-item context assembly in
-the engine (`context_builder`). With nothing injected the layer degrades exactly as §11 prescribes
-— `generate_proactive_message` returns `None` and the cycle sends nothing — which is what the unit
-suite exercises. SC-5 valence detection is a small keyword heuristic (the response itself is
-re-routed through the full L1–L4 pipeline elsewhere; only a coarse engagement signal is needed
-here).
-
-**Behavioral deviations from the design text:**
-- **Intake field mapping (§9.1).** The doc's `PendingThread` (`event_date`,
-  `emotional_anticipation_score`) maps to the implemented Layer 1 `NarrativeThread`
-  (`follow_up_due_at`, `emotional_weight`). The valence carried into `content_basis_valence` is
-  `emotional_weight`.
-- **One-send-per-cycle via the gate, not a `break`.** After a successful send the engine
-  increments `proactive_messages_sent_today`; subsequent candidates then hit gate condition B1.5
-  (`daily_cap_reached`) and are deferred, recording the reason rather than silently skipping, and
-  keeping the daily cap a property of SC-3 (§3.4, §13).
-- **Generation failure defers (§11).** When the gate says `send_now` but SC-4 cannot produce a
-  valid message within 2 attempts, the item is set to `deferred` with reason `generation_failed`
-  and nothing is sent — there is no fallback text, ever, anywhere in this layer.
-- **Float-stable priority bounds.** `ProactiveQueueManager.base_priority` rounds to 6 decimals so
-  the learned-adjustment cap (+0.15) and floor (0.10) hold exactly despite float drift.
-- **BES trend vocabulary.** SC-1's `BES_WEIGHTS` uses the doc's trend keys
-  (`positive`/`stable`/`mild_negative_drift`/…); an unknown trend falls back to a flat weight of
-  1.0. This is the 7-day rolling trend label Layer 6 receives, which may differ from Layer 3's
-  per-session `BESLabel` enum.
-
-**Hard rules as implemented (§11, §13):** the gate (`evaluate_timing_gate`) returns the *first*
-blocking condition — only a fully clear path yields `send_now`, and a gate exception is caught in
-the engine and treated as a `defer`, never a send. The daily cap (1/day) and the 48-hour minimum
-gap are enforced in the gate and cannot be overridden by priority or BES.
-
-**SC-1 (Queue Manager):** live via `background/proactive_check_job.py` every ~30 minutes
-(`recompute_priority`/`expire`/`top_candidates`).
-
-**SC-2/SC-3 (Initiative Classifier / Timing & Delivery Gate):** live. `api/routes/proactive.py`
-(`GET /proactive`) and `api/proactive_delivery.py` (the background job) both classify
-(`classify_initiative`) and gate (`evaluate_timing_gate`) every candidate through a real
-`UserTimingContext` assembled from persisted stores — `circadian_band` (Layer 1's
-`map_circadian_band`), message-gap timing (`PostgresMessageStore.last_interaction_at`),
-`bes_trend` (Layer 3's `compute_background_state` run live over active episodic memories),
-crisis flag (`PostgresSafetyLog.recent`, tier != "none"), and relationship stage/tie-strength
-(`PostgresRelationshipStore.load`). Only `send_now`-approved items ever surface to a client or get
-a message generated for them — this replaced an earlier version of the route that returned raw,
-ungated `content_basis` for every pending/deferred item regardless of gate outcome (a real
-behavior change: a brand-new relationship, `stage == "new"`, now correctly suppresses all
-proactive sends per block group 3, where the old endpoint would have surfaced them). User
-preferences and quiet-period state have no source anywhere (no preferences store exists) and stay
-at the gate's own conservative defaults, not silently guessed.
-
-**SC-4 (Message Generator):** live. `api/proactive_delivery.py::build_proactive_context` assembles
-a real `ProactiveContext` by calling the live orchestrator's own `steps.build_persona`
-(`app_state.orchestrator.steps`) rather than re-deriving persona/voice logic a second time — the
-"wire to the real module" pattern CLAUDE.md names. `background/proactive_check_job.py` generates a
-message for each item that clears the SC-3 gate and has none yet, persisting it on
-`ProactiveItem.generated_message`; `GET /proactive`'s response carries this real text in a
-`message` field (`content_basis` stays as the internal fragment, for debugging — never rendered as
-a message to the user). **A live-only bug found and fixed while wiring this**: `build_persona`
-reads `ctx.input_packet.circadian_band` and `ctx.emotion_intent.background_state` directly (not
-getattr-safe on `ctx` itself) — a bare `SimpleNamespace(user_id=..., conversation_mode=...)` for
-the background-job's synthetic context raised `AttributeError`, silently caught by
-`build_persona`'s own try/except and degrading `voice_parameters` to defaults. Every unit test
-using a stub `steps` object passed regardless, because the stub never exercised the real function
-— only caught by running `build_proactive_context` against the real `build_app_state`-constructed
-orchestrator live. Fixed by giving the job's synthetic `ctx` a real `input_packet`/`emotion_intent`;
-`tests/unit/api/test_proactive_delivery.py` regression-tests this specifically against the real
-`build_persona`, not a double, so this bug class can't slip back in unnoticed.
-
-**SC-5 (Response Tracker):** live. `POST /proactive/{id}/delivered` transitions an item to `SENT`
-the moment a client actually shows it to the user (the frontend's `useProactiveStream` calls this
-automatically on receipt). `api/state.py::make_proactive_response_writer` (in the post-turn writer
-chain) checks `ChatRequest.is_reply_to_proactive` on every turn and, when set, classifies the
-reply and transitions the most-recently-`SENT` item to `RESPONDED` with a real valence via
-`classify_response`/`update_queue_from_response`. There's no explicit item id from the client, so
-"most recently sent" is the only real attribution available without inventing new client surface —
-correct as long as a user isn't mid-reply to two proactive messages at once, which the gate's own
-48-hour minimum gap makes structurally rare. `update_queue_from_response`'s priority/ignore-count
-side effects stay scoped to a throwaway `ProactiveQueueManager` per call, same as the background
-job's own recompute already does — that state was never persisted anywhere in this codebase before
-this work, not a new gap. Verified live end-to-end against real Postgres/Ollama: the SC-3 gate
-correctly deferred a real queued item with `post_crisis_sensitivity` after a genuine crisis-tier
-safety event earlier in the same session, and — with the gate cleared directly — generated a real,
-coherent, on-topic message through the actual LLM and persona pipeline.
-
-**Delivery transport:** `GET /proactive/stream` (SSE, `api/routes/proactive.py`) is a
-bounded-lifetime (~25 min) connection that polls the same `build_timing_context`/`gate_passes` the
-poll route uses, pushing an `item` frame the moment a candidate is both gate-passing *and* already
-has a real `generated_message` — deduplicated within the connection, never pushing raw
-`content_basis`. Deliberately bounded rather than indefinite: a sync generator run in FastAPI's
-threadpool has no built-in client-disconnect detection, so an unbounded loop would pin a worker
-thread forever if the client vanished; instead the stream closes on its own and relies on
-`EventSource`'s native browser auto-reconnect (fine for a single-user local deployment — one
-connection at a time). Frontend: Nova's opening line in Talk (`frontend/app/page.tsx`) and the Today page, fed by `lib/hooks/
-useProactiveStream.ts` (opens a native `EventSource` against the stream, bypassing the same-origin
-`/api/*` rewrite the JSON client uses since the dev proxy buffers SSE — same reasoning as
-`useChatStream` — and calls `POST /proactive/{id}/delivered` on receipt, closing the SC-5 loop
-automatically) + pure `lib/proactive/merge.ts::mergeProactiveItems` (merges the polled baseline
-with live-pushed items, deduped by id, streamed-wins-on-overlap, sorted by priority; kept pure and
-separately unit-tested so the merge/dedup logic doesn't require mocking `EventSource`). This also
-fixed a pre-existing frontend bug: the page previously rendered `content_basis` directly as if it
-were a message from Nova — exactly what the SC-3 gating work above was meant to prevent a future
-consumer from doing.
-
-**Intake contracts (§9):** all seven wired. `on_goal_milestone_approaching` (Layer 7, via
-`api/proactive_gen.py::goal_checkin_item`), `on_deferred_coaching` (Layer 5, via
-`api/state.py::make_proactive_coaching_writer` — `api/assembly.py`'s `social_coaching` hook calls
-the real Layer 5 orchestrator `build_social_intelligence_packet`, which already computes
-`proactive_coaching_queue` for any gate-2/gate-3-deferred opportunity, matching this contract's
-input exactly), `on_thread_due` (Layer 1, via `api/state.py::make_thread_proactive_writer` reading
-`ctx.input_packet.due_threads`), `on_post_distress_gap` (via `background/distress_gap_job.py`,
-daily — derives its inputs directly from persisted episodic `emotion_vector` data rather than
-needing a new Layer 2 hook, finding the most recent episode with `valence < -0.6` and recomputing
-the gap from the episodic store each run rather than persisting a pointer), and
-`on_behavioral_pattern`/`on_retrospective_ready`/`on_calendar_entry_due` (Layer 10, via
-`background/pattern_detection_job.py` and `background/life_calendar_job.py` — `on_calendar_entry_due`
-exists separately from `on_retrospective_ready` because a relationship-day milestone is a
-celebration nudge, not a look-back retrospective, even though both originate from a fired
-`CalendarEntry`). All seven use the same idempotent-`item_id`-derived-from-source pattern, so
-re-firing the same trigger on a later turn upserts instead of duplicating.
-
-**Test coverage.** 76 unit tests across seven files for the core module
-(`test_proactive_queue_manager.py` (14), `test_initiative_classifier.py` (9),
-`test_timing_gate.py` (21), `test_proactive_message_generator.py` (11),
-`test_response_tracker.py` (8), `test_proactive_intake.py` (7), `test_proactive_engine.py` (6)) —
-covering the full priority formula, lifecycle, every initiative-classification branch, all five
-gate block groups, message validation/regeneration/no-fallback, the 48-hour response window, all
-intake contracts, and the orchestrator's one-send-per-cycle cap — plus the live-wiring suites:
-`tests/unit/api/test_routes_background.py` (gating + SSE stream), `tests/unit/api/
-test_proactive_delivery.py` (against the real `build_app_state`, specifically to catch the
-`build_persona` bug class above), `tests/unit/background/test_jobs.py` (distress-gap and message
-generation), and `tests/unit/api/test_state.py`/`test_assembly_turn.py` (intake writers).
-Frontend: `lib/proactive/merge.test.ts` (5 tests) + a Playwright-verified live browser run against
-seeded Postgres state (the Chrome DevTools MCP extension wasn't connected in that environment).
+- **What Nova writes is a message in the conversation**, not a card in a side panel. It is there when the app opens, she
+  remembers having said it, and answering it is an ordinary reply.
+- **The same Nova writes it**: the chat brief, their facts, the recent conversation, plus why she is writing.
+- **At most one goes out per check**, and usually none. The gate looks at quiet hours, an open session, the mood of the
+  last two weeks, a crisis in the last 48 hours, the relationship stage, how many went unanswered, and the user's own
+  settings (`GET/PUT /settings`: off, or quiet for a day, a week or a month).
+- **Every message passes the Layer 11 guardrails.** One that fails, or that the model cannot word well, is tried again
+  later and then dropped.
+- **Reminders** are separate (`background/reminders_job.py`, every minute). They were asked for, so they are not gated.
+- An open app hears about it over `GET /proactive/stream`; otherwise it is simply there next time.
 
 ---
 
-*This document specifies Layer 6 completely. All five sub-components have full schemas, all
-algorithms are specified with exact logic, and all gaps from prior documents — the Proactive Queue
-Manager schema and priority scoring, Initiative Classifier taxonomy, Timing Gate full condition
-set, Message Generator prompt and validation, Response Tracker feedback loop, intake contracts
-from all four upstream layers, user preference schema, and delivery interface — are fully
-resolved. §14 records the as-built implementation; no behavior of Layer 6 requires assumptions or
-inferences from other documents.*
+## 15. Decision log
 
-## 15. Decision Log
+- **2026-12-25** Outreach became part of the conversation. Fixed: items read back from the database crashed the gate, so nothing was ever sent; one check-in per goal for life.
 
 - **2026-07-07:** Candidate generation wired into the live turn — `api/proactive_gen.py::
   goal_checkin_item` turns each active Layer-7 goal with an upcoming deadline/milestone into a

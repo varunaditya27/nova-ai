@@ -1,6 +1,9 @@
 # Layer 3 — Emotion & Reasoning
 ## NovaAI Architecture | Complete Technical Specification
 
+> **Reading this document.** It is the design. What runs today, and where it departs from the design, is in
+> [Live wiring status](#16-live-wiring-status-current-state); where the two differ, that section is right.
+
 ---
 
 ## 1. What This Layer Is
@@ -1203,178 +1206,29 @@ One model call. Two classification outputs. This is the correct optimization.
 
 ---
 
-## 16. Live Wiring Status (current state)
+## 16. Live wiring status (current state)
 
-This section records how the shipped code in `backend/layer3_reasoning/` realises the spec above,
-where the as-built differs from or sharpens the text, and the current state of every input/output
-wire into and out of it. **The code is the single source of truth**; this doc and
-`config/layer3.yaml` mirror it.
+*As of 2026-12-25.*
 
-### 16.1 Module Map
+**Entry point:** `api/steps/listening.py::classify` calls `build_emotion_intent_packet`: one JSON-mode model call for
+emotion and intent, then deterministic steps.
 
-| File | Sub-component | Spec |
-|---|---|---|
-| `schemas/` | All Layer 3 dataclasses/enums + `EmotionIntentPacket` | §3.5, §4.3, §5, §6.2, §7.2, §9 |
-| `emotion_classifier.py` + `emotion_heuristics.py` | SC-1 Primary Emotion Classifier | §3 |
-| `background_state.py` | SC-2 Background Emotional State Tracker | §4 |
-| `intent_classifier.py` | SC-3 Intent Classifier | §5 |
-| `mismatch_detector.py` | SC-4 Stated-vs-Felt Mismatch Detector | §6 |
-| `empathy_hypothesis.py` | SC-5 Empathy Hypothesis Generator | §7 |
-| `mode_resolver.py` | SC-6 Conversation Mode Resolver | §8 |
-| `packet_builder.py` + `instruction_builder.py` + `_safety_helpers.py` | Orchestrator → `EmotionIntentPacket` + §9.1 instruction construction + §12 fallbacks | §9, §12 |
+- **The model decides; rules are the fallback.** The regex table used to answer first and read "why does nobody like
+  me?" as a factual question. It now answers only when the model cannot.
+- **The prompt holds the exact label sets**, worked examples, and the last few lines of conversation. A label the
+  model invents is mapped to the nearest known one; an empty answer counts as unread.
+- **Background state** is an average of the moods in the message log over 14 days, on local days.
+- **A crisis reading** goes to Layer 11 (`api/steps/crisis.py::confirm`): Layer 3 can raise what the word patterns missed
+  and clear what they were unsure about. There is no separate `alert_fn`.
 
-**File-length cleanup (2026-08-10).** `schemas.py` (443 lines) split into a `schemas/` package
-by sub-component (`emotion.py`, `background_state.py`, `intent.py`, `mismatch.py`, `empathy.py`,
-`packet.py`); `packet_builder.py` (286 lines) split into orchestration (`packet_builder.py`),
-§9.1 plain-language translation (`instruction_builder.py`), and the §12 fail-safe/crisis-alert
-helpers (`_safety_helpers.py`); `emotion_classifier.py` (237 lines) split into LLM+prior
-integration (`emotion_classifier.py`) and the deterministic keyword pre-filter
-(`emotion_heuristics.py`). All under the 200-line cap; every existing import path kept working
-via re-exports. No behavior change — full test suite green before and after.
-
-The single public entry point is `packet_builder.build_emotion_intent_packet(...)` (re-exported from the package as `build_emotion_intent_packet`).
-
-### 16.2 Type Reuse (single source of truth)
-
-`EmotionVector` and the eight-mode `ConversationMode` enum are **imported from Layer 2** (`backend/layer2_memory/schemas.py`), not redefined. The pipeline runs L1→L2→L3, so Layer 3 may depend on downstream-safe Layer 2 types; this keeps one canonical emotion vector and one canonical mode taxonomy across the codebase. Upstream signals (`ProsodyEmotionEstimate`, the composite prior, `signal_mismatch`) come from Layer 1; `EpisodicMemory`, `Stressor`, and `PsychologicalModel` (for the BES) come from Layer 2.
-
-### 16.3 Dependency Injection for Offline Testability
-
-The non-deterministic/heavy dependencies are injected as plain callables so the entire layer runs and is unit-tested with zero external services:
-
-- `llm_fn(message) -> LLMClassificationOutput` — see **SC-1/SC-3** below for the live call-sharing status. When `None`, the layer degrades to heuristics with confidence capped at 0.65 (§12).
-- `alert_fn(CrisisAlert) -> None` — the crisis emitter to Layer 11 (Safety Agent) (§3.6), designed to fire **before** any fallible work and before the packet completes, preserving the "parallel, never sequential" property (§15.5), surviving even an LLM failure (verified by test) since it's fired from the heuristic pre-filter result. **Not wired in production** — `api/assembly.py` never passes an `alert_fn`, so this push never fires live. Crisis safety is unaffected: the orchestrator reads `EmotionIntentPacket.crisis_active` directly off the returned packet (pull, not push) and ORs it with Layer 11's independent SC-2 scan (see **Orchestrator wiring** below). Tracked in `docs/POLISH_BACKLOG.md`.
-
-The default in-process behaviour (no `llm_fn`) is pure-stdlib — the spec's NumPy/SQLite mention in §14.1 is an aspirational backend; the BES arithmetic is implemented in plain Python and the metadata reads are abstracted behind the injected memory inputs.
-
-### 16.4 Two Clarifications Over the Spec Text
-
-1. **`classification_confidence_overall` (§9).** The text says "minimum of all component confidences." The as-built computes `min(primary_emotion.confidence, intent.intent_confidence)` — the two genuine *classification* confidences. The BES `confidence` field is deliberately excluded because it measures *data availability* (it is near-zero for new users with little history), not classification quality; folding it in would peg the overall confidence to account age rather than to how well this message was understood.
-2. **Mismatch type vs. detection (§6.2).** Linguistic hedging (`len(hedges) >= 2`) classifies the *type* of an already-detected mismatch; it is not itself a detection trigger. Detection fires only on the three §6.2 conditions (magnitude > 0.45, the Layer 1 `signal_mismatch` flag, or a deflection phrase under a negative BES). This matches the algorithm exactly and is asserted in the tests.
-
-### 16.5 Scaffold Reconciliation — Agent 4a/4b Relocation
-
-The earlier (pre-implementation) scaffold placed `semantic_planner.py` (Agent 4a), `emotion_refiner.py` (Agent 4b), `two_stage_pipeline.py`, and `cognitive_mode_arbiter.py` (System 1/2 routing) inside `backend/layer3_reasoning/`. These describe **response generation** and **pipeline routing**, which §11 of this document explicitly assigns *downstream* of Layer 3 (Layer 4 owns the Semantic Planner / Emotion Refiner; `backend/pipeline/` owns System 1/2 routing). Keeping those stubs here would contradict the layer's read-only, classification-only contract, so they were removed from this package; their behaviour belongs to `backend/layer4_persona/` and `backend/pipeline/` respectively. Layer 3 defines only the *interface* those stages consume (§11.1, §11.2).
-
-### 16.6 Test Coverage
-
-96+ unit tests across `tests/unit/test_emotion_classifier.py`, `test_background_state.py`, `test_intent_classifier.py`, `test_mismatch_detector.py`, `test_empathy_hypothesis.py`, `test_mode_resolver.py`, and `test_packet_builder.py` cover the §14.3 testing requirements: every crisis-keyword path, the neutral skip-LLM path, prior/prosody integration direction and magnitude, BES trend slope sign, the "I'm fine" + high-prior mismatch, the full posture-selection table, all eight conversation modes, the parallel crisis-alert emission (including under LLM failure), the refinement-skip conditions, and `EmotionIntentPacket` completeness on degraded inputs. Live-wiring regression coverage lives in `tests/unit/api/test_assembly_turn.py::test_real_layer3_wiring_*`, exercising the real `build_emotion_intent_packet` output through the real orchestrator specifically so the bug class below can't recur silently.
-
-### 16.7 Orchestrator wiring — live and correct today
-
-`backend/pipeline/conversation_orchestrator.py` reads two fields off `EmotionIntentPacket` to
-route traffic and veto for crisis: `route_system()` reads `conversation_mode` (System 2 — local
-"main" tier model, Agent 4a + Agent 4b — is selected whenever mode/content warrants it), and
-`_is_crisis()` reads `crisis_active`, ORed with Layer 11's independent SC-2 scan. Both are correct
-today, but each was shipped for a time reading the wrong attribute name off the packet
-(`.mode`/`.crisis_flag`, neither of which exists on the real schema) — a bug class worth
-remembering: because every orchestrator-level test mocked the `classify` step with a hand-built
-object carrying whatever attribute name the orchestrator happened to read, the mocks matched the
-bug rather than the real schema, so 1360+ passing tests never caught either mismatch. The
-`route_system` bug meant System 2 was never selected for any message in production, regardless of
-emotional weight; the `_is_crisis` bug meant Layer 3's half of the crisis OR never fired (verified
-concretely: "I just can't go on anymore" — a Layer-3 `SUICIDAL_KEYWORDS` hit at confidence 0.97 —
-does not match any Layer-11 SC-2 lexical pattern, so before the fix it produced a normal response
-end-to-end). Both are now one-line-correct; the test mocks in `tests/integration/conftest.py`,
-`test_safety_override.py`, and `test_full_turn_system2.py` use the real field names, and the
-regression tests in §16.6 exist specifically to prevent recurrence. This is the direct reason
-CLAUDE.md's engineering principle "every wiring/bug fix needs a test through the real orchestrator"
-exists — mocked-step tests are structurally blind to this exact bug shape.
-
-### 16.8 SC-1 (Primary Emotion Classifier) / SC-3 (Intent Classifier): live, genuinely sharing one LLM call
-
-`api/assembly.py::classify` forwards every real Layer 1 input `build_emotion_intent_packet` needs
-(`circadian_band`, `composite_prior`, `prior_confidence`, `signal_mismatch_flag`) from the real
-`InputPerceptionPacket` — previously only `message`/`llm_fn` were passed, with the rest defaulting
-to neutral/zero. `implicit_intensity` is deliberately **not** forwarded: Layer 1 pins it at exactly
-`0.10` live, and `heuristic_prefilter`'s neutral-skip gate is `< 0.1` — forwarding it would disable
-that gate on every turn. Even with `composite_prior` forwarded, `integrate_prior`'s
-prior-adjustment branch (`prior_confidence > 0.5 and composite_prior > 0.6`) still cannot fire in
-production: with `implicit_intensity` pinned at 0.10, the realistic ceiling for `composite_prior`
-is `0.39` (checked directly against `backend/layer1_input/assembler.py::compute_composite_prior`),
-never above 0.6 — this branch could not fire until the web client began sending deletion/burst
-signals (`frontend/lib/chat/typingSignals.ts`, 2026-10-25); it is reachable now.
-
-SC-1 and SC-3 now genuinely share **one** LLM call per turn, matching §14.2's spec — this was
-initially deferred as real engineering work rather than a wiring fix, then built once the user set
-a "complete end-to-end" bar. `LLMClassificationOutput` (§14.2) always carried both the emotion and
-intent halves in one object, but `classify_emotion`/`classify_intent` each independently called
-`llm_fn(message)`, discarding the half they didn't need — two network round trips where the spec
-calls for one. Fixed by giving both classifiers an additional `llm_output:
-Optional[LLMClassificationOutput]` parameter (used directly when provided, `llm_fn` never called;
-existing `llm_fn`-only callers unaffected); `build_emotion_intent_packet` decides once, upfront,
-whether either half actually needs the LLM (mirroring each classifier's own skip condition:
-emotion needs it unless the heuristic resolved to pure-neutral, intent needs it unless
-`rule_classify` confidently matched), fires at most one shared call, and hands the same parsed
-result to both. Each classifier's degrade/skip/crisis-preservation logic is untouched —
-`classify_emotion`'s hard rule that a heuristic crisis is never overridden by a calmer LLM read
-runs exactly as before, against a result that may now be shared. Verification, given the §16.7 bug
-history in this exact area: `test_safety_override.py` passed unchanged before/after; seven new
-`test_packet_builder.py` tests prove the call count directly (exactly one call when either/both
-halves are ambiguous, zero when neither is, one even when only one half needs it) and that a
-crisis surfaced only by the shared call still reaches `crisis_active`/the Layer 11 alert; a live
-crisis message against the real orchestrator (real Postgres/Ollama) confirmed `crisis_active:
-true`, `crisis_tier: "tier_2"`, `conversation_mode: "crisis"`, and a genuine safety-protocol
-response replacing normal generation. The motivation is spec-conformance, not latency — a live
-turn makes 6-7 LLM calls total (classification + generation + several post-turn writers), so
-merging two into one is a small win against that total, not the dominant cost.
-
-### 16.9 SC-2 (Background Emotional State Tracker): live
-
-`api/assembly.py::classify` forwards `episodic_memories` (`memory_store.active_episodic(user_id)`,
-the same store `recall` uses; drives the 14-day valence trend, §4.2) and `active_stressors`
-(`uwm.life_context.active_stressors` off the same `uwm_provider` Layer 2's persona directive uses
-— the UWM's `Stressor` dataclass matches `compute_stressor_load`'s expected shape exactly, no
-adapter needed). This was unblocked by Layer 2's UWM/episodic-memory work (Layer 2 doc §19,
-formerly §22–24). `psychological_model` stays `None`: nothing extracts it as an input to Layer 3
-yet (Layer 2's UWM does now populate `psychological_model` on the write side — see Layer 2 doc §19
-— but Layer 3's BES input isn't wired to read it), so this closes automatically whenever that
-wiring is added. A real bug was caught here before shipping: the first version passed real,
-timezone-aware `EpisodicMemory.created_at` values into `compute_background_state`, whose own `now`
-default is naive `datetime.utcnow()` — `_recent()`'s date-subtraction then raised `TypeError` on
-every turn once any real episodic memory existed, silently caught by `_safe()`'s blanket exception
-handling, so the BES degraded to `insufficient_data` with zero visible error (caught via a test
-that failed with `stressor_load=0.0` despite 3 real, strongly negative episodes). Fixed by having
-`classify` pass an explicit `now=datetime.now(timezone.utc)` into `build_emotion_intent_packet` —
-scoped narrowly to this call site rather than changing `background_state.py`'s own default, since
-the naive-`datetime.utcnow()` pattern is shared by several other layers (5, 10, 12) and
-reconciling it project-wide was out of scope here.
-
-### 16.10 SC-4 (Mismatch Detector) / SC-5 (Empathy Hypothesis): live, including `relationship_depth`
-
-`relationship_depth` is now forwarded live: its natural source, `RelationshipState.tie_strength`,
-used to stay pinned at `0.0` forever because nothing called Layer 4's real
-`compute_session_delta`/`update_tie_strength` — fixed at the root in Layer 4
-(`docs/layer-4-architecture.md`, not duplicated here). `api/assembly.py::classify` reads
-`relationship_provider(user_id).tie_strength` and forwards it, reaching SC-4's `relationship_depth
-< 0.3` posture gate and SC-5 Empathy Hypothesis for real.
-
-### 16.11 SC-6 (Conversation Mode Resolver): live, no open gaps
-
-Consumes the outputs of SC-1 through SC-5 deterministically per §8; no separate wiring gap of its
-own has been found.
-
-### 16.12 Known remaining gaps
-
-- **`alert_fn`** (async CrisisAlert push to Layer 11) is never wired — see §16.3. Crisis safety is
-  unaffected because the orchestrator pulls `crisis_active` directly; only the "immediate async
-  notification" behavior described in §3.6/§16.3 doesn't happen live.
-- **`advice_frustration_count`** has no real source anywhere in the codebase — it needs a new
-  tracked counter, which is Layer 4/5 feature work, not a wiring fix — and stays unforwarded.
-- **`composite_prior`'s prior-adjustment branch** stays dormant, gated on Layer 1's
-  implicit-signal frontend gap (§16.8 above).
-- **`psychological_model`** isn't read into the BES yet (§16.9 above).
-- **`EmpathyHypothesis.secondary_feeling`/`secondary_need`** (§7.2) are never set by
-  `generate_empathy_hypothesis` — always `None` live, unlike every other field on the same
-  dataclass. `secondary_feeling` has a plausible cheap source (`primary_emotion.secondary_labels`,
-  already populated by SC-1) but `secondary_need` has no defined derivation in the spec beyond
-  "if a second need is relevant" — found during the 2026-08-10 re-audit, logged rather than
-  built inline (same shape as `advice_frustration_count` above: real feature work, not a wiring
-  fix).
+**Which model:** the main one (`llm.system1`, temperature 0). A second, smaller model would be swapped in and out of
+memory every turn, which costs more time than it saves.
 
 ---
 
-## 17. Decision Log
+## 17. Decision log
+
+- **2026-12-25** Model-first classification with rules as fallback; the crisis hand-off is a second reading rather than a push; `alert_fn` removed.
 
 - **2026-08-04 (Phase 3 polish pass):** Found and fixed two silent attribute-name-mismatch bugs
   in `conversation_orchestrator.py` — `route_system()` reading a nonexistent `.mode` instead of

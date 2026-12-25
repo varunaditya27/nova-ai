@@ -1,6 +1,9 @@
 # Layer 2 — Memory
 ## NovaAI Architecture | Complete Technical Specification
 
+> **Reading this document.** It is the design. What runs today, and where it departs from the design, is in
+> [Live wiring status](#19-live-wiring-status-current-state); where the two differ, that section is right.
+
 ---
 
 ## 1. What This Layer Is
@@ -1444,234 +1447,37 @@ These are consumed by orchestration logic and translated into natural-language i
 
 ---
 
-## 19. Live Wiring Status (current state)
+## 19. Live wiring status (current state)
 
-Layer 2 is implemented end-to-end in `backend/layer2_memory/`, pure-stdlib (no pgvector, no ORM,
-no numpy). Heavy/non-deterministic dependencies sit behind protocols so the whole engine runs and
-is tested offline; real backends drop in without touching engine code. Every module is used
-somewhere — either by production wiring or by the module's own public API surface — with no
-unreachable code, and all eight sub-components now have real production callers.
+*As of 2026-12-25.*
 
-**Module map:**
+**Reading:** `api/steps/remembering.py::recall`. **Writing:** `api/writers/keeping.py`, after the reply.
 
-| Module | Sub-component(s) | Notes |
-|---|---|---|
-| `schemas/` | all contract types | stdlib `@dataclass` + `str`-`Enum`; package split by sub-component (2026-08-10, see below) |
-| `embedding.py` | vector infra | `cosine_similarity`; `Embedder`/`VectorIndex` protocols + deterministic/brute-force defaults (nomic-embed-text + ChromaDB in prod, not hnswlib/all-MiniLM — see below) |
-| `memory_strength.py` | §8.3 | S0, decay, reinforcement, delete/archive |
-| `recall_scorer.py` | SC-6 (§8.2) | four-component score; `RecallWeights` α=.40 β=.30 γ=.20 δ=.10 |
-| `context_gate.py` | SC-6 (§8.5) | gate table on canonical modes |
-| `competitive_recall.py` | SC-6 (§8.4/§8.6) | softmax, effective score, top-3 cap |
-| `stm.py` | SC-1 (§3) | buffer eviction + promotion |
-| `memory_store.py` | SC-2..SC-5 | in-memory stores + `query_uwm` |
-| `semantic_memory.py` | SC-3 (§5.3) | confidence + contradiction handling |
-| `identity.py` | SC-4 (§6.3/6.4) | update threshold + belief update (immutable-safe) |
-| `forgetting_engine.py` | SC-7 (§9) | decay sweep, agglomerative complete-linkage clustering, semantic extraction, triggers |
-| `audit_trail.py` | SC-8 (§10) | SHA-256 hash chain + narrative link detection |
-| `arbiter.py` | §11 | `memory_arbiter` (read) + `build_query_embedding` + MemoryPacket |
-| `state_updater.py` | §12 | `state_updater` (write path) |
-| `uwm_updater.py` | SC-5 | `merge_uwm_update` — pure, LLM-free profile/people/situations/psychological merge |
-| `identity_seed.py` | SC-4 | `default_identity_beliefs()` — boot-time seed |
+- **The Keeper** (`keeper.py`, `keeper_prompt.py`) replaces the promotion rules, the episodic summarizer, the UWM
+  extractor and the thread extractor with one model call. It reads the exchange beside what is already known and
+  returns new facts, facts that changed, people, situations that began or ended, one moment worth remembering, and
+  anything coming up. Small talk is skipped without a call (`worth_reading`).
+- **Facts have a life** (`facts.py`): learned, confirmed, reworded when a newer one replaces them, retired when no longer
+  true. They are always in the prompt, chosen by relevance, so Nova does not need a lucky recall to know a name or an
+  allergy.
+- **Situations end** (`world_model.py`). One mentioned in January is not still "currently going through" in December.
+- **Dates are written out.** "Tomorrow" is stored as the day it meant.
+- **Conversation history** comes from the permanent message log (`api/transcript.py`), not from process memory, so a
+  restart does not lose the thread. There is no separate short-term store.
+- **Recall** runs after Layer 3, so mood-congruent recall has a mood to match; candidates come from Chroma, or from every
+  memory when the index is absent. A short message ("it went badly") is matched together with what Nova last said.
+- **Every note names its source message**, which is what makes complete forgetting possible (Layer 12).
+- **Consolidation** (`background/consolidation_job.py`, every 6 h) decays, merges and lets faded moments go.
+- **The audit chain** hashes an event in the form it will be read back in, and takes its place in the chain inside the
+  same transaction, under a lock.
 
-**Backend/store injection.** `Embedder`, `VectorIndex`, the FCE generalizer, the identity
-belief-generator, and the episode extractor are all injectable; the memory store and audit trail
-are passed in. Production wires the Ollama `nomic-embed-text` embedder + **ChromaDB**
-(`infra/vector_store/`) + PostgreSQL (`infra/db/`) and the LLM-backed generalizer/extractor; the
-defaults are dependency-free. This supersedes an earlier all-MiniLM/hnswlib target that appeared
-in an intermediate doc revision — don't re-reconcile to SQLite/hnswlib; check `infra/` for what's
-actually running.
+**Removed:** the STM store, narrative chains, the promotion heuristics, the separate extractors.
 
-**Reconciliations baked into the spec above:**
-- Recall weights corrected to α=.40 β=.30 γ=.20 δ=.10 and τ default 0.7 (config was stale).
-- Storage: PostgreSQL + ChromaDB is the current, live backend (superseding an intermediate SQLite + hnswlib revision).
-- Context-gate modes reconciled to Layer 3's canonical taxonomy; `celebration` row added (§8.5).
-- `required_contradictions` inline comment fixed (0.3 → 4, not 3) — the `ceil` formula is authoritative (§5.3).
-- Immutable-policy enforcement reference corrected from "Safety Layer (Layer 9)" to Layer 11 (Safety Agent, which owns crisis) (§6.5).
-- Selection is deterministic top-3 by effective score (§8.6); softmax/τ is provided for optional stochastic variation (§8.4).
+---
 
-**Test coverage.** 107+ unit tests in `tests/unit/` (`test_memory_embedding`, `test_memory_strength`,
-`test_recall_scorer`, `test_context_gate`, `test_competitive_recall`, `test_stm_buffer`,
-`test_semantic_memory`, `test_identity_memory`, `test_memory_store`, `test_forgetting_engine`,
-`test_memory_audit`, `test_memory_arbiter`, `test_state_updater`, `test_uwm_updater`) cover the
-§17.2 requirements plus the live-wiring behavior below: recall formula + components, softmax
-temperature behavior, decay correctness, the full gate table, consolidation (3 similar episodes →
-semantic memory), hash-chain integrity + tamper detection, cross-session link detection, the
-confabulation guard, contradiction-driven belief/semantic updates, and the UWM/identity round
-trips through real serde and the real `ConversationOrchestrator`.
+## 20. Decision log
 
-**SC-6 — Recall Scoring Engine: live, with one corrected input.** Recall's emotional component
-used to receive a hardcoded neutral vector every turn (`api/assembly.py` passed
-`EmotionVector(0,0,"neutral")` regardless of actual user state), which — given
-`emotional_component`'s distance formula — systematically favored neutral-toned memories,
-backwards from the mood-congruent-recall design intent (§18.3, and the CLAUDE.md invariant on
-mood-congruent recall). Recall runs *before* Layer 3 classification by design (§11.2), so there
-is no `EmotionClassification` available yet at that point; `_emotion_from_input_packet` now
-derives a proxy from Layer 1's `composite_emotional_prior` instead. Verified by constructing two
-identical-embedding memories differing only in `emotion_vector` and confirming recall ordering
-flips between a high- and low-vulnerability input packet.
-
-**SC-1 — Short-Term Memory Buffer: live and genuinely accumulating.** `infra/stm_store.py::
-InProcessSTMStore` is a thread-safe, LRU-bounded (200 sessions) in-process `{session_key:
-buffer}` map, satisfying §3.1's "ephemeral, RAM-only" requirement for this codebase's
-single-process, single-user deployment (a restart, or LRU eviction of a very old session, wipes
-it — correct per spec, not a bug). `api/state.py::make_state_update_writer` calls `stm.add_turn`
-for both the user's message and Nova's response each turn. Promotion is checked **on arrival**,
-not on eviction: each incoming user turn is checked against `stm.should_promote` (high arousal, a
-life-event keyword, or an explicit `importance_flag`) immediately — real sessions are a handful
-to a few dozen turns, nowhere near the 100-turn/30,000-char window (§3.2, raised from 40/12,000
-for in-session coherence headroom now that promotion, not every-turn persistence, determines
-long-term memory), so eviction-time checking would essentially never fire; it was removed as dead
-code rather than kept as an unreachable second check. Only `role == "user"` turns are eligible —
-Nova's own reply text can incidentally contain a life-event keyword and must never be recorded as
-something the user said. Batching multiple promotable turns into one multi-turn-synthesized
-episode (§3.1's "no multi-turn synthesis") is deliberately not done, since per-turn arrival
-checking leaves essentially never more than one promotable turn to batch. Ordinary,
-non-significant conversation is still never persisted as an episode by design — only turns that
-trigger promotion become long-term memories; this is intentional lossiness for ordinary
-conversation, not a bug. **Real gap still open:** accumulating `stm.turns` across requests has no
-live consumer that reads it back into a prompt — `assembly.py::plan` still builds each turn's
-prompt from only `ctx.message` + `recalled_memories`, so in-session "what did I say 3 messages
-ago" recall is not yet live; wiring `stm.turns` into prompt construction is unstarted work.
-
-**SC-2 — Episodic Memory Store: live with real LLM summarization.** `_summarize_promoted_turn`
-(`api/state.py`) prompts the injected `system1` client for a short third-person summary of each
-promoted turn, with the same best-effort fallback shape as `background/memory_consolidation_job
-.py`'s `_generalize` (no client, or any exception, falls back to plain truncation, never blocks
-the write path) — replacing an earlier `message[:2000]` truncation stub that ran on every turn
-regardless of significance. Each created episode also carries the turn's real `emotion_vector`
-(previously always the empty default), which also benefits Layer 10's `_episode_valence`-derived
-emotional records. The same call additionally extracts up to 5 named entities
-(`infra/llm/json_extract.extract_json`, same fallback contract — a parse failure or missing
-client yields `entities: []`, not a blocking failure) into `EpisodicMemory.entity_refs`, which is
-what makes narrative-chain linking (below) arithmetically possible.
-
-**SC-2 — Narrative-chain linking: live end-to-end.** `detect_narrative_links` now has a real
-caller and store. New `narrative_chain` table (`infra/db/models/memory.py`) +
-`PostgresMemoryStore.save_narrative_chain`/`active_narrative_chains` (JSONB round-trip, same
-pattern as `save_identity`/`save_uwm`; "active" means not `ChainStatus.ARCHIVED` — a `RESOLVED`
-chain stays visible since nothing currently archives one). `api/state.py::_link_narrative_chains`
-runs from the same closure that creates promoted episodes: for each newly-promoted episode it
-loads the user's active chains, hydrates each chain's last episode, and calls
-`detect_narrative_links` — a match appends to that chain, no match seeds a new one, best-effort
-(a linking failure never loses the already-saved episode). Linking was arithmetically impossible
-before the SC-2 entity-extraction fix above: the formula is `link_score = 0.6·semantic_similarity
-+ 0.4·entity_overlap` against a `0.65` threshold (§10.3), and with `entity_refs` always `[]`,
-`entity_overlap` was always `0`, capping the achievable score at `0.6` — below threshold even at
-perfect semantic similarity. **Deliberately not done — reading chains back into generation.**
-`MemoryPacket.active_narrative_chains` exists as a `memory_arbiter` parameter, but nothing in
-`api/assembly.py::recall` forwards it past the hook's `list[memory]`-only return contract, and
-nothing downstream would consume it if it did (matching Layer 4's own finding that most richer
-context objects have no real prompt-building consumer yet).
-
-**SC-5 — User World Model: live for `profile` + `relationship_graph` + `life_context` +
-`psychological_model`; `communication_model` deliberately excluded.** Write path:
-`uwm_updater.py::merge_uwm_update(uwm_or_none, user_id, extracted, now)` is pure, LLM-free merge
-logic — profile fields set only when the extracted delta has a value (never blanked by a silent
-turn), people matched case-insensitively by name (repeat mentions bump `mention_count`/
-`last_mentioned_at` and merge traits rather than duplicating nodes), situations/stressors
-deduplicated by description; it creates the first `UserWorldModel` row the first time there's
-anything to persist and returns `None` (persisting nothing) on any silent turn — critical because
-an earlier version only returned `None` when no row existed yet, so every ordinary turn *after*
-the first real signal produced a meaningless `UWM_UPDATED` entry on the user-visible,
-integrity-checked audit chain (`GET /memory/audit`) forever; caught and fixed before it shipped.
-`state_updater.py`'s step 3 takes an optional `uwm_updater_fn` (mirroring the `extractor_fn`
-pattern for episodes; without one, behavior is the original version-only bump — purely additive).
-`api/state.py::make_state_update_writer` supplies the real closure: `_extract_uwm_signals` (a
-per-turn LLM call, JSON-structured) → `merge_uwm_update`, run every turn (not promotion-gated,
-since profile/relationship facts can surface in any ordinary message). Read path:
-`api/assembly.py::build_persona` calls `uwm_provider` (`api/state.py::make_uwm_provider`) and
-folds a plain-language `_uwm_directive` — known profile facts, top 3 people by mention count, up
-to 2 active life situations — onto `PersonaPacket.persona_instruction`, reaching
-`build_planner_prompt` through the real orchestrator (no raw scores, no structure dumped
-verbatim, per this file's own invariant). `communication_model` is explicitly kept out of the UWM
-write/read path: `backend/layer4_persona/style_learning.py` already owns communication style
-live (EMA-updated, reaches `build_persona`'s directive), and building a second UWM-based version
-of the same signal would fork it — a pattern CLAUDE.md already flags as a standing risk from the
-original audit, avoided here rather than left for a future reconciliation. `psychological_model`
-(attachment_signals, emotional_regulation_style, preferred_support_style, self_efficacy_signals,
-identity_conflict_signals, known_triggers) was initially deferred as higher-stakes
-amateur-psychological-profiling risk, then built after the user was asked explicitly and chose to
-proceed: folded into the same `_extract_uwm_signals` call as a fourth JSON key
-(`"psychological"`, same "only what this message actually states or clearly implies" evidentiary
-bar as the other three keys), merged by `uwm_updater.py::_merge_psychological`
-(dedup + `model_confidence` toward 1.0, capped at 10 contributing turns), and stays on-device only
-structurally — `sync_coordinator.py` has no knowledge of the UWM store at all.
-`PsychologicalModel.known_triggers` (`list[TriggerPattern]`) was checked against the bare-`list`
-serde bug that previously bit Layers 7/9/10/13 and confirmed already correctly parametrized (real
-round trip proven, not just an annotation read). **Not yet done:** nothing in
-`build_persona`/generation reads `psychological_model` back out — this closes the write side only,
-matching this pass's pattern of closing write paths before read paths land;
-`persona_resolver.resolve_persona_state` already accepts the param, unused live.
-
-**SC-4 — Identity Memory: live — seeded at boot, contradiction-checked every turn, read into the
-prompt.** A doc-level gap had to be resolved first: the original §6.4 pseudocode for
-`detect_identity_contradiction`/`apply_identity_update` doesn't typecheck (it sums `.strength`
-over `evidence_against: list[str]`, which has no such field) — resolved by promoting
-`evidence_against` to `list[IdentityEvidence]` (`summary`, `strength`, `session_id`,
-`recorded_at`) and making `apply_identity_update`'s `prior_against_strength` auto-compute from it
-when not explicitly overridden, which is what makes §6.3's multi-session evidence accumulation
-("central beliefs require strong, repeated evidence") actually work across turns; on an actual
-update `evidence_against` resets to `[]`. Contradiction detection
-(`identity.py::detect_identity_contradictions`) sends the LLM the full list of non-immutable
-belief statements in **one combined call** per turn — chosen over per-belief calls (no accuracy
-benefit at this app's single-user scale) and an embedding-similarity pre-filter (risks discarding
-a real contradiction phrased in unrelated-looking words, a false negative in exactly the case this
-feature exists to catch); scores below `_CONTRADICTION_FLOOR = 0.15` are dropped as LLM noise, and
-immutable beliefs are excluded from the prompt entirely, with `_identity_directive` and
-`make_identity_writer` both re-filtering defensively as well. Seeding:
-`identity_seed.py::default_identity_beliefs()` returns the 5 immutable safety policies from §6.5
-plus a small starting personality, seeded idempotently at `build_app_state` boot rather than in a
-separate script (this app has exactly one deployer); centralities deliberately sit well below the
-immutable floor so genuine repeated disagreement can change them, though Layer 11's independent
-hard-coded path is what actually enforces the immutable policies (§6.5) — this store adds no new
-enforcement. Write: `api/state.py::make_identity_writer` runs post-turn, detects contradictions,
-and for anything flagged calls `apply_identity_update` and persists the result. A real bug was
-caught before shipping: `apply_identity_update`'s `generate_fn` defaulted to an offline
-placeholder (`f"[revised] {belief.statement}"`), and the first writer version called it with no
-override — a real threshold-crossing update would have persisted the literal string
-`"[revised] Nova is direct rather than evasive..."` as Nova's actual belief, compounding a new
-`"[revised] "` prefix on every subsequent update. Fixed two ways: `api/state.py
-::_revise_belief_statement` is a real second LLM call wired as the generator, and
-`apply_identity_update` itself now treats a `generate_fn` returning empty/unchanged text as "no
-rewrite this turn" (evidence still recorded, no `BeliefUpdateEvent`, statement untouched) rather
-than a real update — defense in depth so a future caller forgetting a real generator degrades to
-"belief doesn't update," never to persisting corrupted text. Seeded
-personality/relational/core-value centralities were also raised (0.5–0.85 → 0.7–0.9) since an LLM
-asked for a 0–1 contradiction score readily emits 0.8–0.9 for ordinary disagreement, and §6.3's
-"strong, repeated evidence" bar only holds in practice if the threshold accounts for that. Read:
-`api/state.py::make_identity_provider` selects the top-3 highest-centrality non-immutable beliefs
-(not the whole table, to avoid compounding prompt bloat), and `build_persona` folds them into
-`persona_instruction` as plain sentences via `_identity_directive`.
-
-**Cost note (applies across SC-2/SC-4/SC-5 above).** `session_writer`'s post-turn chain makes up
-to 5 sequential LLM calls beyond Layer 3's classifier call and (on a promoted turn) episodic
-summarization: goal extraction, Layer 5's person-mention extraction, UWM signal extraction
-(profile/situations/stressors/psychological), identity contradiction detection, and — only when a
-contradiction crosses threshold — the belief-rewrite call. `POST /chat` is synchronous and
-`run_turn` awaits the full write path, so request latency includes all of them — acceptable for
-this app (local, single-user, `system1` is the fast local model throughout), but worth knowing
-before assuming `/chat` latency is dominated by generation alone.
-
-**File-length cleanup + dead-schema pruning (2026-08-10).** `schemas.py` (598 lines) split into
-a `schemas/` package by sub-component (`enums.py`, `emotion.py`, `stm.py`, `episodic.py`,
-`semantic.py`, `identity.py`, `uwm.py`, `audit_narrative.py`, `fce.py`, `recall.py`), all under
-the 200-line cap, with `__init__.py` re-exporting everything so every existing
-`from backend.layer2_memory.schemas import X` import kept working unchanged. `api/routes/
-memory.py` (298 lines) was similarly split by layer ownership: the genuinely Layer-2 routes
-(`GET /memory/audit`, `/integrity`, `/search`, `/{id}`) stayed; the Layer-12 routes (`DELETE
-/memory/{id}`, `/audit/full`, `/audit/query`, `POST /{id}/correct`) and their six duck-type
-adapter classes moved to new `api/routes/privacy.py` + `api/routes/privacy_adapters.py` — see
-`docs/layer-12-architecture.md` for the updated file references. Re-audit of the UWM schema
-found `RelationshipEdge`/`SentimentPoint` and `RecurringTheme` fully defined but never
-constructed by `uwm_updater.py` and never read anywhere, unlike `PersonNode`/`LifeSituation`/
-`Stressor` in the same package (which are genuinely populated, just with a few individually
-unset fields — left alone, matching Layer 1's precedent of not touching partially-set-but-live
-classes). `RelationshipEdge` duplicated Layer 5's already-partially-live `SocialEdge`
-(tie_strength, shared_contexts, sentiment trend) — deleted rather than wired, to avoid forking
-relationship-edge data the way `communication_model`'s exclusion already avoided forking
-communication-style data. Full test suite (1588 passed, 1 skipped) verified before and after.
-
-## 20. Decision Log
+- **2026-12-25** One Keeper call replaces five extraction paths. Facts are always present instead of competing for recall. Short-term memory is the message log. Audit chain false alarms fixed (ids changing shape in JSON, a stale head after a wipe, two writers at once).
 
 - **2026-08-04 (Phase 2 polish pass):** Audited every module for a real caller; found 5 of 8
   sub-components with no live production caller at all (STM real accumulation, episodic real

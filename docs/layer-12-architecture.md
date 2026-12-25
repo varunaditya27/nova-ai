@@ -1,6 +1,9 @@
 # Layer 12 — Privacy & Data
 ## NovaAI Architecture | Complete Technical Specification
 
+> **Reading this document.** It is the design. What runs today, and where it departs from the design, is in
+> [Live wiring status](#13-live-wiring-status-current-state); where the two differ, that section is right.
+
 ---
 
 ## 1. What This Layer Is
@@ -1430,125 +1433,33 @@ def generate_export(request: DataExportRequest) -> ExportPackage:
 
 ---
 
-## 13. Live Wiring Status (current state)
+## 13. Live wiring status (current state)
 
-**Module map:** SC-1 `encryption_manager.py` (key hierarchy + authenticated encryption) +
-`integrity_verifier.py` (Merkle tamper detection, §3.4); SC-2 `selective_deletion.py` (§4); SC-3
-`memory_audit.py` (transparency view + query + provenance, §5) + `correction_interface.py` (the
-six corrections, §5.5); SC-4 `sync_coordinator.py` (zero-knowledge deltas + conflict resolution,
-§6); `privacy_agent.py` (coordinator: consent, deletion lifecycle, audit, integrity, §7);
-`schemas.py`. All stores (memory/semantic/identity/personality/longitudinal/safety/goal), the
-embedder, and the certificate signer are injected, so the layer runs and is tested fully offline
-with no database, network, or sync server. 62 unit tests: `test_encryption_manager` (9),
-`test_integrity_verifier` (7), `test_selective_deletion` (11), `test_memory_audit_view` (9),
-`test_correction_interface` (8), `test_sync_coordinator` (10), `test_privacy_agent` (8).
+*As of 2026-12-25.*
 
-- **SC-1 On-Device Memory (encryption)** — algorithms implemented and tested, **not deployed**;
-  this is a genuine undeployed infra project, not a wiring gap. The spec mandates AES-256-GCM /
-  SQLCipher / Argon2id with keys in the Secure Enclave; the test runtime is stdlib-only, so
-  `encryption_manager` implements a *real* authenticated-encryption construction from stdlib
-  primitives instead — PBKDF2-HMAC-SHA256 (master key), RFC-5869 HKDF (derived key hierarchy), a
-  SHA-256 counter-mode keystream, and HMAC-SHA256 encrypt-then-MAC with constant-time
-  verification. It genuinely round-trips, detects tampering, and rejects wrong keys. Production
-  would swap the cipher for AES-256-GCM behind the same key hierarchy and use Argon2id for the
-  sync key (PBKDF2 iterations default to 600k here; tests pass a lower value for speed). No code
-  outside tests instantiates `EncryptionManager` or `IntegrityVerifier` today — memory-at-rest in
-  this codebase is plain Postgres/SQLite, and the SQLCipher/Secure-Enclave design remains a
-  deployment project.
-- **SC-2 Selective Deletion** — fully live, the one sub-component with a real production caller
-  end to end. `api/routes/privacy.py`'s `DELETE /memory/{memory_id}` builds a
-  `_EpisodicDeletionStore` duck-type adapter over `PostgresMemoryStore` and calls
-  `create_deletion_request` → `dry_run_deletion` → `execute_deletion` for real, single-memory
-  deletions — verified end-to-end (`tests/unit/api/test_routes_privacy.py`): the deleted memory
-  404s on `GET`, disappears from `GET /memory/audit`, and is unrecallable through the
-  `GET /memory/search` keyword-scan fallback, not just logically flagged. Two adapter-layer bugs
-  were found and fixed while wiring this in (both in `selective_deletion.py`, no behavior change
-  to the live caller's observable output since `PostgresMemoryStore.delete_episodic` already
-  independently zeroed `summary`/`embedding` regardless): `execute_deletion` read
-  `getattr(record, "content", ...)`, a field that doesn't exist on `EpisodicMemory` (the real
-  field is `summary`), making the "secure zero before delete" step a silent no-op — fixed to zero
-  whichever of `content`/`summary` the record actually has, using `""` rather than the original
-  `"\x00" * len(content)` NUL-padding (Postgres `jsonb` rejects NUL bytes, and `EpisodicMemory`
-  payloads are JSONB, so the original code would have raised had it ever actually run against
-  real content); and `dry_run_deletion`'s `summary_human_readable` always opened with
-  `"...will also:"` even when no cascade stores were wired, misleadingly reading as "nothing else
-  affected" rather than "nothing else was checked" — fixed to state plainly whether cascade impact
-  was computed at all. **Cascade reporting is now real** (not just the primary-store delete):
-  `api/routes/privacy.py` wires `_SemanticDeletionStore` and `_LongitudinalDeletionStore` adapters
-  (same duck-type pattern as `_EpisodicDeletionStore`) into `dry_run_deletion`, after fixing two
-  field-mismatch bugs found in the process — the semantic cascade loop read
-  `fact.derived_from_episodes`/`fact.fact_id`/`fact.fact_text` (real fields:
-  `supporting_episode_ids`/`memory_id`/`statement`), and the longitudinal cascade loop read
-  `s.backing_episode_ids` on `WeeklySummary` (that field only exists on `RetrospectivePacket`; the
-  real per-summary anchor is `most_emotionally_significant_moment.episode_ids`) — plus a type
-  mismatch where `resolve_scope`'s `target` set holds plain strings but
-  `SemanticMemory.supporting_episode_ids` deserializes to `UUID` objects, so `e in target` would
-  silently never match even with field names fixed (`UUID(...) == "some-string"` is `False` in
-  Python); both loops now compare on `str(...)` form. Proven by
-  `tests/unit/api/test_routes_privacy.py::test_delete_memory_reports_a_real_semantic_cascade`.
-  **Cascade mutation is also real**, not just reporting: product decision (2026-08-09) was redact
-  in place rather than hard-delete — `selective_deletion.redact_cascade` strips the deleted
-  episode's id from every affected semantic fact's `supporting_episode_ids` (a fact left with zero
-  remaining support is deprecated and its `statement` cleared, the same "logical deletion, row
-  retained for proof" invariant the memory-deletion path itself uses), and a weekly summary whose
-  `most_emotionally_significant_moment` pointed only at the deleted episode has that field
-  cleared; wired into `DELETE /memory/{id}` right after `execute_deletion`. Personality-vector
-  cascade (`personality_store.simulate_removal_impact`) stays permanently unreported — no real
-  "personality vector" store exists anywhere in this codebase to check against; the parameter is
-  accepted and skipped, not stubbed.
-- **SC-3 Memory Audit + Correction** — live. `GET /memory/audit/full`, `GET /memory/audit/query`,
-  and `POST /memory/{id}/correct` wire `memory_audit.generate_audit_view`/`query` and
-  `correction_interface.apply_correction` for real (`api/routes/privacy.py`); the older flat
-  `GET /memory/audit` route remains a separate, simpler episodic/semantic list built directly in
-  the route rather than Layer 12's richer 7-section view. Wiring the real routes surfaced the same
-  class of field-mismatch bug as SC-2's cascade work: `_to_auditable_fact` read
-  `f.fact_id`/`fact_text`/`category`/`source_episode_ids`, none of which exist on the real
-  `SemanticMemory` (`memory_id`/`statement`/`memory_type`/`supporting_episode_ids`) — fixed.
-  `IdentityMemory` (`belief_id`/`category`/no `confidence`) is a different real shape again, so it
-  gets its own converter, `_to_auditable_identity`, rather than one function duck-typing two
-  incompatible schemas. The correction interface had the mirror problem: five of its six
-  correction types wrote field names (`content`/`is_anchored`/`is_user_downgraded`/
-  `auto_expiry_date`/`is_user_confirmed`/`last_corrected_at`) that don't exist on `EpisodicMemory`,
-  silently no-op'd by `update_episodic`'s `hasattr` guard — `EpisodicMemory` gained those five
-  fields (additive, default `False`/`None`, safe for the existing JSONB payload), and `EDIT` now
-  writes both `content` and `summary`. Persisting the field alone left EXPIRE incomplete: nothing
-  consumed `auto_expiry_date` until Layer 2's `decay_sweep` was updated to check it
-  unconditionally, ahead of the strength-based decision (`ANCHOR`'s `decay_rate=0.0` verified to
-  still survive the sweep untouched; both have regression tests in
-  `tests/unit/test_forgetting_engine.py`). All six correction types are now genuinely functional
-  end to end. Note: `tests/unit/test_memory_audit.py` belongs to **Layer 2** (the audit trail);
-  Layer 12's own audit tests live in `test_memory_audit_view.py`.
-- **SC-4 Cross-Platform Sync** — live, correctly split across client/server rather than merged.
-  `sync_coordinator.py` (`build_delta`/`decrypt_delta`/`resolve_conflict`) is genuinely
-  **client-side** code: it requires a `sync_key` only a device holds, and the zero-knowledge
-  property depends on the server never seeing that key, let alone decrypting or resolving
-  conflicts on plaintext. `api/routes/sync.py` correctly never imports it — `PostgresSyncStore` is
-  the only thing the **server** (all this backend-only repo contains) could ever call; importing
-  `SyncCoordinator` server-side would break the zero-knowledge guarantee it exists to provide. An
-  earlier audit pass framed this as two divergent implementations that had "diverged" and implied
-  a reconciliation was owed; on closer read they were never competing — `SyncCoordinator` has no
-  server caller by design, not by neglect, and stays exactly where a future on-device client would
-  import it from. Worth remembering as a category: not every apparent "duplicate implementation"
-  is a duplication — check whether it's actually a correct client/server split before merging.
-- **`privacy_agent.py`** (the SC-1–4 coordinator, consent management via `ConsentManager`) — has
-  no caller anywhere, and this is a deliberate scope decision, not a gap: single-user local
-  deployment has no real operation that needs to be gated behind consent today. Left as the
-  in-memory-only, unwired module it already was.
-- **`/memory/integrity`** verifies **`PostgresAuditTrail`** (Layer 2's SHA-256 hash chain) and
-  **`PostgresPrivacyAudit`** (`infra/db/privacy_audit.py`, a separate SHA-256 chain logging
-  deletion events) — both real, both live. Neither is Layer 12's own `integrity_verifier.py` (a
-  Merkle-tree design over on-device store files); that module has no caller, consistent with SC-1
-  remaining undeployed.
-- **Design deviations from the original May-28 scaffold (reconciled, not a gap):** the scaffold's
-  older `forget_*` deletion names were replaced by the authoritative six-type taxonomy. The full
-  SQLCipher STORE_ARCHITECTURE, Secure-Enclave key storage, and on-disk DB files remain deployment
-  concerns beyond the unit layer; the algorithms (key derivation, integrity, deletion, sync,
-  audit) are implemented and tested here.
+**Entry points:** `api/forgetting.py`, `api/traces.py`, `api/routes/{memory,knowledge,yours}.py`.
 
-See `docs/POLISH_BACKLOG.md` for remaining larger structural items (deploy real
-encryption-at-rest; decide whether any UI needs it beyond the now-live routes).
+- **Forgetting is complete.** Every note names the message it came from. Forgetting a memory, fact, person, situation or
+  message removes the notes only it supports, the vector, the messages themselves (unless asked to keep them), what was
+  written from it in the story, the outreach it caused and the echo under later replies. The model's history leaves the
+  exchange out. A note still supported by something else stays.
+- **Notes in progress are abandoned** if the message is forgotten while it is being read.
+- **Receipts** (`receipts.py`) are signed with a key made on this computer (`system.data_dir`). They say what kind of thing
+  went and when, never what it was. `POST /memory/receipt` checks one.
+- **All of it at once:** `GET /export`, `POST /import` (into an empty Nova only) and `POST /wipe`. They follow the ORM's
+  tables, so a new table is included without anyone remembering to add it.
+- **Only Nova's own pages may write.** The API checks origin and host (`api/middleware/same_origin.py`), and so does the web
+  app's proxy, because a page open in the same browser can otherwise reach a local server.
+- **The three hash chains** (memory, privacy, safety) are verified daily and on the Privacy page.
 
-## 14. Decision Log
+**Designed, not deployed:** encryption at rest. Postgres and Chroma hold plaintext; use disk encryption. **Not used by the
+web app:** encrypted sync between devices (`/sync/*`), which works but has no client.
+
+---
+
+## 14. Decision log
+
+- **2026-12-25** Forgetting follows sources through every store; signed receipts can be checked; export, import and wipe; cross-site requests refused.
 
 - **2026-08-04 (Phase 12 polish pass):** Audited `backend/layer12_privacy/` — found only SC-2
   (Selective Deletion) had a production caller; SC-1, SC-3, SC-4, and `privacy_agent.py` were

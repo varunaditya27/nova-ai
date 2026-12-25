@@ -1,6 +1,9 @@
 # Layer 1 — Input Perception
 ## NovaAI Architecture | Complete Technical Specification
 
+> **Reading this document.** It is the design. What runs today, and where it departs from the design, is in
+> [Live wiring status](#15-live-wiring-status-current-state); where the two differ, that section is right.
+
 ---
 
 ## 1. What This Layer Is
@@ -857,196 +860,29 @@ These principles are constraints that must be honored in every implementation de
 
 ---
 
-## 15. Live Wiring Status (current state)
+## 15. Live wiring status (current state)
 
-Layer 1 is implemented end-to-end in `backend/layer1_input/`. The core path (SC-1, SC-2, SC-5)
-is pure-Python, zero-dependency, and fully deterministic, honouring §14 principle 1. Every
-schema field, function, and backend Protocol has a real caller — the module code contains no
-dead code.
+*As of 2026-12-25.*
 
-**Module map:**
+**Entry point:** `api/steps/listening.py::perceive` calls `process_input_event`. The packet carries the time of
+day, the silence before the message, how it was typed, and any open thread whose day has come.
 
-| Module | Sub-component | Notes |
-|---|---|---|
-| `schemas.py` | All contract types | stdlib `@dataclass` + `str`-`Enum`; no pydantic/ORM |
-| `temporal_resolver.py` | SC-1 | circadian, gap, anomaly, `gap_vs_baseline_ratio`, `make_fuzzy_labeler` |
-| `thread_tracker.py` | SC-1 (threads) | `ThreadStore` Protocol + `InMemoryThreadStore`; `get_due_threads` |
-| `implicit_signals.py` | SC-2 | latency/deletion/length/initiation/burst + intensity formula (§4.7) |
-| `multimodal_normalizer.py` | SC-3 | injectable image/voice/document backends; deterministic reaction/location |
-| `prosody_extractor.py` | SC-4 | injectable prosody backend; calibrated deviation |
-| `assembler.py` | SC-5 | conflict resolution + composite prior + packet build |
-| `service.py` | Orchestrator | `process_input_event`; `ProfileStore`/`ThreadStore`/`Layer1Backends` injection |
+- **Time is the user's.** `api/clock.py` turns UTC into local time once (`system.timezone`), and every "today",
+  "tonight" and quiet hour in the app comes from it. The server's own zone is never used.
+- **The rhythm is real.** `api/steps/temporal_profile.py` builds the user's profile from the message log each turn;
+  there is no stored copy to go stale.
+- **Typing signals** (deletions, bursts, draft length) come from the web app through `ChatRequest`.
+- **Threads** are opened by the Keeper (Layer 2), not by a separate extractor. The day is read from the user's own
+  words by `api/when.py`, asked about once that evening, rested for three days, and dropped after three weeks.
 
-**Backend injection.** The heavy models named in §5/§6/§12.1 (LLaVA/GPT-4o Vision, Whisper.cpp,
-Apache Tika, SpeechBrain) are abstracted behind `Protocol` backends (`ImageBackend`,
-`VoiceBackend`, `DocumentBackend`, `ProsodyBackend`) injected via `Layer1Backends`. When a
-backend is absent or raises, the relevant sub-component degrades to the exact fallback defined
-in §11 (`image_unprocessed`, `voice_untranscribed`, etc.) and the packet is still emitted. This
-lets the full pipeline run — and be tested — with no GPU or network, while real backends drop in
-without touching pipeline code.
+**Built but not reachable:** the multimodal normalizer (SC-3) and voice prosody (SC-4). Neither has a backend; speech
+is transcribed to text before it gets here.
 
-**State stores.** `ProfileStore` (UserTemporalProfile) and `ThreadStore` (NarrativeThread) are
-Protocols with in-memory default implementations; production SQLite/SQLCipher stores (§8) swap
-in by dependency injection. Layer 1 only reads — the Layer 2 State Updater owns all writes (§13).
+---
 
-**Schema reconciliations baked into the spec above:**
-- `ClientMetadata` gained `last_nova_message_was_proactive` / `is_reply_to_proactive` (§12.2).
-- `InputPerceptionPacket` gained the `cold_start_profile` / `timezone_confidence` flags (§7.3).
-- `UserBehaviorBaseline` formalises the latency/length/gap rolling histories (§8).
-- The §4.7 intensity score's effective ceiling is **0.70**, not 1.0 (§4.7 range note).
-- Conflict resolution (§7.2) feeds the composite-prior formula (§7.4) via an *effective*
-  circadian prior; the two are one ordered computation, not two competing priors.
+## 16. Decision log
 
-**Test coverage.** 138 unit tests in `tests/unit/` (`test_temporal_resolver.py`,
-`test_thread_tracker.py`, `test_implicit_signals.py`, `test_multimodal_normalizer.py`,
-`test_prosody_extractor.py`, `test_assembler.py`, `test_layer1_service.py`) cover the §12.3
-requirements: full 24-hour band mapping, all seven gap boundaries, every anomaly condition,
-thread-priority ordering, fuzzy-label buckets, the intensity formula, multimodal/prosody
-success **and** degraded paths, full-assembly completeness, and the §11 always-emit guarantee.
-Live-wiring coverage lives in `tests/unit/api/test_assembly_turn.py` and
-`tests/unit/api/test_state.py`, not this package — it tests how `api/assembly.py`/`api/state.py`
-drive `process_input_event`, not Layer 1 itself.
-
-**SC-1 — Temporal Resolver: fully live.** `api/state.py::make_temporal_profile_provider` derives
-a real `UserTemporalProfile`/`UserBehaviorBaseline` from state Layers 4/5 and the message log
-that already persist (`PostgresRelationshipStore.total_sessions`, `PostgresMessageStore.first()`
-/ `.last_interaction_at()` / bounded `.history()`) — no new table was needed. `api/assembly.py::
-perceive` wires it via a `_SingleProfileStore` adapter. Real session count, `last_session_end`
-(so `gap_category`/`is_new_session`/anomaly detection reflect actual timing), a rolling circadian
-`typical_bands` histogram, and `message_length_median_chars` flow into every turn;
-`cold_start_profile` is `False` once a user has any history instead of always `True`.
-`average_session_frequency_days` is deliberately the mean gap *between* session-start
-timestamps, not `relationship_age_days / total_sessions` — that simpler formula is a materially
-different, wrong quantity that silently defeats `detect_temporal_anomaly`'s cadence check by
-making its threshold far tighter than the user's real cadence. `typical_bands` only populates
-once the bounded recent-history sample has 10+ banded messages; otherwise a low-confidence
-histogram would flag every not-yet-seen band as "atypical" the moment `total_sessions` crosses
-the anomaly-detection floor (5). `longest_historical_gap_days` (2026-08-10) is derived from the
-same bounded session-start list as `average_session_frequency_days` (the max of the same
-consecutive-gap list, not just the mean) and feeds `detect_temporal_anomaly`'s condition-2
-threshold (§3.4) — a gap within a user's own historical range no longer fires a false anomaly.
-All three derivations are bounded to `message_store.history`'s 200-row cap — an approximation of
-recent behavior, not a precise lifetime statistic. `session_id` comes from the orchestrator's
-`ctx.session_id` (`PipelineSteps.perceive`'s fourth argument), not a freshly minted random UUID
-per message. `typical_session_duration_minutes` (§3.4's spec table) was removed from the schema
-entirely (2026-08-10) — no session-duration tracking exists anywhere in the live pipeline and no
-plausible real consumer was found for it, unlike `longest_historical_gap_days`.
-
-**SC-1 — Narrative threads (§3.5): fully live.** `backend/layer1_input/thread_extractor.py`
-implements `extract_thread(message, llm_fn, now, source_session_id)`: keyword pre-filter
-(`should_run_extractor`) → LLM call → JSON parse with fallback → confidence gate (`< 0.6` →
-`None`) → enum-validated `thread_type`/`importance_tier` (invalid values fall back to
-`FACTUAL_PENDING`/`MEDIUM` rather than raising) → a real `NarrativeThread`; failure-tolerant by
-construction, mirroring `backend/layer7_goals/goal_extractor.py::extract_goal`'s degradation
-contract. `infra/db/thread_store.py::PostgresThreadStore` implements the write side the
-`ThreadStore` Protocol never specified (`save`, `mark_status`) plus the `get_all(status=)` read
-method `thread_tracker.due_candidates`/`get_due_threads` need, backed by
-`infra/db/models/narrative_thread.py::NarrativeThreadRow` (indexed `thread_id`/`status`/
-`follow_up_due_at`). Wired via `api/state.py`: `make_thread_provider` gives `perceive()` a real
-per-user store so `due_threads` reflects real persisted, overdue threads; `make_thread_writer`
-(post-turn) extracts and saves a thread from the turn's message; `make_thread_proactive_writer`
-(post-turn) hands each due thread on `ctx.input_packet` to
-`backend/layer6_proactivity/intake.py::on_thread_due` — previously an orphaned consumer with zero
-production callers — upserting an idempotent `ProactiveItem` (deterministic `item_id`, same
-pattern as `api/proactive_gen.py::goal_checkin_item`), so Layer 6's outreach queue receives real
-Layer 1 candidates. Tests: `tests/unit/test_thread_extractor.py`,
-`tests/unit/infra/test_thread_store.py`, `tests/unit/api/test_state.py`, and
-`tests/unit/api/test_assembly_turn.py::test_real_layer1_wiring_due_thread_reaches_input_packet`
-(end-to-end through the real `perceive()` closure).
-
-**SC-2 — Implicit Signal Extractor: partially live.** `response_latency_ms` is genuinely real
-with zero frontend change needed: `Session` gained a `last_delivered_at` column, stamped by
-`make_state_update_writer`'s post-turn `Session` upsert with the turn's real `ctx.now`;
-`api/state.py::make_session_last_delivered_provider` reads it back (handling SQLite's
-tzinfo-stripping round-trip the same way `make_temporal_profile_provider::_as_utc` does);
-`api/assembly.py::perceive` passes it as `ClientMetadata.nova_last_delivered_at`, and
-`compute_latency` needs only that plus `received_at` (`user_typing_started_at` is an optional
-refinement, not required) — so this signal moves for real on every turn. The rest of
-`ClientMetadata` (`user_typing_started_at`, `deletion_occurred`, `deletion_count`,
-`peak_draft_length_chars`, `final_draft_length_chars`, `is_burst`, `burst_count`,
-`is_reply_to_proactive`) is real, additive plumbing: it is threaded end to
-end (`api/schemas.py::ChatRequest`, all optional/backward-compatible → `api/routes/chat.py` →
-`ConversationOrchestrator.run_turn(client_metadata=...)` → `TurnContext.client_metadata` →
-`PipelineSteps.perceive(..., client_metadata=...)` → a real `ClientMetadata(...)`), and the web client now
-fills it in (`frontend/lib/chat/typingSignals.ts`, 2026-10-25). A hand-computed check of
-`compute_composite_prior`'s formula confirmed the latency signal alone cannot close Layer 3's
-`composite_prior > 0.6` gate (tops out ~0.50 even at the most extreme circadian band) — the
-deletion/burst fields are specifically needed for that, which is why the client now measures them.
-
-**SC-3/SC-4 — Multimodal Normalizer / Voice Prosody Extractor: correctly unwired.** No
-image/voice/document/prosody backend is implemented anywhere in this codebase —
-`multimodal_normalizer.py`'s `ImageBackend`/`VoiceBackend`/`DocumentBackend` and
-`prosody_extractor.py`'s `ProsodyBackend` are injectable Protocols with zero concrete
-implementations, and `ChatRequest` carries no `AttachmentPayload`s. Attachments stay `[]` and
-these sub-components never fire. This is a genuine, separate infra project (build the backends
-first), not a wiring gap — tracked in `docs/POLISH_BACKLOG.md`.
-
-**`config/layer1.yaml`: fully wired.** `backend/layer1_input/config.py::Layer1Config` is a frozen
-dataclass holding every tunable value this package reads (circadian bands/priors, gap buckets,
-anomaly thresholds, latency thresholds, intensity-formula weights, assembler
-conflict-resolution thresholds and composite weights, multimodal/prosody confidence floors,
-thread-surfacing limits). `Layer1Config.from_dict(app_config)` builds one from `config['layer1']`
-at startup (`api/state.py::build_app_state`), falling back field-by-field to the same defaults
-that were previously hardcoded — verified by an exact round-trip assertion
-(`Layer1Config.from_dict(load_config('layer1.yaml')) == Layer1Config()`), so wiring it changed no
-behavior until someone actually edits the YAML. Every function in `temporal_resolver.py`,
-`implicit_signals.py`, `assembler.py`, `multimodal_normalizer.py`, `prosody_extractor.py`, and
-`thread_tracker.py` takes an optional `cfg: Layer1Config` parameter (defaulting to
-`Layer1Config()`, so pre-existing unit tests that call these functions with no `cfg` are
-unaffected); `process_input_event` takes `config: Optional[Layer1Config]` and threads it through
-every sub-component call. The old module-level constants (`ANOMALY_MIN_SESSIONS`,
-`_CIRCADIAN_MOOD_PRIOR`, `LOW_VULNERABILITY_PRIOR`, etc.) were removed rather than kept as
-compatibility shims, since nothing referenced them once call sites read from `cfg`/`_DEFAULT`.
-`map_circadian_band` changed from a hardcoded if/elif chain to a generic range-lookup over
-`cfg.circadian_bands` (verified hour-by-hour equivalent to the old logic for the default config).
-Two keys have no code path reading them (`multimodal.document_extract_max_chars`,
-`prosody.calibration_min_samples`) and two were never computed backend-side in the first place
-(`burst_window_seconds`, `latency_deviation_flag`) — all four are called out as decorative in
-`config/layer1.yaml`'s header rather than silently ignored.
-
-**Timezone: fixed to IST (UTC+5:30) for this single-user deployment.** No per-user timezone
-capture exists — that remains a real gap for any future multi-user deployment — but for a
-personal deployment a fixed offset is the correct answer rather than a further gap.
-`config['system']['timezone_offset_hours']` (`config/defaults.yaml`, default `5.5`) threads into
-`UserTemporalProfile.timezone_offset_hours` (`api/assembly.py::perceive`, including the
-cold-start fallback path) and into `api/state.py::make_temporal_profile_provider`'s historical
-`typical_bands` histogram, so the live circadian band and the historical histogram never
-diverge — verified end-to-end: the same UTC timestamp produces `"evening"` with no offset and
-`"late_night"` with `+5.5`, consistently in both. The same UTC-vs-local bug pattern was found
-(by grepping for `.hour`/`.date()`/`weekday()` across `api/`/`background/`) and fixed in four
-other places that independently derive local-time meaning from a stored UTC timestamp:
-the greeting (`api/routes/continuity.py::_greeting`); the calendar heatmap's day
-bucketing (`infra/db/message_store.py::day_activity`, rewritten to bucket in Python rather than
-`func.date(...)` since SQLite and Postgres share no portable fractional-hour SQL-side shift
-syntax); Layer 10's day-of-week pattern detector's date derivation (`background/_adapters.py::
-_as_date`, feeding `episodic_records`/`emotional_records`/`session_records`, consumed by
-`detect_behavioral_patterns`'s "emotional dip on Sundays" check and
-`longitudinal_summary_job.py`'s week-boundary computation); and, inside this package itself,
-`make_fuzzy_labeler`'s same-day/yesterday disambiguation (§3.6), which compared
-`now.date() == ts.date()` on two raw-UTC instants — the one path by which temporal information
-reaches the LLM (the CLAUDE.md fuzzy-label invariant), live on every turn, fixed by threading
-`profile.timezone_offset_hours` through it from `service.py` (the same value already used to
-compute `local_dt`, so no new call-site parameter was needed). Two sites were deliberately left
-alone: `api/streaming.py::_circadian_band` (the `/chat/stream` typing-pacing overlay) still reads
-raw UTC — a separate, bespoke circadian approximation already flagged in Layer 9's polish pass as
-duplicate-but-cosmetic (pacing feel only, not a data-attribution bug); and
-`backend/layer6_proactivity/timing_gate.py`'s daily-cap day-boundary and
-`backend/layer13_onboarding/passive_elicitation.py`'s temporal-pattern extractor also read raw
-UTC hours but have zero production callers (confirmed in their own layer audits), so there is no
-live call site to fix — noted in `docs/POLISH_BACKLOG.md` for whoever wires them.
-`infra/db/message_store.py::day_activity` has one remaining documented edge case: `start`/`end`
-filter the underlying UTC timestamps, not the returned local-date keys, so a message just inside
-`end` can bucket into a local date one day past `end`'s calendar date (e.g. 22:00 UTC is 03:30
-IST the next day) — acceptable for a calendar heatmap where the caller (`GET /calendar`) already
-defaults to an open-ended range, called out in the function's docstring rather than left as a
-silent surprise.
-
-**Cross-reference:** the critical-drift (`REFUSE_GRACEFULLY`) hard override that `plan()`/
-`refine()` were missing in `api/assembly.py` was found while investigating this layer's
-`build_final_response_packet` pending item, but is a Layer 4 fix — documented in
-`docs/layer-4-architecture.md`, not here.
-
-## 16. Decision Log
+- **2026-12-25** Time moved to one clock in the user's zone; temporal profile derived from the message log; the thread extractor folded into the Keeper.
 
 - **2026-10-25 (first-principles re-audit):** the frontend now sends the implicit signals
   (`frontend/lib/chat/typingSignals.ts` → `ChatRequest.user_typing_started_at`, `deletion_*`,

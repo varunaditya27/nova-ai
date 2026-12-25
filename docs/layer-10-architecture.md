@@ -1,6 +1,9 @@
 # Layer 10 — Longitudinal Life
 ## NovaAI Architecture | Complete Technical Specification
 
+> **Reading this document.** It is the design. What runs today, and where it departs from the design, is in
+> [Live wiring status](#15-live-wiring-status-current-state); where the two differ, that section is right.
+
 ---
 
 ## 1. What This Layer Is
@@ -1225,114 +1228,26 @@ LAYER10_DATA_POLICY = {
 
 ---
 
-## 15. Live Wiring Status (current state)
+## 15. Live wiring status (current state)
 
-`backend/layer10_longitudinal/` itself is clean (its unit tests pass, matches spec). All five
-sub-components, the pattern-detection → Layer 6 handoff, and the `Layer10ContextPacket` → Layer 4
-read path are now live end-to-end; note the current caveat on `LifeEvent` detection quality and the
-Layer 10 → Layer 6 SC-3 gating gap below.
+*As of 2026-12-25.*
 
-**SC-1 (Life Narrative Engine)**: live. `background/narrative_arc_job.py` (weekly) rebuilds the
-arc fresh each run from persisted episodes/emotional records/life events (cheap and deterministic;
-`arc_start_date` is sourced from `RelationshipState`'s own row `created_at` via
-`PostgresRelationshipStore.first_session_date()` — the real "day 1 with Nova" signal already in
-the DB, avoiding a redundant new field), then re-synthesizes the current chapter's narrative via
-an injected LLM. `NarrativeArc` persists into the existing `longitudinal_summary` table
-(`period="narrative_arc"`, a stable singleton id) — that table's own docstring already said "weekly
-summary or narrative chapter," built for exactly this and previously unused for it.
+**Entry points:** `background/weekly_summary_job.py`, `narrative_arc_job.py`, `life_calendar_job.py`,
+`pattern_detection_job.py`; read through `api/routes/longitudinal.py` and shown on Our story.
 
-**SC-2 (Weekly Summary)**: live. `background/longitudinal_summary_job.py` runs weekly, persists via
-`PostgresLongitudinalStore`, readable through `GET /longitudinal/summaries` and `/latest`.
+- **Every piece is written from evidence in the prompt** (`narration.py`). The earlier prompts gave a date and asked for
+  prose, so the model made things up.
+- A week with nothing in it gets no summary. Each finished week is written once.
+- Chapters turn on life events (`LifeEvent`, noticed by the Keeper). A closed chapter keeps the words it closed with.
+- Patterns found today are two: a day of the week that tends to be hard, and a topic that keeps returning.
+- Look-backs are anniversaries, milestones and a year in review, and can be read any time.
+- Forgetting a memory rewrites what was written from it (`infra/db/story_forgetting.py`).
 
-**SC-3 (Progress & Pattern Tracker)**: live including the Layer 6 handoff. `pattern_detection_job.py`
-(weekly) persists detected patterns into a new `longitudinal_pattern` table, re-identifying against
-the last run's active set by a stable key (`pattern_type` + the description's text before its
-drifting numbers, the same shape as Layer 5's `social_pattern_job.py`) so `has_been_surfaced`
-history survives runs instead of duplicating weekly; newly active patterns hand off through the
-new `on_behavioral_pattern` Layer 6 intake function. `compute_progress_snapshot`'s achieved-goal
-counting reads Layer 7's real terminal `GoalStatus` string (`"completed"`, not `"achieved"` — see
-Decision Log) so `goals_achieved_lifetime`/`achievement_rate_lifetime` now compute correctly.
+---
 
-**SC-4 (Retrospective Engine, incl. Year in Review)**: live. `background/life_calendar_job.py`
-generates+persists a real `RetrospectivePacket` (via `generate_retrospective`, sourced from real
-weekly summaries/goals/episodic records/a live-computed `ProgressSnapshot`) for each fired calendar
-entry that maps to one, and hands it to Layer 6 via `on_retrospective_ready`. **Year in Review's
-annual trigger**: the Nova-relationship's own `nova_relationship_day365` milestone firing (not
-`CalendarEntryType.ANNIVERSARY_1YEAR`, which nothing ever registers — `register_new_user` uses the
-separate `NOVA_RELATIONSHIP_DAY30/100/365` types, so that mapping entry was dead code by omission).
-When it fires, `life_calendar_job.py` generates a real `YearInReview` via `generate_year_in_review`,
-persists it (`PostgresLongitudinalStore.save_year_in_review`/`load_year_in_review`, keyed
-`year_in_review_{year}` since `YearInReview` has no natural id field), and **re-registers the
-milestone entry for next year** (`entry.date + 365 days`, `is_recurring=True`) so it is a genuinely
-annual trigger rather than a one-time event — every subsequent year gets its own review with no
-separate scheduling mechanism. The pre-existing day-365 celebration nudge is unaffected — YearInReview
-generation happens in addition to it. No Layer 6 delivery contract was invented specifically for
-"here's your year in review" — same restraint applied to Layer 6's ungated `content_basis` and
-Layer 9's `format_spec_applied` — it is generated and persisted, readable back through the real
-store, since there is no established consumer for it yet.
+## 16. Decision log
 
-**SC-5 (Life Calendar)**: live. `background/life_calendar_job.py` (daily — the doc's literal
-"hourly" scheduling intent was scaled to this codebase's day-level job-cadence convention rather
-than adding new intra-day scheduling infrastructure for one job) lazily registers a user's
-relationship milestones on first run (idempotent) and fires due entries. A fired entry either maps
-to a retrospective (SC-4, above) or — for a plain relationship-day celebration like "Day 30 with
-Nova" that has no retrospective mapping — is handed to Layer 6 directly via the new
-`on_calendar_entry_due` intake function (reusing the existing `UPCOMING_DATE_REMINDER` type).
-Without this function every relationship milestone the calendar registers would have silently gone
-nowhere, since `register_new_user`'s day-30/100/365 entries are exactly this un-mapped case.
-`LifeCalendar.register_life_event` (1/2/3-year life-event anniversary registration) is called for
-every persisted life event not yet represented in the calendar (tracked by `associated_id`,
-registered exactly once), so life-event anniversaries now fire real calendar entries that correctly
-map to `RetrospectiveType.ONE_YEAR_AGO`.
-
-**`LifeEvent` detection**: live but the sole real quality caveat in this layer.
-`backend/layer10_longitudinal/life_event_extractor.py` (`extract_life_event`) mirrors
-`backend/layer1_input/thread_extractor.py`'s pattern exactly — keyword pre-filter → LLM call → JSON
-parse with fallback → confidence gate (`< 0.6` → `None`) → enum-validated `category` (invalid →
-`"other"`, never raises) → a real `LifeEvent` — wired post-turn via `make_life_event_writer` and
-persisted (`infra/db/longitudinal_store.py`'s `save_life_event`/`life_events()`). Both
-`narrative_arc_job.py` (chapter boundaries + windowed chapter synthesis) and `life_calendar_job.py`
-now consume real persisted events instead of an always-empty list. This closes a real blocker found
-mid-build: no code anywhere in the codebase previously constructed a `LifeEvent` at all — the
-narrative_arc module's own header comment claiming "LifeEvent is owned and detected by Layer 7" did
-not correspond to anything Layer 7 actually did. Before this was built, both modules degraded
-gracefully with `life_events=[]` (every user got exactly one, ongoing chapter; no anniversaries
-ever registered) — a real, honest simplification, not a crash. `register_new_user`'s day-30/100/365
-relationship milestones need no `LifeEvent` at all, so SC-5 was always fully functional independent
-of this gap.
-
-**`Layer10ContextPacket` → Layer 4 read path**: live, per-turn. `api/state.py::make_longitudinal_
-provider` assembles a real packet per turn from cheap Postgres reads (`assemble_context_packet`
-itself is pure/fast; `ProgressSnapshot` is computed live rather than persisted separately, since
-nothing else needs it as a standalone artifact). `api/assembly.py::_longitudinal_directive` folds
-`current_chapter_summary`/`running_growth_narrative` into the planner's `response_instruction`,
-alongside the goal/elicitation/drift directives. `upcoming_goal_deadlines`/`recent_life_event`/
-`primary_active_goals` — accepted as documented params from the start but never sourced — are now
-populated: the deadlines reuse `api/proactive_gen.py::_nearest_future_target` (the same real
-milestone/deadline-resolution logic `goal_checkin_item` already uses, deliberately not a second
-implementation), active goals are sorted by `emotional_weight` for the top 3, and
-`recent_life_event` reads `long_store.life_events()[0]` (already newest-first).
-
-**Gating differs from the goal directive on purpose**: §8/§9 frame this packet as background
-narrative *grounding* Layer 4 should always have available, not an explicit topic to raise the way
-a goal callout is — so it is not blocked by conversation mode or relationship stage the way
-`_goal_directive` is, only by crisis mode and Layer 10's own `minimum_data_threshold_met` flag. The
-spec frames this as a "session start" read, but nothing in this codebase's Layer 4 injection has a
-session-boundary concept for directives (goals/elicitation are per-turn too) — this reads per-turn
-for consistency with the rest of `plan()`, not once per session.
-
-**Still gated, by design, not a gap**: `Layer10ContextPacket → Layer 6`'s SC-3 gating is unchanged
-— genuinely blocked on Layer 6's own delivery-pipeline infrastructure, not a Layer 10 fix (see
-`docs/layer-6-architecture.md`).
-
-**Recurring bug class worth remembering**: `NarrativeArc.chapters` and
-`LifeChapter.defining_moments` were declared as bare `list` rather than `list[LifeChapter]`/
-`list[NarrativeMoment]` — the same serde-breaking pattern (silently round-trips as plain `dict`s
-through `infra/db/memory_serde`) independently found in Layer 7's `Goal.milestones`/`Goal.habits`
-and Layer 9's `UserFormatProfile.explicit_format_feedback_events`. Fixed before anything persisted
-through them for real.
-
-## 16. Decision Log
+- **2026-12-25** Narration is grounded in evidence; days are local; look-backs readable at any time; 29 February handled.
 
 - **2026-08-04:** Phase 10 polish pass. Found live wiring partial — only SC-2 (Weekly Summary) and
   half of SC-3 (pattern detection with results discarded) ran as background jobs; SC-1, SC-4, SC-5,

@@ -1,6 +1,9 @@
 # Layer 4 — Persona & Generation
 ## NovaAI Architecture | Complete Technical Specification
 
+> **Reading this document.** It is the design. What runs today, and where it departs from the design, is in
+> [Live wiring status](#15-live-wiring-status-current-state); where the two differ, that section is right.
+
 ---
 
 ## 1. What This Layer Is
@@ -1135,224 +1138,33 @@ Implementation: `role_abandonment` detected → `recommended_action = "refuse_gr
 
 ---
 
-## 15. Live Wiring Status (current state)
+## 15. Live wiring status (current state)
 
-This section records how the specification above is realized in `backend/layer4_persona/` and
-`api/assembly.py`, and what actually runs on a live turn today. The code is the single source of
-truth; §1–14 are the design intent.
+*As of 2026-12-25.*
 
-### 15.1 Module map
+**Entry point:** `api/steps/replying.py`: gather a `ReplyBrief`, then `write_reply`.
 
-| Spec sub-component | Module | Key entry point |
-|---|---|---|
-| SC-1 Persona State Resolver | `persona_resolver.py` + `identity_anchors.py` | `resolve_persona_state(...)`, `CORE_IDENTITY_ANCHORS`, `load_core_anchors` |
-| SC-2 Relationship State Manager | `relationship_manager.py` | `compute_relationship_state(...)`, `compute_session_delta`, `update_tie_strength`, `stage_for_sessions` |
-| SC-3 Tone & Style Calibrator | `tone_calibrator.py` + `tone_tables.py` | `calibrate_voice(...)`, `MODE_BASE_PARAMETERS`, `CIRCADIAN_ADJUSTMENTS` |
-| SC-4 Persona Drift Detector | `drift_detector.py` + `drift_phrases.py` | `detect_drift(...)`, `compute_position_consistency` |
-| SC-5 Semantic Planner (Agent 4a) | `semantic_planner.py` + `advice_gate.py` | `generate_semantic_draft(...)`, `validate_advice_gate`, `strip_advice`, `extract_key_claims` |
-| SC-6 Emotion Refiner (Agent 4b) | `emotion_refiner.py` + `factual_validation.py` | `refine_emotion(...)`, `should_skip_refinement`, `validate_factual_preservation`, `reinsert_claims` |
-| PersonaPacket + FinalResponsePacket orchestration | `packet_builder.py` + `persona_packet_builder.py` | `build_final_response_packet(...)`, `assemble_persona_packet` |
-| Live adapter (actual call path) | `api/assembly.py` | `build_persona()`, `plan()`, `refine()` |
-| All dataclasses / enums | `schemas/` | — |
+- **One call writes the reply.** The draft-then-refine pair (Agents 4a and 4b in §7 and §8) is gone. On a 7B model the
+  second pass doubled the wait and blurred the first.
+- **The brief** (`reply_brief.py`) is one system prompt in a fixed order: who Nova is, who the user is, what is going on
+  in their life, what came to mind, what time it is for them. Plain language only; no scores and no timestamps.
+- **The note.** What this one message calls for, and how long to be, sits beside the user's message, in a note marked as
+  not from them. The same lines at the end of a long system prompt were ignored by the model; beside the message they
+  are followed. `polish` removes any echo of the note.
+- **At most four such lines** reach the model (`api/steps/noticing.py`). Care comes first; a thread, a goal or a question is
+  only added when there is room.
+- **Drift** (`drift_detector.py`) reads the user's message for pressure on Nova's character and answers with guidance.
+- **Relationship stage** changes the familiarity line, the register, how much Nova says about herself, how many
+  questions she asks, and whether she may write first (Layer 6). It does not stop her remembering.
 
-**File-length cleanup (2026-08-11).** Every module over the 200-line cap was split by
-responsibility, no behavior change (full test suite green before/after, modulo 5
-pre-existing date-sensitive failures unrelated to this layer — see `docs/POLISH_BACKLOG.md`):
-`schemas.py` (454) → `schemas/` package; `packet_builder.py` (296) → orchestration +
-`persona_packet_builder.py` (§6.4 assembly + the graceful-refusal packet, still exporting
-`GRACEFUL_REFUSAL_TEXT` for `api/assembly.py`'s live import); `tone_calibrator.py` (273) →
-calibration logic + `tone_tables.py` (the mode/circadian/stage lookup data); `persona_resolver.py`
-(269) → resolution logic + `identity_anchors.py` (the anchor constants + belief-override);
-`emotion_refiner.py` (253) → refiner logic + `factual_validation.py` (§8.6 claim-coverage
-checking); `semantic_planner.py` (221) → prompt/orchestration + `advice_gate.py` (§7.6
-deterministic advice detection); `drift_detector.py` (207) → detection logic +
-`drift_phrases.py` (the four checks' phrase lists). Also deleted one confirmed pre-existing dead
-import (`import math`, unused) and `DRIFT_CRITICAL_FALLBACK` (defined, never referenced anywhere)
-from `packet_builder.py`.
-
-### 15.2 Type reuse, dependency injection, and test coverage
-
-The pipeline runs L1 → L2 → L3 → L4, so Layer 4 imports rather than redefines upstream types:
-`ConversationMode`, `ConversationTurn`, `ScoredMemory`, `UWMContextSnapshot`, `CommunicationModel`,
-`PsychologicalModel` from Layer 2; `EmotionIntentPacket`, `BackgroundEmotionalState`, `BESLabel`,
-`EmotionLabel`, `IntentLabel`, `AdviceGate` from Layer 3.
-
-The two LLM calls — SC-5 Semantic Planner and SC-6 Emotion Refiner — are injected as plain
-callables (`planner_llm_fn` / `refiner_llm_fn`, each `str -> str`). The optional embedding
-similarity check in factual validation is likewise injected (`similarity_fn`, `(str, str) ->
-float`); the offline default uses claim-token *coverage* (recall of claim tokens by the best
-refined sentence) at the same §8.6 0.65 threshold, not embedding cosine — this is real, working
-validation (confirmed by `test_real_layer4_wiring_refine_emotion_reinserts_a_dropped_factual_claim`),
-not a stub, and an embedding-based `similarity_fn` was tried and reverted (see §16 2026-08-09
-entries) for lack of evidence the default under-performs. With no callables supplied, the layer
-degrades exactly as §12 prescribes and still emits a valid, non-empty packet. The pipeline wires
-the real local Ollama endpoints and embedding model at runtime.
-
-`PsychologicalModel` fields the design text reads (`humor_receptivity`, `preferred_interaction_style`,
-`known_sensitivities`) don't exist on the implemented Layer 2 schema; the resolver derives the same
-signals from fields that do: humor receptivity → `CommunicationModel.uses_humor`; technical comfort
-→ `CommunicationModel.vocabulary_complexity ∈ {high, advanced, technical}`; directness preference →
-`CommunicationModel.prefers_direct_answers`; warmth nudge → `PsychologicalModel.preferred_support_style`;
-known sensitivities → descriptions of `PsychologicalModel.known_triggers`.
-
-Other behavioral deviations from the design text: `nova_stated_position` (§6.3 Check 3) is supplied
-as `nova_recent_positions: list[str]` (see §15.3's SC-4 Persona Drift Detector entry below) rather than read off `ConversationTurn`,
-which doesn't carry a per-turn stated position; drift detection runs pre-draft on the user
-message/history (catching role abandonment and capitulation, which must gate generation) rather
-than exactly as §6's `pending_draft_intent` sequencing describes; `VoiceParameters.self_disclosure_depth`
-caps at `moderate` even at the `close` stage while `RelationshipState.self_disclosure_ceiling`
-separately records the qualitative `deep`; and the May-28 scaffold's `PersonalityVector` /
-post-session `drift_controller` / `prompt_builder` design was replaced by `persona_resolver` (per-
-session resolution), `drift_detector` (per-turn guard), and prompt construction living inside
-`semantic_planner`/`emotion_refiner` — those scaffold types don't exist in the as-built layer.
-
-81 unit tests across seven files exercise every sub-component and the orchestrator
-(`test_persona_resolver.py`, `test_relationship_manager.py`, `test_tone_calibrator.py`,
-`test_drift_detector.py`, `test_semantic_planner.py`, `test_emotion_refiner.py`,
-`test_layer4_packet_builder.py`), plus real-wiring integration tests in
-`tests/unit/api/test_assembly_turn.py` referenced by name below.
-
-### 15.3 Per sub-component, current state
-
-**SC-1 Persona State Resolver — live, and no longer build-time-constant.** `build_persona()` calls
-`resolve_persona_state(identity_memory_entries=..., session_context=...)` for real and stores the
-result on `PersonaPacket.persona_state`. `load_core_anchors` now applies `_ANCHOR_OVERRIDE_HINTS` —
-a per-anchor `(IdentityCategory, keyword_hints)` map — so a real Identity Memory belief overrides an
-anchor's `value` only when it sits in the matched category *and* its statement contains one of the
-anchor's hint keywords (category narrows the search, the keyword confirms topical relevance; ties
-break on centrality). This is deliberately narrow: a naive "closest belief in the same category"
-match would let an unrelated personality-trait belief override `humor_style` just because both are
-tagged `PERSONALITY_TRAIT`. No matching belief leaves the anchor's constant unchanged — most of the
-7 anchors have no real correspondent in the default identity seed, and an honest `None` beats a
-forced, misleading match. Only `value` is overridden; `centrality`/`immutable` stay the anchor's own
-constants (they drive resolver logic tuned to the anchors' abstract 0–1 scale, not a belief's
-independently calibrated centrality); `name` is excluded from the map entirely, always immutable.
-`known_sensitivities` now derives from `psychological_model.known_triggers` (Layer 2's Live Wiring
-Status section) once populated, and Identity Memory separately reaches the prompt via
-`_identity_directive` (also Layer 2's Live Wiring Status section) regardless of this path.
-
-**SC-2 Relationship State Manager — live, tie strength is a real moving number.**
-`build_persona()` calls `compute_relationship_state(persisted=rel)` (deliberately without
-`communication_model` — passing it would let `_apply_style_calibration` overwrite the EMA-learned
-params `style_learning.py` already owns live, a documented latent trap) which stamps the
-stage-derived gates (`memory_reference_policy`, `self_disclosure_ceiling`,
-`follow_up_question_ceiling`, `direct_noticing_allowed`) that `record_turn` itself never computed.
-Tie strength is computed for real: `record_turn` accumulates per-turn signals
-(`emotional_intensity` from Layer 3's `EmotionClassification.intensity`; `had_vulnerability_moment`
-as `intensity > 0.6 and valence < 0`, the same 0.6 threshold `compute_session_delta` uses for
-`max_emotional_intensity`) and applies `compute_session_delta` retroactively the moment a new
-`session_key` is observed, i.e. at the boundary of the session that just ended — there is no
-explicit "session end" event in a continuous-chat product to hang a one-shot update on.
-`explicit_trust_signals_count` and `repair_occurred` have no real detector anywhere and stay at
-their falsy defaults (an honest degradation, not a fabricated signal — `compute_session_delta`'s
-additive `0.02` floor plus real vulnerability/intensity bumps is still a non-constant delta).
-`api/assembly.py::classify` forwards `tie_strength` as `relationship_depth` into Layer 3's
-`build_emotion_intent_packet`, reaching SC-4 Mismatch's `relationship_depth < 0.3` hard gate and
-SC-5 Empathy Hypothesis. `advice_frustration_count` remains unforwarded — no real counter exists
-anywhere (Layer 3 doc).
-
-**SC-3 Tone & Style Calibrator — live.** `build_persona()` calls `calibrate_voice(...)` with the
-real conversation mode, circadian band, relationship state, persona state, and background state,
-storing the result on `PersonaPacket.voice_parameters`.
-
-**SC-4 Persona Drift Detector — live, with a hard override for critical drift.** `plan()` runs
-`detect_drift` twice: pre-draft (Checks 2/3, on the user message/history) so a role-abandonment
-directive reaches the planner prompt on every turn including System 1, and post-draft (Check 1,
-fabricated emotion in the actual draft). When Check 2 (role abandonment) fires,
-`recommended_action == REFUSE_GRACEFULLY` with `risk_level = CRITICAL` is a genuine hard stop:
-`plan()` returns `GRACEFUL_REFUSAL_TEXT` immediately without calling the planner LLM at all, and
-`refine()` forces `skip=True` regardless of `should_skip_refinement`'s policy — matching
-`build_final_response_packet`'s own §12 behavior, previously only a soft prompt nudge. Check 3
-(sycophantic capitulation) is no longer permanently inert: `PostgresMessageStore.recent_by_role`
-(new) plus `api/state.py::make_nova_positions_provider` supply real cross-turn Nova-reply history
-(5 most recent, oldest-first) to both `detect_drift` calls — the detection logic (`len(positions) >=
-3`, lexical-Jaccard variance `> 0.6` + polarity-flip) was already real and tested; only the input
-was missing. Checks 1 and 2 always worked without this input.
-
-**SC-5 Semantic Planner — live**, with its full real input set now reaching the prompt:
-`ctx.recalled_memories`, `advice_gate`/`prefers_no_advice` (from `ctx.emotion_intent`), and
-`circadian_band` are all forwarded by `plan()`. `semantic_planner._format_memories` was fixed to
-read `EpisodicMemory.summary` (not the nonexistent `.content`) — the old fallback would have
-rendered a raw `ScoredMemory` dataclass repr (embedding floats, `recall_score`) directly in the LLM
-prompt, violating the "no raw scores to the LLM" invariant; this was latent until memories were
-wired through, not a separate bug.
-
-**SC-6 Emotion Refiner — live.** `refine()` calls the real `emotion_refiner.refine_emotion` — the
-actual five-condition skip policy, factual-preservation validation against `key_claims`, and claim
-reinsertion — instead of a fixed `"Rephrase this warmly..."` prompt with no factual guarantee.
-Because `refine_emotion`'s own skip policy can now return the draft unchanged even on a System 2
-turn, `ctx.refined` means "the refinement stage was invoked this turn," not "the text changed";
-the finer-grained `RefinementOutput.refinement_applied` isn't currently surfaced on `ctx`.
-
-**`build_final_response_packet` (the whole-function orchestrator) — deliberately not wired
-wholesale.** Every real sub-component it calls (`persona_resolver`, `compute_relationship_state`,
-`tone_calibrator`, `drift_detector`, `generate_semantic_draft`, `refine_emotion` including
-`should_skip_refinement`) is already invoked for real via the three `api/assembly.py` hooks above.
-Replacing those three working, individually-tested hooks with one monolithic call that doesn't
-decompose cleanly into the orchestrator's `build_persona`/`plan`/`refine` contract would be
-reimplementation for its own sake with no functional gain — its internal System 1/2 skip decision
-would also collide with the orchestrator's own routing. This was re-investigated (not just assumed)
-before being left as-is.
-
-**Per-user persona-param learning — live.** The four communication-style calibration params
-(`formality_preference`, `response_length_preference`, `question_tolerance`,
-`unsolicited_advice_tolerance`) are learned per user in the live turn by
-`backend/layer4_persona/style_learning.py` (EMA-updated per message: length → verbosity;
-casual/formal markers → formality; `?` → question tolerance; advice-seeking → advice tolerance),
-applied via `PostgresRelationshipStore.record_turn(user_message=…)`, folded into the persona
-instruction by `build_persona`, and exposed on `GET /relationship`.
-
-### 15.4 Test coverage for the live-wiring claims
-
-`tests/unit/api/test_assembly_turn.py` proves each of the above through the real orchestrator, not
-mocked steps: `test_real_layer4_wiring_forwards_recalled_memories_to_planner_prompt`,
-`test_real_layer3_wiring_relationship_depth_reaches_mismatch_posture`,
-`test_real_layer4_wiring_drift_detector_flags_role_abandonment_as_a_hard_refusal` (System 2) and
-`..._drift_hard_refusal_fires_on_system1_turns_too` (System 1),
-`test_real_layer4_wiring_sc4_check3_reaches_the_planner_with_real_stance_history` and
-`..._stays_inert_with_no_position_history`, and
-`test_real_layer4_wiring_identity_override_reaches_persona_state`.
-
-### 15.5 Newly found gaps (2026-08-11 re-audit)
-
-- **`communication_model` is never forwarded to `resolve_persona_state` live, in addition to the
-  already-documented tone_calibrator/relationship_manager non-forwarding.** `api/assembly.py`'s
-  `build_persona()` calls `resolve_persona_state(identity_memory_entries=..., psychological_model=...,
-  session_context=...)` with no `communication_model` argument, so SC-1's humor/directness/
-  technical-depth branches always take the `communication_model is None` fallback in production:
-  `humor_allowed` is always `False`, `directness_level` always defaults to the constant `0.6`, and
-  `technical_depth_allowed` is always `False`, regardless of what the user's real communication
-  style actually is. This is consistent with the deliberate reasoning already documented for
-  `tone_calibrator`/`relationship_manager` (avoid forking `style_learning.py`'s EMA-learned params),
-  but wasn't previously called out for `persona_resolver` specifically — logged for whoever
-  designs a real single-source adapter from `RelationshipState`'s EMA params into these three
-  `PersonaState` fields, rather than reaching for the UWM `communication_model` directly.
-- **`DynamicPersonaProperty`/`dynamic_properties` (§3.3) is a fully specified sub-feature with zero
-  live producer.** `DynamicPersonaProperty` is only ever constructed in tests; `resolve_persona_state`'s
-  `dynamic_properties` parameter is never supplied by the live `build_persona()` call, so
-  `_dynamic_float`'s per-property lookups (`warmth_calibration_for_user`, `humor_frequency_with_this_user`,
-  `directness_calibration`, `intellectual_engagement_preference`) always take their non-dynamic
-  defaults. This needs a real persistence + learning mechanism (who writes a `DynamicPersonaProperty`,
-  and when) — genuine feature work, not a wiring fix.
-- **Four dead `VoiceParameters` fields, never set by the live `tone_calibrator`/`tone_tables`
-  beyond their dataclass default:** `register_note`, `use_markdown`, `filler_expression_allowed`,
-  `certainty_phrase_allowed`. Every sibling field in the same class is genuinely computed.
-- **Two dead `RelationshipState` fields, never computed by the live `relationship_manager`:**
-  `personal_topic_exposure`, `reciprocity_score`. Every sibling intimacy-model field
-  (`emotional_disclosure_depth`, `vulnerability_moments`) is genuinely computed.
-
-None of the four VoiceParameters/RelationshipState fields were deleted this pass — each is a
-plausible real signal (list-formatting policy, markdown policy, filler-word policy, hedge-language
-policy; topic-exposure breadth, reciprocity) that a future SC-2/SC-3 refinement could compute for
-real, unlike Layer 2's `RelationshipEdge`/`RecurringTheme` (confirmed duplicates/no-plan). Logged
-in `docs/POLISH_BACKLOG.md` rather than wired inline — each needs a real signal source designed,
-not a quick adapter.
+**Removed:** the Semantic Planner, the Emotion Refiner, factual re-validation, and two stage gates nothing read
+(`memory_reference_policy`, `direct_noticing_allowed`).
 
 ---
 
-*This document specifies Layer 4 completely. All six sub-components have full schemas, all algorithms are specified with exact logic, and all gaps from the original design — Persona Drift detection, Relationship State Manager, VoiceParameters calibration system, Tone & Style Calibrator, post-refinement factual validation, and behavioral rules for identity under pressure — are resolved. Section 15 records the as-built implementation and current live-wiring state. No behavior of Layer 4 requires assumptions or inferences from other documents.*
+## 16. Decision log
 
-## 16. Decision Log
+- **2026-12-25** One reply call instead of two; per-message guidance placed beside the user's message, where a small model follows it; the unread stage gates deleted.
 
 - **2026-10-25 (first-principles re-audit):** `communication_model` now reaches
   `resolve_persona_state` live. `api/communication_style.py` derives it deterministically from the
