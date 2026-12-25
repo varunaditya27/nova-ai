@@ -13,7 +13,7 @@ from api.app_state import AppState
 from api.backends import build_stt_backend, build_voice_backend
 from api.post_turn import PostTurnRunner
 from api.steps import build_steps
-from api.steps.tools import build_tool_manager
+from api.steps.tools import build_tools
 from backend.layer2_memory import default_identity_beliefs
 from backend.pipeline import ConversationOrchestrator
 from config import load_config
@@ -52,7 +52,7 @@ def build_app_state(config: Optional[dict] = None, *, llm_clients=None, engine=N
     if not app.memories.identity_beliefs():
         for belief in default_identity_beliefs():
             app.memories.save_identity(belief)
-    app.tool_manager = build_tool_manager(app)
+    app.tools = build_tools(app)
     app.post_turn = PostTurnRunner(partial(writers.reflect, app),
                                    background=app.setting("system", "post_turn_background", False))
     app.orchestrator = ConversationOrchestrator(build_steps(app, partial(writers.record, app)))

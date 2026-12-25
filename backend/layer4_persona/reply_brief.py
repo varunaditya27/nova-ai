@@ -23,6 +23,7 @@ class ReplyBrief:
     ongoing: list[str] = field(default_factory=list)    # what is going on in their life
     goals: list[str] = field(default_factory=list)      # what they are working toward, and why
     memories: list[str] = field(default_factory=list)   # "a few weeks ago: ..."
+    kept: list[str] = field(default_factory=list)       # notes and reminders this comes round to
     looking_back: list[str] = field(default_factory=list)   # what they are asking her to remember
     last_times: list[str] = field(default_factory=list)     # "yesterday: they were ..."
     earlier: str = ""                                   # the part of this conversation that is out of view
@@ -110,6 +111,7 @@ def build_system_prompt(brief: ReplyBrief) -> str:
     known += _section("Going on in their life", brief.ongoing)
     known += _section("What they are working toward", brief.goals)
     known += _section("What this brings back (things they told you before)", brief.memories)
+    known += _section("What you are keeping for them", brief.kept)
     known += _section("They are asking about the past. This is what you have; answer from it, and say so if it isn't there",
                       brief.looking_back)
     known += _section("Your log of the last times you talked", brief.last_times)

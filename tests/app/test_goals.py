@@ -3,6 +3,7 @@ from datetime import timedelta
 
 import pytest
 
+from backend.layer7_goals import OPEN
 from background import goal_staleness_job
 from tests.app.conftest import NOON
 from tests.app.test_tools import at
@@ -96,3 +97,11 @@ def test_forgetting_why_leaves_the_goal(running, say, nova, model, client):
     forget_message(nova, turn.user_message_id)
     [goal] = client.get("/goals").json()
     assert goal["in_the_way"] == [] and goal["why"] == ["To clear her head after work"]
+
+
+def test_a_goal_that_went_quiet_is_set_aside_where_they_can_see_it(running, client, nova):
+    [goal] = nova.goals.load_by_status(OPEN)
+    goal.status = "paused"
+    nova.goals.save(goal)
+    assert client.get("/goals").json() == []
+    assert [g["title"] for g in client.get("/goals?status=set_aside").json()] == [goal.title]

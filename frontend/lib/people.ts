@@ -52,7 +52,6 @@ const FREQUENCY: Record<string, string> = {
   weekly: "You mention them most weeks.",
   monthly: "You mention them now and then.",
   rarely: "They come up only rarely.",
-  estranged: "You’ve mentioned them as someone you’re no longer in touch with.",
   unknown: "",
 };
 
@@ -63,27 +62,13 @@ export function howOften(frequency: string): string {
 
 const EVENTS: Record<string, string> = {
   conflict_onset: "An argument began",
-  conflict_escalation: "An argument got worse",
-  conflict_deescalation: "An argument eased",
   conflict_resolution: "An argument was settled",
-  conflict_dormant: "An old argument went quiet",
   reconnection: "You got back in touch",
-  deepening: "You grew closer",
-  drift: "You drifted apart",
-  rupture: "A break between you",
-  repair: "You made things right",
-  life_milestone_shared: "They shared a big moment",
-  achievement_shared: "They shared an achievement",
-  loss_shared: "They shared a loss",
   boundary_violation: "A boundary was crossed",
   support_received: "They supported you",
   support_withheld: "They weren’t there when you needed them",
-  betrayal: "You felt betrayed",
-  positive_surprise: "A pleasant surprise",
   user_set_boundary: "You set a boundary",
   user_avoided_conflict: "You steered clear of a conflict",
-  user_reached_out: "You reached out",
-  user_withdrew: "You pulled back",
 };
 
 export const EVENT_TYPES = Object.keys(EVENTS);

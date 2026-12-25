@@ -20,9 +20,7 @@ export function operationPhrase(operation: string): string {
   return OPERATIONS[operation] ?? operation.replace(/_/g, " ");
 }
 
-export function outcomeWords(outcome: string, undone: boolean): string {
-  if (undone) return "Undone";
-  if (outcome === "success" || outcome === "ok") return "Done";
-  if (outcome === "failed" || outcome === "error") return "Didn’t work";
-  return outcome.replace(/_/g, " ");
+/** What Nova is asking to do, spelled out before you say yes. */
+export function askedToDo(tool: string, operation: string): string {
+  return operation === "clear" ? `Remove all your ${tool}` : `${operationPhrase(operation)} ${tool}`;
 }

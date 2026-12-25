@@ -3,6 +3,7 @@
 import { Empty, Skeleton, Trouble } from "@/components/ui/States";
 import { useChapters } from "@/lib/hooks/useLife";
 import { longDate } from "@/lib/time";
+import { toYou } from "@/lib/voice";
 
 /** The long view: stretches of your life between the things that changed it, newest first. */
 export function LifeChapters() {
@@ -29,13 +30,27 @@ export function LifeChapters() {
           </div>
           <article className="max-w-2xl">
             <h2 className="rule-top pt-4 text-[length:var(--text-title)]">{c.title}</h2>
+            {c.theme && <p className="mt-2 text-ink-soft">{toYou(c.theme)}</p>}
             <p className="read mt-3 whitespace-pre-wrap">{c.narrative}</p>
+            {c.moments.length > 0 && (
+              <>
+                <h3 className="mt-6 text-ink-soft">What I remember from it</h3>
+                <ul className="mt-2 flex flex-col gap-1.5">
+                  {c.moments.map((m) => (
+                    <li key={`${m.date}${m.title}`} className="grid gap-x-6 sm:grid-cols-[9rem_1fr]">
+                      <span className="text-[length:var(--text-small)] text-mute">{longDate(m.date)}</span>
+                      <span>{toYou(m.title)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             {c.growth.length > 0 && (
               <>
                 <h3 className="mt-6 text-ink-soft">What changed</h3>
                 <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-6">
                   {c.growth.map((g) => (
-                    <li key={g}>{g}</li>
+                    <li key={g}>{toYou(g)}</li>
                   ))}
                 </ul>
               </>

@@ -11,8 +11,6 @@ class HomeOut(BaseModel):
     current_chapter: Optional[str] = None    # latest longitudinal narrative/theme
     relationship_stage: str = "new"
     last_interaction_at: Optional[str] = None
-    weather: str = "clear"                   # relationship "weather" from recency
-    active_goals: int = 0
     top_proactive: Optional[str] = None      # what Nova said first and is waiting to hear about
     cold_start_active: bool = False
     message_count: int = 0
@@ -150,14 +148,12 @@ class SocialEventOut(BaseModel):
     event_id: str
     event_type: str
     summary: str = ""
-    event_valence: float = 0.0
     event_timestamp: Optional[str] = None
     is_resolved: bool = False
 
 
 class SocialPatternOut(BaseModel):
     pattern_id: str
-    pattern_type: str
     plain_language_description: str = ""
     pattern_confidence: float = 0.0
     is_active: bool = True

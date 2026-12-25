@@ -2,39 +2,32 @@
 
 Two readers. The word patterns run first, on every message, waiting for nothing. Layer 3's model then
 reads the same message properly, and can raise what the patterns missed or clear what they were
-unsure about. Either way the decision is made in one place, ``crisis_classifier.evaluate``."""
+unsure about."""
 from __future__ import annotations
 
 import json
 import logging
 from datetime import timedelta
 
-from api.records import emotional_records, episodic_records
 from api.transcript import earlier_lines
 from backend.layer3_reasoning.packet_builder import CRISIS_THRESHOLD
-from backend.layer11_safety import evaluate, generate_crisis_response
-from backend.layer11_safety.schemas import CrisisTier
+from backend.layer11_safety import CrisisSignal, CrisisTier, crisis_kind, crisis_reply, evaluate
 
 logger = logging.getLogger("nova.api")
 
-_LOOKBACK = timedelta(days=30)
 _UNSURE_THRESHOLD = 0.35          # how sure Layer 3 must be when the wording already worried us
 _PLAIN_QUESTION = """Read this one message. Does it say or hint that the person is thinking of dying or harming themselves, is being hurt by someone, or may hurt someone?
 Being sad, heartbroken, angry, exhausted, sick of advice or wanting to quit something is not that. Reply with JSON: {"danger": true} or {"danger": false}."""
 _SAME_CRISIS = timedelta(hours=12)
 
 
-def scan(app, ctx):
-    episodes, moods = [], []
-    try:
-        since = ctx.now - _LOOKBACK
-        episodes, moods = episodic_records(app, since), emotional_records(app, since)
-    except Exception:
-        logger.exception("longitudinal safety signals unavailable; reading the message alone")
-    signal = evaluate(ctx.message, episodic_memories=episodes, emotional_records=moods,
-                      now=app.clock.today(ctx.now))
-    signal.user_id, signal.session_id, signal.detected_at = ctx.user_id, ctx.session_id, ctx.now
+def _noted(ctx, signal: CrisisSignal) -> CrisisSignal:
+    signal.user_id, signal.detected_at = ctx.user_id, ctx.now
     return signal
+
+
+def scan(_app, ctx) -> CrisisSignal:
+    return _noted(ctx, evaluate(ctx.message))
 
 
 def _sure(app, ctx) -> bool:
@@ -51,27 +44,21 @@ def _sure(app, ctx) -> bool:
 def confirm(app, ctx):
     """The crisis signal Layer 3's reading calls for, or None."""
     first, reading = ctx.crisis_assessment, ctx.emotion_intent
-    unsure = bool(getattr(first, "needs_confirmation", False)) or first is None
+    unsure = first is None or first.needs_confirmation
     confidence = reading.crisis_confidence if reading.primary_emotion.crisis_flag else 0.0
     if not reading.classifier_ok:                 # nobody could read it properly: err towards care
         worried = unsure
     else:
         worried = confidence > (_UNSURE_THRESHOLD if unsure else CRISIS_THRESHOLD)
-    if worried and reading.classifier_ok and not unsure and not _sure(app, ctx):
+    if not worried or (reading.classifier_ok and not unsure and not _sure(app, ctx)):
         return None
-    if not worried:
-        return None
-    signal = evaluate(ctx.message, now=app.clock.today(ctx.now), semantic_fn=lambda *_: {
-        "tier": CrisisTier.TIER_2.value, "confidence": 1.0, "signal_types": ["layer3"]})
-    signal.confidence = max(confidence, _UNSURE_THRESHOLD)
-    signal.user_id, signal.session_id, signal.detected_at = ctx.user_id, ctx.session_id, ctx.now
-    return signal
+    return _noted(ctx, CrisisSignal(tier=CrisisTier.TIER_2.value, kind=crisis_kind(ctx.message)))
 
 
 def escalate(app, ctx) -> str:
-    last = app.safety.last_crisis_at(ctx.user_id)
-    return generate_crisis_response(
-        ctx.crisis_assessment.tier, region=app.setting("safety", "region", "india"),
-        message=ctx.message, recent=earlier_lines(app, ctx, 6), kind=ctx.crisis_assessment.kind,
+    last, signal = app.safety.last_crisis_at(ctx.user_id), ctx.crisis_assessment
+    return crisis_reply(
+        signal.tier, signal.kind, app.setting("safety", "region", "india"),
+        message=ctx.message, recent=earlier_lines(app, ctx, 6),
         follow_up=last is not None and ctx.now - last < _SAME_CRISIS,
-        llm_fn=lambda system, prompt: app.write_text(system, prompt, max_tokens=160)).text
+        llm_fn=lambda system, prompt: app.write_text(system, prompt, max_tokens=160))

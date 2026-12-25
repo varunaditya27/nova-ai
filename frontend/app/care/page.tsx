@@ -77,7 +77,7 @@ export default function Care() {
                   <p className="text-[length:var(--text-small)] text-ink-soft">
                     {humanDay(e.detected_at)}
                   </p>
-                  <p className="read max-w-xl">{describeCheckIn(e.tier)}</p>
+                  <p className="read max-w-xl">{describeCheckIn(e)}</p>
                 </li>
               ))}
             </ol>

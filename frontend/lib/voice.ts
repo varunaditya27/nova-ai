@@ -222,3 +222,13 @@ export function inHerWords(belief: string): string {
     .replace(/\bthe user\b/g, "you")
     .replace(/'/g, "’");
 }
+
+const TO_YOU: [RegExp, string][] = [
+  [/\bthemsel(f|ves)\b/g, "yourself"], [/\bThey(?= |’|')/g, "You"], [/\bthey(?= |’|')/g, "you"],
+  [/\bTheir\b/g, "Your"], [/\btheir\b/g, "your"], [/\btheirs\b/g, "yours"], [/\bthem\b/g, "you"],
+];
+
+/** Notes about you are written as "they"; on screen she is talking to you. */
+export function toYou(note: string): string {
+  return TO_YOU.reduce((text, [from, to]) => text.replace(from, to), note).replace(/'/g, "’");
+}

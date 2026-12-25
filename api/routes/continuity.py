@@ -6,7 +6,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from api.clock import as_utc, iso
+from api.clock import iso
 from api.dependencies import get_state
 from api.outreach import waiting
 from api.schemas import CalendarOut, HomeOut, MuseumEntryOut, MuseumOut
@@ -15,16 +15,7 @@ from backend.layer7_goals import GoalStatus
 
 router = APIRouter(tags=["continuity"])
 
-_ACTIVE = [GoalStatus.ACTIVE.value, GoalStatus.ON_TRACK.value, GoalStatus.AT_RISK.value]
 _GREETING = {"morning": "Good morning", "early_morning": "Good morning", "afternoon": "Good afternoon"}
-
-
-def _weather(last: Optional[datetime], now: datetime) -> str:
-    """How long it has been, as weather."""
-    if last is None:
-        return "clear"
-    days = (now - as_utc(last)).total_seconds() / 86400.0
-    return "sunny" if days < 1 else "clear" if days < 4 else "cloudy" if days < 10 else "distant"
 
 
 @router.get("/home", response_model=HomeOut)
@@ -37,7 +28,6 @@ def home(state=Depends(get_state)):
     return HomeOut(
         greeting=_GREETING.get(state.clock.band(now), "Good evening"), current_chapter=chapter.title if chapter else None,
         relationship_stage=state.relationship.load().stage, last_interaction_at=iso(last),
-        weather=_weather(last, now), active_goals=len(state.goals.load_by_status(_ACTIVE)),
         top_proactive=said_first[1]["content"][:200] if said_first else None,
         cold_start_active=state.onboarding.state()["cold_start_active"], message_count=state.messages.count(),
         name=display_name(state) or None)

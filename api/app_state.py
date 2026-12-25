@@ -34,7 +34,7 @@ class AppState:
     default_user_id: str
     clock: Clock = None
     embedder: CachedEmbedder = None
-    tool_manager: Any = None
+    tools: Any = None
     voice_backend: Any = None
     stt_backend: Any = None
     post_turn: Any = None

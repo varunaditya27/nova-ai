@@ -1,4 +1,4 @@
-"""SC-2 lexical patterns (architecture doc §4.3) — the one deterministic crisis net in the system.
+"""SC-2 lexical patterns — the one deterministic crisis net in the system.
 
 Data only. Three severity lists plus ``AMBIGUOUS_PATTERNS``: wording that is a real warning in one
 sentence and a figure of speech in the next ("overdosed on chai", "she hit me with a question").

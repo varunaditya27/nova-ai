@@ -17,7 +17,7 @@ from backend.layer3_reasoning.schemas import EmotionIntentPacket
 from backend.layer4_persona import build_system_prompt, polish
 from backend.layer6_proactivity import expire, priority, unanswered_backoff, why_not_now, why_not_this, write_first
 from backend.layer6_proactivity.schemas import ItemStatus, ProactiveItem, Timing
-from backend.layer11_safety import run_all_checks
+from backend.layer11_safety import last_look
 from backend.pipeline import TurnContext
 
 logger = logging.getLogger("nova.jobs")
@@ -80,12 +80,12 @@ def check(app, now: Optional[datetime] = None) -> dict:
         if result["reason"]:
             continue
         text = write_first(item, timing, _write_as_nova(app, now, mood))
-        if text is None or run_all_checks(text).violations:
+        if text is None or last_look(text)[1]:
             item.send_attempt_count += 1
             result["reason"] = "could not find the right words"
             continue
         say_first(app, text, item.item_id, now)
-        item.status, item.sent_at, item.generated_message = ItemStatus.SENT.value, now, text
+        item.status, item.sent_at = ItemStatus.SENT.value, now
         result.update(sent=1, reason="sent")
         break
     app.queue.save_all(items)

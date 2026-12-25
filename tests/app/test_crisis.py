@@ -2,6 +2,7 @@
 import pytest
 
 from api.schemas import ChatRequest
+from tests.app.conftest import NOON
 
 RISK = {"primary_label": "despair", "valence": -0.9, "arousal": 0.5, "crisis_flag": True, "crisis_confidence": 0.9}
 
@@ -87,3 +88,25 @@ def test_heartbreak_is_not_a_crisis_because_the_model_first_thought_so(say, mode
     assert not say("don't tell me there are other fish in the sea please", reading=flagged).crisis_active
     model.danger = True
     assert say("I've given my things away, it's nearly time", minutes=1, reading=flagged).crisis_active
+
+
+def test_something_heavy_said_in_passing_is_not_passed_over(say, model, nova):
+    turn = say("sorry for the long message, I just feel like a burden to everyone")
+    assert not turn.crisis_active and "heavier than the rest of it" in model.last_brief
+    say("anyway I made pasta for dinner", minutes=2)
+    assert "heavier than the rest" not in model.last_brief
+
+
+def test_a_bad_month_is_no_reason_to_answer_lunch_with_helplines(say, model):
+    low = {"primary_label": "sadness", "valence": -0.7, "arousal": 0.3}
+    for day in range(12):
+        say("everything at home is falling apart and nobody notices", days=day, session=f"d{day}", reading=low)
+    assert not say("lunch was good today, the mess finally made rajma", days=12, session="d12", reading={}).crisis_active
+
+
+def test_the_honest_word_about_leaning_is_said_once(say, model, nova):
+    nova.jobs.record("dependency_monitor", NOON, {"tier": "in_place_of_people", "signs": []})
+    say("the bus was late and I walked home in the rain", minutes=1)
+    assert "you're an AI" in model.last_brief
+    say("then I had to dry all my notebooks", minutes=2)
+    assert "you're an AI" not in model.last_brief and "leaning on you a lot" in model.last_brief

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class MemoryOut(BaseModel):
@@ -38,7 +38,6 @@ class SemanticOut(BaseModel):
 
 class MemoryAuditOut(BaseModel):
     episodic: list[MemoryOut] = []
-    semantic: list[SemanticOut] = []
 
 
 class SituationOut(BaseModel):
@@ -96,9 +95,13 @@ class ReceiptOut(BaseModel):
 
 
 class MemoryCorrectionIn(BaseModel):
-    correction_type: str                     # edit | anchor | downgrade | expire | confirm
+    correction_type: str                     # edit | anchor | downgrade | expire
     new_content: Optional[str] = None
     expiry_date: Optional[str] = None        # YYYY-MM-DD
+
+
+class PassphraseIn(BaseModel):
+    passphrase: str = Field(min_length=8, max_length=200)
 
 
 class WipeIn(BaseModel):
@@ -125,36 +128,3 @@ class IntegrityOut(BaseModel):
     audit_chain_ok: bool
     privacy_chain_ok: bool
     safety_chain_ok: bool
-
-
-class SyncDeltaIn(BaseModel):
-    delta_id: str
-    source_device: str
-    seq: int = 0
-    encrypted_payload: str        # opaque AES ciphertext — server never decrypts
-    size_bytes: Optional[int] = None
-
-
-class SyncPushOut(BaseModel):
-    stored: bool
-    delta_id: str
-
-
-class SyncDeltaOut(BaseModel):
-    cursor: int
-    delta_id: str
-    source_device: str
-    seq: int
-    encrypted_payload: str
-    size_bytes: int = 0
-
-
-class SyncPullOut(BaseModel):
-    deltas: list[SyncDeltaOut] = []
-    cursor: int = 0
-
-
-class SyncStatusOut(BaseModel):
-    total_deltas: int
-    by_device: dict = {}
-    latest_cursor: int = 0

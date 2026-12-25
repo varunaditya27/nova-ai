@@ -38,7 +38,6 @@ class ProactiveItem:
     earliest_send_time: Optional[datetime] = None
     expiry_time: Optional[datetime] = None
     send_attempt_count: int = 0             # times no good wording came
-    generated_message: str = ""             # what she actually sent
     sent_at: Optional[datetime] = None
 
 

@@ -14,7 +14,7 @@ from backend.layer2_memory.keeper import worth_reading
 from backend.layer4_persona import identity_directives
 from backend.layer5_relationship import something_noticed
 from backend.layer7_goals import OPEN, by_relevance, say_about, signal
-from backend.layer11_safety.dependency_monitor import tier_directive
+from backend.layer11_safety import CrisisTier, tier_directive
 
 logger = logging.getLogger("nova.api")
 
@@ -58,6 +58,13 @@ def _after_crisis(app, ctx) -> list[str]:
         return []
     return [f"They were in a very dark place {app.clock.ago(last, ctx.now)}. Don't pretend it didn't "
             "happen. Be gentle, and if it hasn't come up yet, ask plainly how they are now."]
+
+
+def _heavier(_app, ctx) -> list[str]:
+    """Tier 3: not a crisis, and not nothing. "I'm a burden to everyone", said on the way to something else."""
+    if ctx.crisis_assessment is None or ctx.crisis_assessment.tier != CrisisTier.TIER_3.value:
+        return []
+    return ["Something in that is heavier than the rest of it. Say which part, and ask them about it plainly."]
 
 
 def _when_and_how(_app, ctx) -> list[str]:
@@ -107,7 +114,14 @@ def _their_people(app, ctx) -> list[str]:
 
 def _dependency(app, ctx) -> list[str]:
     last = app.jobs.last("dependency_monitor")
-    line = tier_directive(last[1].get("tier", "healthy")) if last else ""
+    tier = last[1].get("tier", "healthy") if last else "healthy"
+    if tier == "in_place_of_people":                    # an honest word is said once, not in every reply
+        said = app.jobs.last("honest_word")
+        if said and said[0] >= last[0]:
+            tier = "concerning"
+        else:
+            ctx.surfaced.append(lambda: app.jobs.record("honest_word", ctx.now, {}))
+    line = tier_directive(tier)
     return [line] if line else []
 
 
@@ -125,7 +139,7 @@ def _onboarding(_app, ctx) -> list[str]:
 
 
 def moment_lines(app, ctx) -> list[str]:
-    lines = [*_after_crisis(app, ctx), *identity_directives(ctx.message), *_posture(ctx)]
+    lines = [*_after_crisis(app, ctx), *_heavier(app, ctx), *identity_directives(ctx.message), *_posture(ctx)]
     sources = [_when_and_how, _dependency] if ctx.conversation_mode in _TENDER_MODES else \
         [_when_and_how, _open_thread, _goal, _long_view, _their_people, _dependency, _onboarding]
     for source in sources:

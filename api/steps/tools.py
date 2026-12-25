@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Optional
 
 from api.when import parse_when, without_when
-from backend.layer8_tools import NotesPlugin, RemindersPlugin, ToolManager, ToolOutcome, route
-from infra.db.action_recorder import PostgresActionRecorder
+from backend.layer8_tools import Answer, Tools, route
+from infra.db.tool_action_store import PostgresToolActions
 
 _YES = re.compile(
     r"^\W*(yes|yeah|yep|yup|sure|ok(ay)?|go ahead|do it|please do|haan?|confirm)\b[\w\s,!.]{0,20}$", re.I)
@@ -21,6 +21,7 @@ _NOTE_LEAD = re.compile(
     r"(?: (?:that|of|to|saying))?\s*[:,-]?\s*", re.IGNORECASE | re.DOTALL)
 _WHICH_LEAD = re.compile(r"^.*?\b(?:reminders?|notes?|mark|tick off)\b(?: (?:about|for|to|that says|saying))?\s*", re.I)
 _CALENDAR_TAIL = re.compile(r"\s*\b(?:to|on|in) (?:my |the )?calendar\b", re.IGNORECASE)
+_A_THING = re.compile(r"(?:my|the|a|an|this|that|our)\b|\w+$", re.IGNORECASE)
 _ANSWER_WINDOW = timedelta(minutes=10)
 
 
@@ -30,17 +31,21 @@ class _Question:
     text: str
     asked_at: datetime
     session_id: str
+    message_ids: list[str] = field(default_factory=list)         # what they have said about it so far
 
 
-class NovaTools(ToolManager):
+class LiveTools(Tools):
     question: Optional[_Question] = None
 
 
-def build_tool_manager(app) -> NovaTools:
-    manager = NovaTools(recorder=PostgresActionRecorder(app.session_factory, app.default_user_id))
-    manager.register_plugin(RemindersPlugin(app.records))
-    manager.register_plugin(NotesPlugin(app.records))
-    return manager
+def build_tools(app) -> LiveTools:
+    return LiveTools(app.records, PostgresToolActions(app.session_factory, app.default_user_id))
+
+
+def _once_written(app, ctx, answer: Answer, before: list[str]) -> None:
+    """The message has no id until the reply is on record; then what came of it is told where it came from."""
+    if answer.action is not None:
+        ctx.surfaced.append(lambda: app.tools.came_from(answer.action, [*before, ctx.user_message_id]))
 
 
 def when_words(app, due: datetime, now: datetime) -> str:
@@ -55,49 +60,50 @@ def when_words(app, due: datetime, now: datetime) -> str:
     return f"on {local:%A} at {clock}" if days < 7 else f"on {local.day} {local:%B} at {clock}"
 
 
-def _said(app, ctx, out, tool: str, operation: str) -> str:
+def _said(app, ctx, answer: Answer, tool: str, operation: str) -> str:
     """The outcome in Nova's words."""
-    if out.confirmation_request is not None:
+    if answer.asks_first:
         count = len(app.records.open(tool.rstrip("s")))
         return f"That's all {count} of them gone. Shall I?" if count else f"There are no {tool} to clear."
-    result = out.result
-    if result.outcome != ToolOutcome.SUCCESS.value:
+    if answer.records is None:
         return f"I couldn't find a {tool.rstrip('s')} like that. Ask me to list them and tell me which one."
     if operation == "list":
-        if not result.data:
+        if not answer.records:
             return f"No {tool} right now."
         return f"Your {tool}:\n" + "\n".join(
-            f"- {r.text}" + (f", {when_words(app, r.due_at, ctx.now)}" if r.due_at else "") for r in result.data)
-    if operation == "create" and tool == "reminders":
-        return f"Okay. I'll remind you {when_words(app, result.data.due_at, ctx.now)}: {result.data.text}."
-    if operation == "create":
-        return f"Noted: {result.data.text}"
+            f"- {r.text}" + (f", {when_words(app, r.due_at, ctx.now)}" if r.due_at else "") for r in answer.records)
     if operation == "clear":
-        return f"Done, cleared {len(result.data)}."
-    return f"Done, {'ticked off' if operation == 'complete' else 'removed'}: {result.data.text}"
+        return f"Done, cleared {len(answer.records)}."
+    [record] = answer.records
+    if operation == "create" and record.due_at is not None:
+        return f"Okay. I'll remind you {when_words(app, record.due_at, ctx.now)}: {record.text}."
+    if operation == "create":
+        return f"Noted: {record.text}"
+    return f"Done, {'ticked off' if operation == 'complete' else 'removed'}: {record.text}"
 
 
-def _reminder(app, ctx, text: str) -> str:
-    local_now = app.clock.local(ctx.now)
-    due = parse_when(text, local_now)
+def _reminder(app, ctx, text: str, before: list[str]) -> str:
+    due = parse_when(text, app.clock.local(ctx.now))
     what = without_when(_CALENDAR_TAIL.sub("", _REMIND_LEAD.sub("", text)))
     what = re.sub(r"^(to|about|that) ", "", what).strip()
-    out = app.tool_manager.request("reminders", "create", {"text": what, "due": due, "now": ctx.now},
-                                   user_id=ctx.user_id, session_id=ctx.session_id)
-    if out.missing_parameter is not None:
-        app.tool_manager.question = _Question(text, ctx.now, ctx.session_id)
-        return "Sure. What should I remind you about?" if out.missing_parameter == "text" else \
-            f"Sure. When should I remind you about {_yours(what)}?"
-    return _said(app, ctx, out, "reminders", "create")
+    answer = app.tools.request("reminders", "create", {"text": what, "due": due}, ctx.now)
+    if answer.missing:
+        question = app.tools.question = _Question(text, ctx.now, ctx.session_id, before)
+        ctx.surfaced.append(lambda: question.message_ids.append(ctx.user_message_id))
+        return "Sure. What should I remind you about?" if answer.missing == "text" else \
+            f"Sure. When should I remind you {_about(what)}?"
+    _once_written(app, ctx, answer, before)
+    return _said(app, ctx, answer, "reminders", "create")
 
 
-def _yours(text: str) -> str:
-    """"call my mom" said back to them is "call your mom"."""
-    return re.sub(r"\bmy\b", "your", text, flags=re.IGNORECASE)
+def _about(text: str) -> str:
+    """"call my mom" is "to call your mom" and "the dentist" is "about the dentist"."""
+    yours = re.sub(r"\bmy\b", "your", text, flags=re.IGNORECASE)
+    return f"about {yours}" if _A_THING.match(text) else f"to {yours}"
 
 
 def _answers_question(app, ctx) -> Optional[str]:
-    question, app.tool_manager.question = app.tool_manager.question, None
+    question, app.tools.question = app.tools.question, None
     if question is None or question.session_id != ctx.session_id or ctx.now - question.asked_at > _ANSWER_WINDOW:
         return None
     if _NO.match(ctx.message):
@@ -105,18 +111,19 @@ def _answers_question(app, ctx) -> Optional[str]:
     has_time = parse_when(question.text, app.clock.local(ctx.now)) is not None
     if not has_time and parse_when(ctx.message, app.clock.local(ctx.now)) is None:
         return None                                  # they moved on; so does Nova
-    return _reminder(app, ctx, f"{question.text} {ctx.message}")
+    return _reminder(app, ctx, f"{question.text} {ctx.message}", question.message_ids)
 
 
 def _answers_confirmation(app, ctx) -> Optional[str]:
-    waiting = app.tool_manager.pending(ctx.user_id, ctx.now)
-    asked = next((k for k, p in waiting.items() if p.session_id == ctx.session_id), None)
+    asked = next(((k, w) for k, w in app.tools.waiting(ctx.now).items() if w.session_id == ctx.session_id), None)
     if asked is None:
         return None
+    request_id, waiting = asked
     if _YES.match(ctx.message):
-        return _said(app, ctx, app.tool_manager.confirm_action(asked, ctx.user_id),
-                     waiting[asked].tool_name, waiting[asked].operation)
-    app.tool_manager.deny_action(asked, ctx.user_id)
+        answer = app.tools.confirm(request_id, ctx.now)
+        _once_written(app, ctx, answer, [])
+        return _said(app, ctx, answer, waiting.tool, waiting.operation)
+    app.tools.deny(request_id)
     return "Okay, I'll leave them." if _NO.match(ctx.message) else None
 
 
@@ -128,15 +135,13 @@ def use(app, ctx) -> Optional[str]:
     found = route(ctx.message)
     if found is None:
         return None
-    tool, operation = found
     if found == ("reminders", "create"):
-        return _reminder(app, ctx, ctx.message)
-    parameters = {"now": ctx.now}
-    if operation == "create":
-        parameters["text"] = _NOTE_LEAD.sub("", ctx.message).strip()
-    elif operation in ("complete", "delete"):
-        parameters["which"] = _WHICH_LEAD.sub("", ctx.message).strip()
-    out = app.tool_manager.request(tool, operation, parameters, user_id=ctx.user_id, session_id=ctx.session_id)
-    if out.missing_parameter is not None:
+        return _reminder(app, ctx, ctx.message, [])
+    tool, operation = found
+    given = {"text": _NOTE_LEAD.sub("", ctx.message).strip()} if operation == "create" else \
+        {"which": _WHICH_LEAD.sub("", ctx.message).strip()}
+    answer = app.tools.request(tool, operation, given, ctx.now, ctx.session_id)
+    if answer.missing:
         return "What should I write down?" if operation == "create" else f"Which {tool.rstrip('s')}?"
-    return _said(app, ctx, out, tool, operation)
+    _once_written(app, ctx, answer, [])
+    return _said(app, ctx, answer, tool, operation)

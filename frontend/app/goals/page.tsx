@@ -19,7 +19,7 @@ import {
 import { countdown } from "@/lib/time";
 import type { Goal } from "@/lib/api/types";
 
-type Tab = "active" | "completed" | "abandoned";
+type Tab = "active" | "completed" | "set_aside";
 
 function Row({ g }: { g: Goal }) {
   const next = g.milestones.find((m) => m.status !== "reached");
@@ -102,7 +102,7 @@ export default function Goals() {
           items={[
             { value: "active", label: "In progress" },
             { value: "completed", label: "Done" },
-            { value: "abandoned", label: "Set aside" },
+            { value: "set_aside", label: "Set aside" },
           ]}
         />
       }

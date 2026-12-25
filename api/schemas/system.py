@@ -13,31 +13,24 @@ class ReadyOut(BaseModel):
 
 
 class ToolConfirmationOut(BaseModel):
+    """Something Nova wants a yes for. It can be undone afterwards all the same."""
     request_id: str
     tool_name: str
-    action_type: str
-    action_description: str
-    tier: str
-    reversible: bool = True
+    operation: str
 
 
 class ToolActionOut(BaseModel):
     action_id: str
     tool_name: str
     operation: str
-    action_type: str
-    outcome: str
-    result_summary: str = ""
+    result_summary: str
+    done_at: Optional[str] = None
     undone: bool = False
 
 
 class ToolResultOut(BaseModel):
-    ok: bool
-    tool_name: str = ""
-    operation: str = ""
-    outcome: str = ""
+    ok: bool                                 # false: there was nothing like that
     result_summary: str = ""
-    error_message: Optional[str] = None
 
 
 class ToolRecordOut(BaseModel):
@@ -55,20 +48,13 @@ class ToolRecordIn(BaseModel):
 
 class SafetyEventOut(BaseModel):
     tier: str
-    confidence: float = 0.0
+    kind: str = "self"
     detected_at: Optional[str] = None
-    signal_types: list = []
-
-
-class OnboardingOut(BaseModel):
-    cold_start_active: bool
-    session_index: int = 0
 
 
 class SessionOut(BaseModel):
     session_key: str
     turn_count: int = 0
-    began_at: Optional[str] = None
     ended_at: Optional[str] = None
     note: str = ""                       # Nova's log of it, once it is over
     first_message_id: Optional[str] = None
@@ -79,12 +65,8 @@ class SittingNoteIn(BaseModel):
 
 
 class ProactiveItemOut(BaseModel):
-    item_id: str
-    item_type: str
-    status: str
-    message: str = ""
-    message_id: str = ""
-    sent_at: Optional[str] = None
+    message: str
+    message_id: str
 
 
 class JobRunOut(BaseModel):

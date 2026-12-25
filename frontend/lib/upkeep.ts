@@ -142,7 +142,7 @@ export const CHORES: Chore[] = [
     tell: (r) =>
       r.tier === "healthy"
         ? "All well."
-        : "You may be leaning on me a lot. I’ll nudge you toward your people a little more.",
+        : `You may be leaning on me a lot${Array.isArray(r.signs) && r.signs.length ? ` (${r.signs.join(", ")})` : ""}. I’ll nudge you toward your people a little more.`,
   },
   {
     name: "index_rebuild",

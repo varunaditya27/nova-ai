@@ -1,11 +1,6 @@
-"""Safety Record — tamper-evident audit trail (architecture doc §8).
+"""The record of having acted: append-only, and tamper-evident because each entry's hash covers the one before it.
 
-Every Layer 11 event is logged to an append-only record whose entries form a SHA-256 hash chain:
-each entry's ``chain_hash`` covers its own fields plus the previous entry's ``chain_hash``, so any
-later mutation of a logged entry breaks ``verify_chain``. This is the accountability layer — it
-makes the safety architecture auditable, not merely claimed. It stores metadata + content *hashes*,
-never the raw conversation content (that is covered by Layer 12 privacy).
-"""
+It says when and how serious. It never says what was said: only a digest of that is kept."""
 
 from __future__ import annotations
 
@@ -41,7 +36,7 @@ class SafetyRecord:
         self, entry_type: str, detail: str = "", tier: Optional[str] = None,
         session_id: Optional[str] = None, content: str = "", now: Optional[datetime] = None,
     ) -> SafetyRecordEntry:
-        """Append an entry, linking it into the tamper-evident chain (architecture doc §8)."""
+        """Append an entry, linking it into the tamper-evident chain."""
         previous = self.entries[-1].chain_hash if self.entries else self.GENESIS
         entry = SafetyRecordEntry(
             entry_type=entry_type, detail=detail, tier=tier, session_id=session_id,
@@ -52,7 +47,7 @@ class SafetyRecord:
         return entry
 
     def verify_chain(self) -> bool:
-        """Recompute the chain and confirm no entry has been altered (architecture doc §8)."""
+        """Recompute the chain and confirm no entry has been altered."""
         previous = self.GENESIS
         for entry in self.entries:
             if entry.previous_entry_hash != previous:

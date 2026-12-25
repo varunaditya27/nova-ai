@@ -10,7 +10,6 @@ import {
   getMemory,
   getMemoryAudit,
   getMilestones,
-  getSyncStatus,
   removeBookmark,
   removeMilestone,
   setBookmark,
@@ -23,10 +22,6 @@ export function useMemoryAudit() {
 
 export function useIntegrity() {
   return useQuery({ queryKey: ["integrity"], queryFn: getIntegrity });
-}
-
-export function useSyncStatus() {
-  return useQuery({ queryKey: ["sync-status"], queryFn: getSyncStatus });
 }
 
 export function useDeleteMemory() {

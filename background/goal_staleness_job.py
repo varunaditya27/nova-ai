@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from backend.layer7_goals import OPEN, GoalStatus, let_rest
+from backend.layer7_goals import OPEN, let_rest
 
 
 def run(app) -> dict:
-    goals = app.goals.load_by_status([*OPEN, GoalStatus.TENTATIVE.value])
+    goals = app.goals.load_by_status(OPEN)
     changed = let_rest(goals, datetime.now(UTC))
     for goal in changed:
         app.goals.save(goal)

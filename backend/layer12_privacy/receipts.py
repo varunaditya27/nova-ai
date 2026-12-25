@@ -1,4 +1,4 @@
-"""SC-2 — Receipts: proof that something was forgotten, checkable later (architecture doc §4).
+"""SC-2 — Receipts: proof that something was forgotten, checkable later.
 
 A receipt says what kind of thing was removed, when, and how many places it was removed from. It never
 says what it was. It is signed (HMAC-SHA256) with a key made for this installation, so a receipt that

@@ -17,7 +17,7 @@ def write_messages(app, ctx) -> None:
     ctx.nova_message_id = app.messages.append(
         "nova", ctx.response_text, session_key=ctx.session_id, created_at=ctx.now,
         echoes=project_echoes(ctx.recalled_memories), mode=ctx.conversation_mode,
-        crisis_active=ctx.crisis_active, crisis_tier=ctx.crisis_tier, tool_invoked=ctx.tool_invoked)
+        crisis_active=ctx.crisis_active, tool_invoked=ctx.tool_invoked)
 
 
 def write_session(app, ctx) -> None:

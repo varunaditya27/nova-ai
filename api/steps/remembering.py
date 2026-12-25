@@ -10,6 +10,7 @@ from datetime import timedelta
 
 from api.clock import as_utc
 from api.looking_back import asks_to_remember, period
+from api.steps.tools import when_words
 from api.transcript import VISIBLE_TURNS
 from backend.layer2_memory import cosine_similarity, recall_memories, situations_during
 from backend.layer2_memory.keeper import worth_reading
@@ -20,7 +21,7 @@ logger = logging.getLogger("nova.api")
 _NEIGHBOURS = 24
 _SHORT = 6            # words; "it went badly" only means something next to what Nova just asked
 _ASKED_CAP = 5        # when they ask her to remember, a little more is welcome
-_SITTINGS, _MOMENTS, _QUOTES, _SITUATIONS, _ENDED = 6, 5, 3, 3, 2
+_SITTINGS, _MOMENTS, _QUOTES, _SITUATIONS, _ENDED, _KEPT = 6, 5, 3, 3, 2, 2
 _THIN = 3             # fewer notes than this from a stretch of time, and what they said then helps
 
 
@@ -77,6 +78,16 @@ def _no_longer(app, ctx, cue: list[float]) -> list[str]:
     return [f"until {app.clock.ago(f.ended_at, ctx.now)}: {f.statement}" for _, f in close[:_ENDED]]
 
 
+def _asked_to_keep(app, ctx, cue: list[float]) -> list[str]:
+    """A note or a reminder this comes round to: "what was that wifi password?" is a question for her, not for a page."""
+    kept = [*app.records.open("note"), *app.records.open("reminder")]
+    near = sorted(((cosine_similarity(app.embedder.embed(r.text), cue), r) for r in kept), key=lambda p: p[0], reverse=True)
+    floor = app.setting("memory", "recall_min_semantic", 0.55)
+    return [f"they asked you to remind them {when_words(app, r.due_at, ctx.now)}: {r.text}" if r.due_at else
+            f"{app.clock.ago(r.created_at, ctx.now)} they had you note down: {r.text}"
+            for close, r in near[:_KEPT] if close >= floor]
+
+
 def _their_words(app, ctx) -> list[str]:
     """What they said back then, for a detail nobody wrote down. Earlier questions about it are not answers."""
     visible = app.messages.history(limit=VISIBLE_TURNS)
@@ -89,6 +100,7 @@ def recall(app, ctx) -> list:
     emotion, asked = ctx.emotion_intent.primary_emotion, asks_to_remember(ctx.message)
     try:
         cue = app.embedder.embed(_cue(app, ctx))
+        ctx.kept = _asked_to_keep(app, ctx, cue)
         ctx.looking_back = [*_that_time(app, ctx), *([*_no_longer(app, ctx, cue), *_their_words(app, ctx)] if asked else [])]
         return recall_memories(
             _candidates(app, ctx, cue), cue, EmotionVector(valence=emotion.valence, arousal=emotion.arousal),

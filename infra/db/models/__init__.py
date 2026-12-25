@@ -28,16 +28,14 @@ from infra.db.models.safety import SafetyEvent, SafetyRecordEntry
 from infra.db.models.session import Session
 from infra.db.models.settings import UserSetting
 from infra.db.models.social import SocialEvent, SocialGraph, SocialPattern
-from infra.db.models.sync import SyncDelta
-from infra.db.models.tool_records import ToolRecordRow
-from infra.db.models.tools import ToolAction
+from infra.db.models.tools import ToolAction, ToolRecordRow
 
 __all__ = [
     "Session", "ConversationMessage",
     "EpisodicMemory", "SemanticMemory", "IdentityMemory", "MemoryAudit", "UserWorldModel",
     "RelationshipState", "Goal", "ProactiveItem", "SafetyEvent",
     "PrivacyAudit", "LongitudinalSummary", "ToolAction", "OnboardingState",
-    "SyncDelta", "SocialGraph", "SocialEvent", "SocialPattern", "FormatProfile",
+    "SocialGraph", "SocialEvent", "SocialPattern", "FormatProfile",
     "BehavioralPattern", "LifeCalendarEntry", "Retrospective", "SafetyRecordEntry",
     "NarrativeThreadRow", "LifeEventRow", "JobRun", "ToolRecordRow", "UserSetting",
 ]

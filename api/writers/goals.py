@@ -19,7 +19,7 @@ from backend.layer7_goals import (
 
 ABOUT_IT = 0.5                       # how close a message is to a goal's title when it is about that goal
 _SAME_GOAL = 0.82
-_KNOWN = [*OPEN, GoalStatus.TENTATIVE.value, GoalStatus.PAUSED.value]
+_KNOWN = [*OPEN, GoalStatus.PAUSED.value]
 
 
 def _habits(app, ctx, goals: list[Goal], now: datetime) -> None:

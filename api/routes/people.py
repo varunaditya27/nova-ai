@@ -50,11 +50,11 @@ def one(person_id: str, state=Depends(get_state)):
     return PersonDetailOut(
         **_person(state, node).model_dump(),
         recent_events=[SocialEventOut(
-            event_id=e.event_id, event_type=e.event_type, summary=e.summary, event_valence=e.event_valence,
+            event_id=e.event_id, event_type=e.event_type, summary=e.summary,
             event_timestamp=iso(e.reported_timestamp), is_resolved=e.is_resolved)
             for e in state.people.recent_events(uid) if e.person_id == person_id],
         active_patterns=[SocialPatternOut(
-            pattern_id=p.pattern_id, pattern_type=p.pattern_type,
+            pattern_id=p.pattern_id,
             plain_language_description=p.plain_language_description, pattern_confidence=p.pattern_confidence,
             is_active=p.is_active) for p in state.people.active_patterns(uid) if person_id in p.person_ids_involved])
 

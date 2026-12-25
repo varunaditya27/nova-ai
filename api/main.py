@@ -20,13 +20,11 @@ from api.routes import (
     longitudinal,
     memory,
     messages,
-    onboarding,
     people,
     proactive,
     relationship,
     safety,
     sessions,
-    sync,
     tools,
     voice,
     yours,
@@ -39,7 +37,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("nova.api")
 
 _ROUTES = (health, chat, messages, continuity, goals, people, memory, knowledge, yours, longitudinal, proactive,
-           relationship, tools, voice, safety, onboarding, sessions, sync, admin)
+           relationship, tools, voice, safety, sessions, admin)
 
 
 @asynccontextmanager

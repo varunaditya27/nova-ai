@@ -17,6 +17,10 @@ function goal(over: Partial<Goal>): Goal {
     deadline_description: null,
     milestones: [],
     habits: [],
+    why: [],
+    in_the_way: [],
+    helps: [],
+    measure: null,
     ...over,
   };
 }
@@ -29,9 +33,9 @@ describe("upcoming", () => {
           deadline: iso(20),
           deadline_description: "by mid-November",
           milestones: [
-            { milestone_id: "Trees", title: "Trees", target_date: iso(5), status: "pending" },
-            { milestone_id: "Graphs", title: "Graphs", target_date: iso(90), status: "pending" },
-            { milestone_id: "Arrays", title: "Arrays", target_date: iso(2), status: "reached" },
+            { milestone_id: "Trees", title: "Trees", target_date: iso(5), status: "pending", reached_at: null },
+            { milestone_id: "Graphs", title: "Graphs", target_date: iso(90), status: "pending", reached_at: null },
+            { milestone_id: "Arrays", title: "Arrays", target_date: iso(2), status: "reached", reached_at: null },
           ],
         }),
       ],

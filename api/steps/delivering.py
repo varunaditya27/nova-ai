@@ -1,13 +1,20 @@
 """Layers 11 SC-1 and 9 on the live path: the last look, and how it lands."""
 from __future__ import annotations
 
+import logging
+
 from backend.layer9_output import format_reply
-from backend.layer11_safety import run_all_checks
+from backend.layer11_safety import last_look
 from infra.db.format_profile_store import PostgresFormatProfileStore
+
+logger = logging.getLogger("nova.api")
 
 
 def guardrails(_ctx, text: str) -> str:
-    return run_all_checks(text).final_response or text
+    reply, why = last_look(text)
+    if why:
+        logger.info("took out of a reply: %s", ", ".join(why))
+    return reply
 
 
 def deliver(app, ctx, text: str) -> str:

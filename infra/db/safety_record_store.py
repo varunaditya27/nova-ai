@@ -1,11 +1,5 @@
-"""Postgres-backed Layer-11 Safety Record — the tamper-evident SHA-256 hash chain (§8).
-
-Wraps the real, in-memory ``backend.layer11_safety.safety_record.SafetyRecord`` rather than
-reimplementing its chain math: on each append, prior entries are loaded into a fresh in-memory
-``SafetyRecord``, the real ``.append()``/``.verify_chain()`` methods do the actual work, and only
-the new entry is persisted. Distinct from ``PostgresSafetyLog`` (the raw ``CrisisSignal`` dump
-that feeds SC-4's dependency monitor) -- this is the formal, verifiable accountability record.
-"""
+"""The tamper-evident safety record (``backend/layer11_safety/safety_record.py``), kept in Postgres: the chain is loaded,
+the real ``append`` and ``verify_chain`` do the work, and only the new entry is written."""
 from __future__ import annotations
 
 import threading

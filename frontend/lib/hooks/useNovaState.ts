@@ -6,7 +6,6 @@ import {
   deleteGoal,
   getGoal,
   getGoals,
-  getOnboarding,
   getNovaFirst,
   getRelationship,
   getSessions,
@@ -73,9 +72,6 @@ export function useReachMilestone() {
   });
 }
 
-export function useOnboarding() {
-  return useQuery({ queryKey: ["onboarding"], queryFn: getOnboarding });
-}
 
 /** Put right what Nova noted about a conversation. */
 export function useSittingNote() {

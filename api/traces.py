@@ -8,10 +8,11 @@ from collections.abc import Iterable
 
 import infra.db.models as m
 from api.indexing import unindex
+from backend.layer7_goals import GoalStatus
 from infra.db.engine import session_scope
 
 REDACTED = "[You asked me to forget this.]"
-_ALL_GOALS = ("tentative", "active", "on_track", "at_risk", "paused", "abandoned", "completed", "archived")
+_ALL_GOALS = [status.value for status in GoalStatus]
 
 
 def drop_episode(app, memory_id: str) -> int:
@@ -115,6 +116,12 @@ def _from_story(app, ids: set[str]) -> int:
     return len(gone)
 
 
+def _from_errands(app, ids: set[str]) -> int:
+    """What they asked her to note or remind them of, and her having said it."""
+    records = app.records.forget(ids)
+    return len(records) + app.tools.actions.forget(ids, records) + sum(_drop_outreach(app, f"reminder-{r}") for r in records)
+
+
 def _from_log(app, ids: set[str]) -> int:
     """The note of a sitting it was said in goes; the job writes it again from what is left."""
     return app.sittings.unwrite({row["session_key"] for i in ids if (row := app.messages.get(i))})
@@ -127,5 +134,5 @@ def forget_sources(app, message_ids: Iterable[str], keep_memory: str = "") -> in
         return 0
     said = {row["content"] for i in ids if (row := app.messages.get(i))}
     return (_from_memory(app, ids, keep_memory) + _from_world(app, ids) + _from_people(app, ids)
-            + _from_plans(app, ids, said) + _from_story(app, ids) + _from_log(app, ids)
-            + app.messages.redact_exchange(ids, REDACTED))
+            + _from_plans(app, ids, said) + _from_story(app, ids) + _from_errands(app, ids)
+            + _from_log(app, ids) + app.messages.redact_exchange(ids, REDACTED))

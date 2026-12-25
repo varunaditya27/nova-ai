@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -21,7 +21,8 @@ import {
   statusWords,
   streakWords,
 } from "@/lib/goals";
-import { countdown, longDate } from "@/lib/time";
+import { countdown, longDate, relativeTime } from "@/lib/time";
+import { toYou } from "@/lib/voice";
 import { cn } from "@/lib/cn";
 
 /** One goal in full: how far along, the steps on the way, the habits that help, and your say over it. */
@@ -64,6 +65,14 @@ export default function GoalDetail() {
       { onSuccess: () => toast(message) },
     );
 
+  const asleep = g.status === "abandoned" || g.status === "paused";
+  const story: [string, string[]][] = [
+    ["Why you want it", g.why] as [string, string[]],
+    ["What you’re aiming for", g.measure ? [g.measure] : []] as [string, string[]],
+    ["What gets in the way", g.in_the_way] as [string, string[]],
+    ["What helps", g.helps] as [string, string[]],
+  ].filter(([, lines]) => lines.length > 0);
+
   return (
     <Page
       title={g.title}
@@ -83,7 +92,29 @@ export default function GoalDetail() {
         </Link>
       }
     >
+      {g.status === "paused" && (
+        <p className="read mb-10 max-w-2xl">
+          It hadn’t come up in a while, so I stopped asking. Mention it, or pick it back up below, and it’s on again.
+        </p>
+      )}
       {g.description && <p className="read mb-10 max-w-2xl">{g.description}</p>}
+
+      {story.length > 0 && (
+        <dl className="mb-14 grid max-w-3xl gap-x-10 gap-y-5 sm:grid-cols-[11rem_1fr]">
+          {story.map(([label, lines]) => (
+            <Fragment key={label}>
+              <dt className="text-ink-soft">{label}</dt>
+              <dd className="flex flex-col gap-1">
+                {lines.map((line) => (
+                  <p key={line} className="read">
+                    {toYou(line)}
+                  </p>
+                ))}
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
 
       <section aria-labelledby="progress" className="mb-14 max-w-2xl">
         <h2
@@ -150,10 +181,9 @@ export default function GoalDetail() {
                     />
                     <p className="read">{m.title}</p>
                     <p className="text-[length:var(--text-small)] text-ink-soft">
-                      {reached ? "Done" : "Still ahead"}
-                      {m.target_date
-                        ? ` · ${reached ? "" : `${countdown(m.target_date)}, `}${longDate(m.target_date)}`
-                        : ""}
+                      {reached
+                        ? `Done${m.reached_at ? ` ${relativeTime(m.reached_at)}` : ""}`
+                        : `Still ahead${m.target_date ? ` · ${countdown(m.target_date)}, ${longDate(m.target_date)}` : ""}`}
                     </p>
                     {!reached && !done && (
                       <Button
@@ -196,7 +226,7 @@ export default function GoalDetail() {
                   <p className="read">
                     {h.title}{" "}
                     <span className="text-ink-soft">
-                      · {habitCadence(h.frequency)}
+                      · {habitCadence(h.frequency, h.times)}
                     </span>
                   </p>
                   <p className="mt-1">
@@ -255,7 +285,7 @@ export default function GoalDetail() {
             I’ve done it
           </Button>
         )}
-        {g.status !== "abandoned" && !done && (
+        {!asleep && !done && (
           <Button
             variant="quiet"
             onClick={() => patch({ status: "abandoned" }, "Set aside. It’ll keep.")}
@@ -263,7 +293,7 @@ export default function GoalDetail() {
             Set it aside
           </Button>
         )}
-        {g.status === "abandoned" && (
+        {asleep && (
           <Button
             variant="quiet"
             onClick={() => patch({ status: "active" }, "Back in progress")}

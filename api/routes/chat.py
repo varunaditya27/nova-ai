@@ -29,7 +29,7 @@ def chat(req: ChatRequest = Depends(_checked), state=Depends(get_state)) -> Chat
         raise HTTPException(status_code=503, detail="Nova could not answer just now; your message was not stored")
     return ChatResponse(
         response=reply.text, message_id=reply.message_id, conversation_mode=reply.mode,
-        crisis_active=reply.crisis_active, crisis_tier=reply.crisis_tier, tool_invoked=reply.tool_invoked,
+        crisis_active=reply.crisis_active, tool_invoked=reply.tool_invoked,
         echoes=[EchoOut(**e) for e in reply.echoes], session_id=reply.session_id)
 
 

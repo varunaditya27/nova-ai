@@ -2,7 +2,9 @@
 
 import { Empty, Skeleton, Trouble } from "@/components/ui/States";
 import { useSummaries } from "@/lib/hooks/useLife";
+import { besides } from "@/lib/story";
 import { weekRange } from "@/lib/time";
+import { toYou } from "@/lib/voice";
 
 /** Each week, written up: its theme, and what happened, in Nova's voice. */
 export function Weeks() {
@@ -61,6 +63,14 @@ export function Weeks() {
               {c.dominant_theme || "A quiet week"}
             </h2>
             <p className="read mt-3">{c.week_narrative}</p>
+            {c.standout && <p className="read mt-3 text-ink-soft">{toYou(c.standout)}</p>}
+            {besides(c).length > 0 && (
+              <ul className="mt-4 flex flex-col gap-1 text-[length:var(--text-small)] text-ink-soft">
+                {besides(c).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            )}
           </div>
         </li>
       ))}

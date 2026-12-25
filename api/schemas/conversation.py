@@ -32,7 +32,6 @@ class ChatResponse(BaseModel):
     message_id: Optional[str] = None
     conversation_mode: str
     crisis_active: bool
-    crisis_tier: Optional[str] = None
     tool_invoked: bool = False
     echoes: list[EchoOut] = []
     session_id: str

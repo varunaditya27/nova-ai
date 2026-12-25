@@ -27,8 +27,6 @@ export type HomeOut = {
   current_chapter: string | null;
   relationship_stage: string;
   last_interaction_at: string | null;
-  weather: string;
-  active_goals: number;
   top_proactive: string | null;
   cold_start_active: boolean;
   message_count: number;
@@ -75,7 +73,6 @@ export type ChatResponse = {
   message_id: string | null;
   conversation_mode: ConversationMode;
   crisis_active: boolean;
-  crisis_tier: string | null;
   tool_invoked: boolean;
   echoes: Echo[];
   session_id: string;
@@ -103,6 +100,12 @@ export type LongitudinalSummary = {
   session_count: number;
   dominant_theme: string;
   week_narrative: string;
+  /** One small thing she noticed. */
+  standout: string;
+  new_topics: string[];
+  goals_moved: string[];
+  /** "lighter" or "heavier" than the week before, or nothing. */
+  compared: string;
 };
 
 /** GET /longitudinal/chapters — a stretch of your life, between two things that changed it. */
@@ -114,6 +117,8 @@ export type LifeChapter = {
   is_current: boolean;
   narrative: string;
   growth: string[];
+  theme: string;
+  moments: { date: string; title: string }[];
 };
 
 /** GET /longitudinal/lookbacks — an anniversary, a milestone, or a whole year. */
@@ -155,14 +160,21 @@ export type Goal = {
     title: string;
     target_date: string | null;
     status: string;
+    reached_at: string | null;
   }[];
   habits: {
     title: string;
     frequency: string;
+    times: number;
     current_streak: number;
     best_streak: number;
     total_check_ins: number;
   }[];
+  /** Notes from conversation, oldest first. */
+  why: string[];
+  in_the_way: string[];
+  helps: string[];
+  measure: string | null;
 };
 
 /** GET /relationship (Layer 4/5) — stage + learned communication-style calibration. */
@@ -193,6 +205,7 @@ export type PersonOut = {
   is_support_source: boolean;
   active_conflict: boolean;
   mention_count: number;
+  first_mentioned: string | null;
   last_mentioned: string | null;
 };
 
@@ -200,14 +213,12 @@ export type SocialEvent = {
   event_id: string;
   event_type: string;
   summary: string;
-  event_valence: number;
   event_timestamp: string | null;
   is_resolved: boolean;
 };
 
 export type SocialPattern = {
   pattern_id: string;
-  pattern_type: string;
   plain_language_description: string;
   pattern_confidence: number;
   is_active: boolean;
@@ -220,13 +231,7 @@ export type PersonDetailOut = PersonOut & {
 };
 
 /** GET /proactive, and each `message` event of GET /proactive/stream: something Nova wrote first. */
-export type NovaFirst = {
-  item_id: string;
-  item_type: string;
-  message: string;
-  message_id: string;
-  sent_at: string | null;
-};
+export type NovaFirst = { message: string; message_id: string };
 
 /** GET /memory/audit (Layer 2). */
 export type SemanticMemory = {
@@ -245,10 +250,7 @@ export type Belief = {
   used_to_think: string | null;
   changed_at: string | null;
 };
-export type MemoryAuditOut = {
-  episodic: MemoryOut[];
-  semantic: SemanticMemory[];
-};
+export type MemoryAuditOut = { episodic: MemoryOut[] };
 
 /** GET /memory/integrity — both tamper-evident hash chains. */
 export type IntegrityOut = {
@@ -265,6 +267,8 @@ export type Knowledge = {
   ongoing: { situation_id: string; description: string; stressful: boolean; started_at: string | null }[];
   helps: string[];
   upsets: { trigger_id: string; description: string }[];
+  /** Rhythms and themes, worded about you in the third person. */
+  noticed: string[];
   used_to_be: EndedFact[];
   nova_believes: Belief[];
 };
@@ -293,66 +297,37 @@ export type JobStatus = {
   last_result: Record<string, unknown>;
 };
 
-/** GET /sync/status (Layer 12 zero-knowledge relay). */
-export type SyncStatus = {
-  total_deltas: number;
-  by_device: Record<string, number>;
-  latest_cursor: number;
-};
-
 /** POST /admin/jobs/{name} — run a background job on demand. */
 export type JobRunOut = { job: string; result: Record<string, unknown> };
 
-/** GET /tools/pending (Layer 8) — a SOFT/HARD action awaiting confirmation. */
-export type ToolConfirmation = {
-  request_id: string;
-  tool_name: string;
-  action_type: string;
-  action_description: string;
-  tier: string;
-  reversible: boolean;
-};
+/** GET /tools/pending (Layer 8): something Nova wants a yes for. */
+export type ToolConfirmation = { request_id: string; tool_name: string; operation: string };
 
-/** POST /tools/confirm/{id} — the executed action's outcome. */
-export type ToolResult = {
-  ok: boolean;
-  tool_name: string;
-  operation: string;
-  outcome: string;
-  result_summary: string;
-  error_message: string | null;
-};
+/** What came of changing a reminder or a note. */
+export type ToolResult = { ok: boolean; result_summary: string };
 
-/** GET /tools/history — durable audit of executed actions. */
+/** GET /tools/history: what she has done, latest first. */
 export type ToolAction = {
   action_id: string;
   tool_name: string;
   operation: string;
-  action_type: string;
-  outcome: string;
   result_summary: string;
+  done_at: string | null;
   undone: boolean;
 };
 
 /** GET /safety/events (Layer 11) — a logged moment of concern. */
 export type SafetyEvent = {
   tier: string;
-  confidence: number;
+  /** "self", "hurt_by_others" or "hurting_others". */
+  kind: string;
   detected_at: string | null;
-  signal_types: string[];
-};
-
-/** GET /onboarding (Layer 13). */
-export type OnboardingOut = {
-  cold_start_active: boolean;
-  session_index: number;
 };
 
 /** GET /sessions, newest first. */
 export type SessionOut = {
   session_key: string;
   turn_count: number;
-  began_at: string | null;
   ended_at: string | null;
   /** Nova's note of what it was about; empty until it is over. */
   note: string;

@@ -5,10 +5,10 @@ from datetime import UTC, datetime
 from typing import Optional
 
 import infra.db.models as m
-from backend.layer8_tools.records import ToolRecord
+from backend.layer8_tools import ToolRecord
 from infra.db.engine import session_scope
 
-_FIELDS = ("kind", "status", "text", "due_at", "fired_at")
+_FIELDS = ("kind", "status", "text", "due_at", "fired_at", "source_message_ids")
 
 
 def _utc(moment: Optional[datetime]) -> Optional[datetime]:
@@ -19,7 +19,8 @@ def _utc(moment: Optional[datetime]) -> Optional[datetime]:
 
 def _record(row) -> ToolRecord:
     return ToolRecord(record_id=row.record_id, kind=row.kind, status=row.status, text=row.text,
-                      due_at=_utc(row.due_at), fired_at=_utc(row.fired_at), created_at=_utc(row.created_at))
+                      due_at=_utc(row.due_at), fired_at=_utc(row.fired_at), created_at=_utc(row.created_at),
+                      source_message_ids=list(row.source_message_ids or []))
 
 
 class PostgresToolRecords:
@@ -47,6 +48,16 @@ class PostgresToolRecords:
             rows = (s.query(m.ToolRecordRow).filter_by(user_id=self._uid, kind=kind, status="open")
                     .order_by(m.ToolRecordRow.due_at, m.ToolRecordRow.id).all())
             return [_record(r) for r in rows]
+
+    def forget(self, message_ids: set[str]) -> set[str]:
+        """What they asked her to keep in these messages, whatever became of it."""
+        with session_scope(self._sf) as s:
+            gone = [r for r in s.query(m.ToolRecordRow).filter_by(user_id=self._uid)
+                    if message_ids & set(r.source_message_ids or [])]
+            ids = {r.record_id for r in gone}
+            for row in gone:
+                s.delete(row)
+            return ids
 
     def due(self, now: datetime) -> list[ToolRecord]:
         """Reminders whose time has come and that Nova has not said yet."""

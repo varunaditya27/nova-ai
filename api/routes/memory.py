@@ -50,8 +50,7 @@ def everything_remembered(state=Depends(get_state)):
     uid = state.default_user_id
     memories = sorted(state.memories.candidate_memories(uid), reverse=True,
                       key=lambda m: m.created_at.isoformat() if m.created_at else "")
-    return MemoryAuditOut(episodic=[memory_out(m) for m in memories],
-                          semantic=[fact_out(f) for f in state.memories.active_semantic(uid)])
+    return MemoryAuditOut(episodic=[memory_out(m) for m in memories])
 
 
 @router.get("/integrity", response_model=IntegrityOut)

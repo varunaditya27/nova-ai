@@ -125,6 +125,19 @@ def test_take_it_all_away_bring_it_back_or_have_none_of_it(say, nova, client):
     assert client.get("/memory/integrity").json()["status"] == "INTACT", "a new life is not tampering"
 
 
+def test_a_locked_copy_opens_only_with_its_passphrase(say, client):
+    say("I'm Asha and I live in Pune", notes={"name": "Asha", "facts": ["Lives in Pune"]})
+    assert client.post("/export", json={"passphrase": "short"}).status_code == 422
+    locked = client.post("/export", json={"passphrase": "rain on a tin roof"})
+    assert "attachment" in locked.headers["content-disposition"] and "Pune" not in locked.text
+    client.post("/wipe", json={"confirm": "forget everything"})
+    copy = {"file": ("e.json", locked.content)}
+    assert client.post("/import", files=copy).status_code == 423
+    assert client.post("/import", files=copy, data={"passphrase": "rain on a tin rooft"}).status_code == 423
+    assert client.post("/import", files=copy, data={"passphrase": "rain on a tin roof"}).status_code == 200
+    assert client.get("/knowledge").json()["name"] == "Asha"
+
+
 def test_nothing_the_user_does_looks_like_tampering(say, nova, client):
     say(f"I {SECRET}", notes=NOTES, reply="Oh no.")
     say("Rohan has my bike", minutes=5, notes={"people": [{"name": "Rohan", "relationship": "friend", "note": "Has the bike"}],

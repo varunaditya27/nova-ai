@@ -16,7 +16,6 @@ class EpisodicMemory(UserScopedMixin, Base):
     memory_id: Mapped[str] = mapped_column(String(36), unique=True, index=True)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
-    vector_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # Chroma link (later)
     payload: Mapped[dict] = mapped_column(_JSONB)
 
 

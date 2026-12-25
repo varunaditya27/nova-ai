@@ -66,13 +66,59 @@ function Reword({ memory, onDone }: { memory: MemoryOut; onDone: () => void }) {
   );
 }
 
+/** Something that only matters for a while: a gate code, a surprise that will be out by June. */
+function ForgetLater({ id, onDone }: { id: string; onDone: () => void }) {
+  const [day, setDay] = useState("");
+  const correct = useCorrectMemory();
+  const { toast } = useToast();
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        correct.mutate(
+          { id, correction: { correction_type: "expire", expiry_date: day } },
+          {
+            onSuccess: () => {
+              toast(`I’ll forget it on ${longDate(day)}.`);
+              onDone();
+            },
+            onError: () => toast("That didn’t stick.", "Nothing was changed. Please try again."),
+          },
+        );
+      }}
+    >
+      <label htmlFor="later" className="text-ink-soft">
+        The day I should forget it
+      </label>
+      <input
+        id="later"
+        type="date"
+        required
+        autoFocus
+        value={day}
+        onChange={(e) => setDay(e.target.value)}
+        className={FIELD}
+      />
+      <div className="flex gap-3">
+        <Button type="submit" disabled={!day || correct.isPending}>
+          Forget it then
+        </Button>
+        <Button type="button" variant="quiet" onClick={onDone}>
+          Never mind
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /** One memory in full: read it, put it right, keep it for good, or make Nova forget it. */
 export function MemorySheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   const q = useMemoryDetail(id);
   const forget = useDeleteMemory();
   const correct = useCorrectMemory();
   const { toast } = useToast();
-  const [doing, setDoing] = useState<null | "reword" | "forget">(null);
+  const [doing, setDoing] = useState<null | "reword" | "later" | "forget">(null);
   const [receipt, setReceipt] = useState<string | null>(null);
 
   const close = () => {
@@ -104,6 +150,7 @@ export function MemorySheet({ id, onClose }: { id: string | null; onClose: () =>
           )}
           <p className="text-ink-soft">
             From {longDate(m.created_at)} ({relativeTime(m.created_at)}). {standing(m)}
+            {m.forget_on && ` I’ll forget it on ${longDate(m.forget_on)}, as you asked.`}
           </p>
           {m.topic_tags.length > 0 && (
             <p className="text-ink-soft">
@@ -121,11 +168,20 @@ export function MemorySheet({ id, onClose }: { id: string | null; onClose: () =>
                   Keep this for good
                 </Button>
               )}
+              {m.importance >= 0.7 && (
+                <Button variant="quiet" onClick={() => keep("downgrade", "Noted. I’ll let it fade.")}>
+                  It’s not a big deal
+                </Button>
+              )}
+              <Button variant="quiet" onClick={() => setDoing("later")}>
+                Forget this later
+              </Button>
               <Button variant="quiet" onClick={() => setDoing("forget")}>
                 Forget this
               </Button>
             </div>
           )}
+          {doing === "later" && <ForgetLater id={m.memory_id} onDone={() => setDoing(null)} />}
           {doing === "forget" && (
             <ForgetConfirm
               what="this memory"

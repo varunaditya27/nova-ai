@@ -15,7 +15,7 @@ import {
   plainEvent,
   whoTheyAre,
 } from "@/lib/people";
-import { humanDay } from "@/lib/time";
+import { humanDay, relativeTime } from "@/lib/time";
 
 /** One person: how things stand, what has happened between you, and what Nova has noticed. */
 export default function Person() {
@@ -72,8 +72,9 @@ export default function Person() {
             ? "I see them as someone who supports you. "
             : ""}
           {p.active_conflict
-            ? "There’s something unresolved between you two right now."
+            ? "There’s something unresolved between you two right now. "
             : ""}
+          {p.first_mentioned ? `I first heard of them ${relativeTime(p.first_mentioned)}.` : ""}
         </p>
       </div>
 

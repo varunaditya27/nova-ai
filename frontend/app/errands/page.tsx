@@ -12,7 +12,8 @@ import {
   useToolHistory,
 } from "@/lib/hooks/useTools";
 import { useToast } from "@/lib/hooks/useToast";
-import { operationPhrase, outcomeWords, toolName } from "@/lib/errands";
+import { relativeTime } from "@/lib/time";
+import { operationPhrase, toolName } from "@/lib/errands";
 
 /** Errands: the reminders and notes Nova keeps for you, and what she has done with them. */
 export default function Errands() {
@@ -21,7 +22,7 @@ export default function Errands() {
   const { undo } = useToolActions();
   const { toast } = useToast();
   const waiting = pending.data ?? [];
-  const done = [...(history.data ?? [])].reverse();
+  const done = history.data ?? [];
 
   return (
     <Page
@@ -71,20 +72,20 @@ export default function Errands() {
         ) : (
           <ul className="flex max-w-3xl flex-col gap-7">
             {done.map((a) => {
-              const worked = a.outcome === "success" || a.outcome === "ok";
               return (
                 <li key={a.action_id} className="rule-top grid gap-1 pt-5">
                   <p className="text-[length:var(--text-small)] text-ink-soft">
                     {toolName(a.tool_name)} · {operationPhrase(a.operation)}
+                    {a.done_at ? `, ${relativeTime(a.done_at)}` : ""}
                   </p>
                   <p className="read">
-                    {a.result_summary || "No details were kept."}
+                    {a.result_summary}
                   </p>
                   <div className="flex items-center gap-4">
-                    <span className="text-[length:var(--text-small)]">
-                      {outcomeWords(a.outcome, a.undone)}
-                    </span>
-                    {worked && !a.undone && (
+                    {a.undone && (
+                      <span className="text-[length:var(--text-small)] text-mute">Undone</span>
+                    )}
+                    {!a.undone && (
                       <Button
                         variant="text"
                         className="min-h-9"

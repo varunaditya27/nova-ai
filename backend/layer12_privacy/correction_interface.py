@@ -1,4 +1,4 @@
-"""SC-3 — Memory Correction (architecture doc §5.5).
+"""SC-3 — Memory Correction.
 
 Corrections are taken seriously and accepted without debate. Pure: changes the memory it is given; the
 caller saves it (and re-indexes it when its words changed)."""
@@ -7,12 +7,19 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
+from enum import Enum
 from typing import Optional
 
 from backend.layer2_memory.schemas import EpisodicMemory
-from backend.layer12_privacy.schemas import MemoryCorrectionType
 
 _DOWNGRADED = 0.2
+
+
+class MemoryCorrectionType(str, Enum):
+    EDIT = "edit"
+    DOWNGRADE = "downgrade"
+    ANCHOR = "anchor"
+    EXPIRE = "expire"
 
 
 class CorrectionError(ValueError):
@@ -38,7 +45,5 @@ def apply_correction(memory: EpisodicMemory, kind: str, *,
         if expiry_date is None:
             raise CorrectionError("choose the day it should be forgotten")
         memory.auto_expiry_date = expiry_date
-    elif kind == MemoryCorrectionType.CONFIRM.value:
-        memory.is_user_confirmed = True
     else:
         raise CorrectionError(f"unknown correction: {kind}")

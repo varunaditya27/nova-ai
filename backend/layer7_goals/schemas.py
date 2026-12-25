@@ -10,14 +10,12 @@ from uuid import uuid4
 
 
 class GoalStatus(str, Enum):
-    TENTATIVE = "tentative"
     ACTIVE = "active"
     ON_TRACK = "on_track"
     AT_RISK = "at_risk"
     PAUSED = "paused"
     ABANDONED = "abandoned"
     COMPLETED = "completed"
-    ARCHIVED = "archived"
 
 
 OPEN = (GoalStatus.ACTIVE.value, GoalStatus.ON_TRACK.value, GoalStatus.AT_RISK.value)
@@ -84,7 +82,7 @@ class Goal:
     source_message_id: str = ""
     created_at: Optional[datetime] = None
     last_mentioned_at: Optional[datetime] = None
-    status: str = GoalStatus.TENTATIVE.value
+    status: str = GoalStatus.ACTIVE.value
     status_changed_at: Optional[datetime] = None
     deadline: Optional[datetime] = None
     deadline_description: Optional[str] = None       # "by June", in their words

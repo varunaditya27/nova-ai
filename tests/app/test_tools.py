@@ -33,7 +33,7 @@ def test_a_reminder_missed_while_off_says_so(say, nova, client, monkeypatch):
 
 
 def test_she_asks_when_and_takes_the_answer(say, client):
-    assert say("remind me to call my mom").response_text == "Sure. When should I remind you about call your mom?"
+    assert say("remind me to call my mom").response_text == "Sure. When should I remind you to call your mom?"
     assert "tomorrow at 9:00 am" in say("tomorrow morning at 9", minutes=1).response_text
     assert len(client.get("/tools/records/reminders").json()) == 1
 
@@ -85,3 +85,28 @@ def test_the_page_can_add_tick_off_and_delete(client):
     assert reminder["due_at"].startswith("2027-01-04T04:30")
     assert client.post(f"/tools/records/reminders/{reminder['record_id']}/complete").json()["ok"]
     assert client.get("/tools/records/reminders").json() == []
+
+
+def test_what_she_was_asked_to_note_is_part_of_what_she_remembers(say, model):
+    say("take a note: the wifi password at the hostel is mangotree42")
+    say("the bus was late today", days=1, session="s2")
+    assert "mangotree42" not in model.last_brief
+    say("what was the wifi password at the hostel", days=2, session="s3")
+    assert "What you are keeping for them" in model.last_brief and "mangotree42" in model.last_brief
+
+
+def test_forgetting_the_message_forgets_the_reminder_it_set(say, client, nova):
+    say("remind me to call the clinic")
+    first = client.get("/messages").json()[1]["message_id"]
+    say("tomorrow at 9 am", minutes=1)
+    assert len(client.get("/tools/records/reminders").json()) == 1
+    assert client.delete(f"/messages/{first}").status_code == 200
+    assert client.get("/tools/records/reminders").json() == [] and client.get("/tools/history").json() == []
+
+
+def test_she_never_lists_looking_as_doing(say, client):
+    say("take a note: buy milk")
+    say("show my notes", minutes=1)
+    say("delete the note about bread", minutes=2)
+    [done] = client.get("/tools/history").json()
+    assert done["result_summary"] == "Added a note: buy milk" and done["done_at"].endswith("+00:00")

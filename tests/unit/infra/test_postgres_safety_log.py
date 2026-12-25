@@ -15,11 +15,10 @@ def _log():
 
 def test_record_and_recent_most_recent_first():
     log = _log()
-    log.record(CrisisSignal(user_id="u1", tier=CrisisTier.TIER_3.value, confidence=0.3))
-    log.record(CrisisSignal(user_id="u1", tier=CrisisTier.TIER_2.value, confidence=0.6))
+    log.record(CrisisSignal(user_id="u1", tier=CrisisTier.TIER_3.value))
+    log.record(CrisisSignal(user_id="u1", tier=CrisisTier.TIER_2.value))
     recent = log.recent("u1")
     assert [s.tier for s in recent] == [CrisisTier.TIER_2.value, CrisisTier.TIER_3.value]
-    assert recent[0].confidence == 0.6
 
 
 def test_recent_is_user_scoped():

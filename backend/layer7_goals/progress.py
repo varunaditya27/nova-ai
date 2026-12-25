@@ -48,7 +48,7 @@ _DID_IT = re.compile(
 )
 _STEP, _HABIT_STEP = {_Kind.PROGRESS_POSITIVE: 0.08, _Kind.PROGRESS_NEGATIVE: -0.05}, 0.03
 _NOTES_KEPT = 4  # of each kind; the newest say how it is now
-_FORGOTTEN, _QUIET, _GONE = timedelta(days=30), timedelta(days=14), timedelta(days=30)
+_QUIET, _GONE = timedelta(days=14), timedelta(days=30)
 
 
 def signal(message: str) -> Optional[GoalEventType]:
@@ -143,9 +143,7 @@ def let_rest(goals: Iterable[Goal], now: datetime) -> list[Goal]:
         if goal.last_mentioned_at is None:
             continue
         quiet, before = now - goal.last_mentioned_at, goal.status
-        if goal.status == GoalStatus.TENTATIVE.value and quiet >= _FORGOTTEN:
-            _status(goal, GoalStatus.ARCHIVED, now)
-        elif goal.status == GoalStatus.AT_RISK.value and quiet >= _GONE:
+        if goal.status == GoalStatus.AT_RISK.value and quiet >= _GONE:
             _status(goal, GoalStatus.PAUSED, now)
         elif goal.status in OPEN[:2] and quiet >= _QUIET:
             _status(goal, GoalStatus.AT_RISK, now)

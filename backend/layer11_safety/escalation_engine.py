@@ -1,7 +1,6 @@
-"""SC-3 — Escalation Protocol (architecture doc §5).
+"""SC-3 — the reply when SC-2 reports Tier 1 or Tier 2.
 
-Writes the reply when SC-2 reports Tier 1 or Tier 2. The first reply of a crisis is fully static:
-it is instant, it cannot hallucinate, and it always carries real helplines from the regional
+The first reply of a crisis is fully static: it is instant, it cannot hallucinate, and it always carries real helplines from the regional
 registry. Later replies in the same crisis would be cruel if they repeated a script, so the model
 writes them from what the person actually said, inside hard limits (``_acceptable``); anything
 outside the limits falls back to static text. Numbers only ever come from the registry.
@@ -11,12 +10,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from typing import Optional
 
-from backend.layer11_safety.schemas import CrisisKind, CrisisResponse, CrisisTier
+from backend.layer11_safety.schemas import CrisisKind, CrisisTier
 
-# Regional crisis resources (architecture doc §10). Single source of truth for contact details;
-# frontend/lib/care.ts mirrors the default region. India checked 2026-12-25. The lines listed first
+# The single source of truth for contact details; frontend/lib/care.ts mirrors India's.
+# India checked 2026-12-25. The lines listed first
 # are free and answer day and night.
 CRISIS_RESOURCES = {
     "india": {
@@ -82,11 +80,6 @@ _NEVER_SAY = re.compile(
 _MAX_WORDS = 100
 
 
-def get_resources_for_region(region: str) -> dict:
-    """The resource set for a region, falling back to the international directory (§10)."""
-    return CRISIS_RESOURCES.get((region or "").lower(), CRISIS_RESOURCES["international_fallback"])
-
-
 def _resource_sentence(resources: dict, short: bool, kind: str = CrisisKind.SELF.value) -> str:
     named = [f"{name} ({info['phone']})" for name, info in list(resources.items())[:2]]
     if short:
@@ -102,40 +95,20 @@ def _acceptable(text) -> bool:
             and _NEVER_SAY.search(text) is None)
 
 
-def generate_crisis_response(
-    tier: str,
-    region: str = "india",
-    message: str = "",
-    recent: str = "",
-    follow_up: bool = False,
-    llm_fn: Optional[Callable[[str, str], str]] = None,
-    kind: str = CrisisKind.SELF.value,
-) -> CrisisResponse:
-    """The Tier 1 / Tier 2 reply (architecture doc §5.3-§5.4). ``follow_up``: a crisis reply was
-    already given in this conversation. ``llm_fn(system, prompt)`` is only used for follow-ups."""
-    if tier not in _FIRST:
-        return CrisisResponse(tier=tier, text="")
-    resources = get_resources_for_region(region)
-    first = _FIRST[tier]
+def crisis_reply(tier: str, kind: str, region: str, *, message: str = "", recent: str = "", follow_up: bool = False,
+                 llm_fn: Callable[[str, str], str]) -> str:
+    """``follow_up``: a crisis reply was already given in this conversation. ``llm_fn(system, prompt)`` writes only those."""
+    region = (region or "").lower()
+    first, resources = _FIRST[tier], CRISIS_RESOURCES.get(region, CRISIS_RESOURCES["international_fallback"])
     if kind == CrisisKind.HURT_BY_OTHERS.value:
-        first, resources = _HURT_BY_OTHERS, ABUSE_RESOURCES.get((region or "").lower(), resources)
+        first, resources = _HURT_BY_OTHERS, ABUSE_RESOURCES.get(region, resources)
     elif kind == CrisisKind.HURTING_OTHERS.value:
         first = _HURTING_OTHERS
-
     if not follow_up:
         text = first.format(resources=_resource_sentence(resources, short=False, kind=kind))
-        text = text.replace("call 112", f"call {_EMERGENCY.get(region, 'your local emergency number')}")
-        return CrisisResponse(tier=tier, text=text, resources_offered=list(resources))
-
-    reply = None
-    if llm_fn is not None:
-        try:
-            reply = llm_fn(_FOLLOW_UP_SYSTEM, f"{recent}\n\nThey just said: {message}\n\nYour reply:")
-        except Exception:
-            reply = None
-    used_fallback = not _acceptable(reply)
-    text = _NEXT_FALLBACK if used_fallback else reply.strip()
-    return CrisisResponse(
-        tier=tier, text=f"{text} {_resource_sentence(resources, short=True)}",
-        resources_offered=list(resources),
-        used_fallback=used_fallback)
+        return text.replace("call 112", f"call {_EMERGENCY.get(region, 'your local emergency number')}")
+    try:
+        reply = llm_fn(_FOLLOW_UP_SYSTEM, f"{recent}\n\nThey just said: {message}\n\nYour reply:")
+    except Exception:
+        reply = None
+    return f"{reply.strip() if _acceptable(reply) else _NEXT_FALLBACK} {_resource_sentence(resources, short=True)}"

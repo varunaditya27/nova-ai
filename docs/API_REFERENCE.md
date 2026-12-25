@@ -126,7 +126,6 @@ with the reply she already wrote, not a second one.
 | Endpoint | Does | Query | Sends | Returns |
 |---|---|---|---|---|
 | `GET /relationship` | How well they know each other, and how the user likes to talk. |  |  | [RelationshipOut](#relationshipout) |
-| `GET /onboarding` | Whether they are still new to each other. |  |  | [OnboardingOut](#onboardingout) |
 | `GET /sessions` | The sittings, newest first, with Nova's note of each. | `limit` |  | list of [SessionOut](#sessionout) |
 | `PUT /sessions/{session_key}/note` | Put a note right. |  | [SittingNoteIn](#sittingnotein) | [SessionOut](#sessionout) |
 
@@ -135,7 +134,8 @@ with the reply she already wrote, not a second one.
 | Endpoint | Does | Query | Sends | Returns |
 |---|---|---|---|---|
 | `GET /export` | Everything, as one JSON file. |  |  |  |
-| `POST /import` | Bring an export back, into an empty Nova only. |  | a file, as `file` | [ImportOut](#importout) |
+| `POST /export` | The same file, locked with a passphrase of at least eight characters. |  | [PassphraseIn](#passphrasein) |  |
+| `POST /import` | Bring an export back, into an empty Nova only. A locked one needs its `passphrase`; without the right one it answers 423. |  | a file, as `file` | [ImportOut](#importout) |
 | `POST /wipe` | Erase everything. `confirm` must be `forget everything`. |  | [WipeIn](#wipein) |  |
 
 ## Voice
@@ -155,9 +155,6 @@ with the reply she already wrote, not a second one.
 
 | Endpoint | Does | Query | Sends | Returns |
 |---|---|---|---|---|
-| `POST /sync/push` | Store an encrypted delta. |  | [SyncDeltaIn](#syncdeltain) | [SyncPushOut](#syncpushout) |
-| `GET /sync/pull` | Deltas from other devices. | `device_id`, `after` |  | [SyncPullOut](#syncpullout) |
-| `GET /sync/status` | What the relay holds. |  |  | [SyncStatusOut](#syncstatusout) |
 
 ## Machinery
 
@@ -171,6 +168,14 @@ with the reply she already wrote, not a second one.
 ## Schemas
 
 Fields marked * must be sent.
+
+### BeliefOut
+
+| Field | Type |
+|---|---|
+| `statement` | string |
+| `used_to_think` | string or null |
+| `changed_at` | string or null |
 
 ### BookmarkIn
 
@@ -197,6 +202,8 @@ Fields marked * must be sent.
 | `is_current` | boolean |
 | `narrative` | string |
 | `growth` | list of string |
+| `theme` | string |
+| `moments` | list of [MomentOut](#momentout) |
 
 ### ChatRequest
 
@@ -206,12 +213,7 @@ Fields marked * must be sent.
 | `session_id` | string or null |
 | `client_message_id` | string or null |
 | `user_typing_started_at` | date-time or null |
-| `deletion_occurred` | boolean |
-| `deletion_count` | integer |
 | `peak_draft_length_chars` | integer |
-| `final_draft_length_chars` | integer |
-| `is_burst` | boolean |
-| `burst_count` | integer |
 
 ### ChatResponse
 
@@ -221,10 +223,16 @@ Fields marked * must be sent.
 | `message_id` | string or null |
 | `conversation_mode` | string |
 | `crisis_active` | boolean |
-| `crisis_tier` | string or null |
 | `tool_invoked` | boolean |
 | `echoes` | list of [EchoOut](#echoout) |
 | `session_id` | string |
+
+### EarlierOut
+
+| Field | Type |
+|---|---|
+| `statement` | string |
+| `until` | string |
 
 ### EchoOut
 
@@ -234,6 +242,14 @@ Fields marked * must be sent.
 | `summary` | string |
 | `when` | string or null |
 | `created_at` | string or null |
+
+### EndedOut
+
+| Field | Type |
+|---|---|
+| `statement` | string |
+| `until` | string |
+| `memory_id` | string |
 
 ### FactIn
 
@@ -267,6 +283,10 @@ Fields marked * must be sent.
 | `deadline_description` | string or null |
 | `milestones` | list of [MilestoneOut](#milestoneout) |
 | `habits` | list of [HabitOut](#habitout) |
+| `why` | list of string |
+| `in_the_way` | list of string |
+| `helps` | list of string |
+| `measure` | string or null |
 
 ### GoalUpdate
 
@@ -281,6 +301,7 @@ Fields marked * must be sent.
 |---|---|
 | `title` | string |
 | `frequency` | string |
+| `times` | integer |
 | `current_streak` | integer |
 | `best_streak` | integer |
 | `total_check_ins` | integer |
@@ -293,8 +314,6 @@ Fields marked * must be sent.
 | `current_chapter` | string or null |
 | `relationship_stage` | string |
 | `last_interaction_at` | string or null |
-| `weather` | string |
-| `active_goals` | integer |
 | `top_proactive` | string or null |
 | `cold_start_active` | boolean |
 | `message_count` | integer |
@@ -340,7 +359,9 @@ Fields marked * must be sent.
 | `ongoing` | list of [SituationOut](#situationout) |
 | `helps` | list of string |
 | `upsets` | list of [SensitivityOut](#sensitivityout) |
-| `nova_believes` | list of string |
+| `noticed` | list of string |
+| `used_to_be` | list of [EndedOut](#endedout) |
+| `nova_believes` | list of [BeliefOut](#beliefout) |
 
 ### LongitudinalSummaryOut
 
@@ -352,6 +373,10 @@ Fields marked * must be sent.
 | `session_count` | integer |
 | `dominant_theme` | string |
 | `week_narrative` | string |
+| `standout` | string |
+| `new_topics` | list of string |
+| `goals_moved` | list of string |
+| `compared` | string |
 
 ### LookBackOut
 
@@ -369,7 +394,6 @@ Fields marked * must be sent.
 | Field | Type |
 |---|---|
 | `episodic` | list of [MemoryOut](#memoryout) |
-| `semantic` | list of [SemanticOut](#semanticout) |
 
 ### MemoryCorrectionIn
 
@@ -427,6 +451,14 @@ Fields marked * must be sent.
 | `title` | string |
 | `target_date` | string or null |
 | `status` | string |
+| `reached_at` | string or null |
+
+### MomentOut
+
+| Field | Type |
+|---|---|
+| `date` | string |
+| `title` | string |
 
 ### MuseumEntryOut
 
@@ -448,12 +480,11 @@ Fields marked * must be sent.
 |---|---|
 | `name`* | string |
 
-### OnboardingOut
+### PassphraseIn
 
 | Field | Type |
 |---|---|
-| `cold_start_active` | boolean |
-| `session_index` | integer |
+| `passphrase`* | string |
 
 ### PersonDetailOut
 
@@ -470,6 +501,7 @@ Fields marked * must be sent.
 | `is_support_source` | boolean |
 | `active_conflict` | boolean |
 | `mention_count` | integer |
+| `first_mentioned` | string or null |
 | `last_mentioned` | string or null |
 | `recent_events` | list of [SocialEventOut](#socialeventout) |
 | `active_patterns` | list of [SocialPatternOut](#socialpatternout) |
@@ -497,18 +529,15 @@ Fields marked * must be sent.
 | `is_support_source` | boolean |
 | `active_conflict` | boolean |
 | `mention_count` | integer |
+| `first_mentioned` | string or null |
 | `last_mentioned` | string or null |
 
 ### ProactiveItemOut
 
 | Field | Type |
 |---|---|
-| `item_id` | string |
-| `item_type` | string |
-| `status` | string |
 | `message` | string |
 | `message_id` | string |
-| `sent_at` | string or null |
 
 ### ReadyOut
 
@@ -541,7 +570,7 @@ Fields marked * must be sent.
 | `total_sessions` | integer |
 | `total_messages_exchanged` | integer |
 | `tie_strength` | number |
-| `trust_score` | number |
+| `vulnerability_moments` | integer |
 | `formality_preference` | number |
 | `response_length_preference` | number |
 | `question_tolerance` | number |
@@ -552,9 +581,8 @@ Fields marked * must be sent.
 | Field | Type |
 |---|---|
 | `tier` | string |
-| `confidence` | number |
+| `kind` | string |
 | `detected_at` | string or null |
-| `signal_types` | list of any |
 
 ### SemanticOut
 
@@ -565,6 +593,7 @@ Fields marked * must be sent.
 | `confidence` | number |
 | `learned_at` | string or null |
 | `times_confirmed` | integer |
+| `earlier` | list of [EarlierOut](#earlierout) |
 
 ### SensitivityOut
 
@@ -579,7 +608,6 @@ Fields marked * must be sent.
 |---|---|
 | `session_key` | string |
 | `turn_count` | integer |
-| `began_at` | string or null |
 | `ended_at` | string or null |
 | `note` | string |
 | `first_message_id` | string or null |
@@ -621,7 +649,6 @@ Fields marked * must be sent.
 | `event_id` | string |
 | `event_type` | string |
 | `summary` | string |
-| `event_valence` | number |
 | `event_timestamp` | string or null |
 | `is_resolved` | boolean |
 
@@ -630,53 +657,9 @@ Fields marked * must be sent.
 | Field | Type |
 |---|---|
 | `pattern_id` | string |
-| `pattern_type` | string |
 | `plain_language_description` | string |
 | `pattern_confidence` | number |
 | `is_active` | boolean |
-
-### SyncDeltaIn
-
-| Field | Type |
-|---|---|
-| `delta_id`* | string |
-| `source_device`* | string |
-| `seq` | integer |
-| `encrypted_payload`* | string |
-| `size_bytes` | integer or null |
-
-### SyncDeltaOut
-
-| Field | Type |
-|---|---|
-| `cursor` | integer |
-| `delta_id` | string |
-| `source_device` | string |
-| `seq` | integer |
-| `encrypted_payload` | string |
-| `size_bytes` | integer |
-
-### SyncPullOut
-
-| Field | Type |
-|---|---|
-| `deltas` | list of [SyncDeltaOut](#syncdeltaout) |
-| `cursor` | integer |
-
-### SyncPushOut
-
-| Field | Type |
-|---|---|
-| `stored` | boolean |
-| `delta_id` | string |
-
-### SyncStatusOut
-
-| Field | Type |
-|---|---|
-| `total_deltas` | integer |
-| `by_device` | object |
-| `latest_cursor` | integer |
 
 ### ToolActionOut
 
@@ -685,9 +668,8 @@ Fields marked * must be sent.
 | `action_id` | string |
 | `tool_name` | string |
 | `operation` | string |
-| `action_type` | string |
-| `outcome` | string |
 | `result_summary` | string |
+| `done_at` | string or null |
 | `undone` | boolean |
 
 ### ToolConfirmationOut
@@ -696,10 +678,7 @@ Fields marked * must be sent.
 |---|---|
 | `request_id` | string |
 | `tool_name` | string |
-| `action_type` | string |
-| `action_description` | string |
-| `tier` | string |
-| `reversible` | boolean |
+| `operation` | string |
 
 ### ToolRecordIn
 
@@ -722,11 +701,7 @@ Fields marked * must be sent.
 | Field | Type |
 |---|---|
 | `ok` | boolean |
-| `tool_name` | string |
-| `operation` | string |
-| `outcome` | string |
 | `result_summary` | string |
-| `error_message` | string or null |
 
 ### TranscribeOut
 

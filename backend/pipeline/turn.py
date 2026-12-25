@@ -28,6 +28,7 @@ class TurnContext:
     noticed: str = ""                                        # what is unusual about when or how it came, in words
     answers_outreach: bool = False                           # Nova wrote last, unprompted
     recalled_memories: list = field(default_factory=list)    # ScoredMemory, for the brief and echoes
+    kept: list = field(default_factory=list)                 # notes and reminders this comes round to, in words
     looking_back: list = field(default_factory=list)         # lines answering "how was my October?", "what did I say"
     emotion_intent: Any = None
     conversation_mode: str = "casual"
@@ -41,10 +42,6 @@ class TurnContext:
     user_message_id: Optional[str] = None
     nova_message_id: Optional[str] = None
     layers_run: list = field(default_factory=list)
-
-    @property
-    def crisis_tier(self) -> Optional[str]:
-        return getattr(self.crisis_assessment, "tier", None) if self.crisis_active else None
 
 
 @dataclass

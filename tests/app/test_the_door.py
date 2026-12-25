@@ -32,7 +32,7 @@ def test_the_client_cannot_choose_its_session(nova, say):
 def test_reading_pages_that_have_nothing_yet(client):
     for path in ("/home", "/calendar", "/museum", "/people", "/goals", "/bookmarks", "/milestones", "/knowledge",
                  "/memory/audit", "/longitudinal/chapters", "/longitudinal/lookbacks", "/longitudinal/summaries",
-                 "/proactive", "/relationship", "/onboarding", "/sessions", "/safety/events", "/tools/history",
+                 "/proactive", "/relationship", "/sessions", "/safety/events", "/tools/history",
                  "/tools/pending", "/settings", "/health", "/admin/jobs"):
         assert client.get(path).status_code == 200, path
 

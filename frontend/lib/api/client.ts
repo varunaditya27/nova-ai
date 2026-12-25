@@ -25,7 +25,6 @@ import {
   type MemoryOut,
   type MessageOut,
   type MuseumOut,
-  type OnboardingOut,
   type PersonDetailOut,
   type PersonOut,
   type Ready,
@@ -33,7 +32,6 @@ import {
   type RelationshipOut,
   type SafetyEvent,
   type SessionOut,
-  type SyncStatus,
   type ToolAction,
   type ToolConfirmation,
   type ToolResult,
@@ -268,11 +266,20 @@ export function changeSettings(change: { outreach_enabled?: boolean; quiet_days?
 /** A plain link target: the browser downloads the whole of Nova's memory as one file. */
 export const EXPORT_URL = `${BASE}/export`;
 
-export function importNova(file: File): Promise<{ restored: Record<string, number> }> {
+/** The same copy, readable only with the passphrase. */
+export async function exportLocked(passphrase: string): Promise<Blob> {
+  const answer = await fetch(`${BASE}/export`, jsonPost({ passphrase }));
+  if (!answer.ok) throw new ApiError(answer.status, "the copy could not be made");
+  return answer.blob();
+}
+
+export function importNova(file: File, passphrase = ""): Promise<{ restored: Record<string, number> }> {
   const form = new FormData();
   form.append("file", file);
+  if (passphrase) form.append("passphrase", passphrase);
   return requestJson("/import", { method: "POST", body: form });
 }
+
 export function wipeNova(confirm: string): Promise<void> {
   return requestJson<void>("/wipe", jsonPost({ confirm }));
 }
@@ -299,18 +306,10 @@ export function getJobs(): Promise<JobStatus[]> {
   return requestJson<JobStatus[]>("/admin/jobs");
 }
 
-export function getSyncStatus(): Promise<SyncStatus> {
-  return requestJson<SyncStatus>("/sync/status");
-}
-
 export function runJob(name: string): Promise<JobRunOut> {
   return requestJson<JobRunOut>(`/admin/jobs/${encodeURIComponent(name)}`, {
     method: "POST",
   });
-}
-
-export function getOnboarding(): Promise<OnboardingOut> {
-  return requestJson<OnboardingOut>("/onboarding");
 }
 
 export function putSittingNote(key: string, note: string): Promise<SessionOut> {

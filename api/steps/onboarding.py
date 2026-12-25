@@ -6,10 +6,10 @@ from dataclasses import dataclass
 from typing import Optional
 
 from backend.layer2_memory.keeper import introduces_themself
+from backend.layer7_goals import OPEN, GoalStatus
 from backend.layer13_onboarding import has_settled_in, next_question
 
 _TENDER_VALENCE = -0.2
-_LIVE_GOALS = ("proposed", "active", "paused")
 _WHAT_THEY_DO = re.compile(r"\b(stud(y|ies|ent)|college|university|school|works?|job|engineer|teach\w*|business)\b", re.I)
 
 
@@ -26,7 +26,7 @@ def _known(app, ctx) -> set[str]:
         known.add("name")
     if _WHAT_THEY_DO.search(facts):
         known.add("life")
-    if app.goals.load_by_status(_LIVE_GOALS):
+    if app.goals.load_by_status([*OPEN, GoalStatus.PAUSED.value]):
         known.add("goal")
     return known
 

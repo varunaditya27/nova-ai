@@ -14,7 +14,7 @@ from backend.layer7_goals import OPEN, Goal, GoalStatus, NoteKind, reach_milesto
 router = APIRouter(prefix="/goals", tags=["goals"])
 
 _STATUSES = {s.value for s in GoalStatus}
-_LISTED = [GoalStatus.TENTATIVE.value, *OPEN]
+_LISTS = {"": OPEN, "set_aside": (GoalStatus.PAUSED.value, GoalStatus.ABANDONED.value)}
 
 
 def _out(g) -> GoalOut:
@@ -62,8 +62,9 @@ def _found(state, goal_id: str) -> Goal:
 
 
 @router.get("", response_model=list[GoalOut])
-def list_goals(status: str | None = None, state=Depends(get_state)):
-    return [_out(g) for g in state.goals.load_by_status([status] if status else _LISTED)]
+def list_goals(status: str = "", state=Depends(get_state)):
+    """``status``: one status, ``set_aside`` for what they or time let go of, or nothing for what is under way."""
+    return [_out(g) for g in state.goals.load_by_status(_LISTS.get(status, (status,)))]
 
 
 @router.get("/{goal_id}", response_model=GoalOut)

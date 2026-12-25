@@ -34,11 +34,11 @@ class MessageSignals:
             r = q.order_by(m.ConversationMessage.id.desc()).first()
             return r.created_at if r is not None else None
 
-    def said_since(self, since: datetime) -> list[str]:
-        """What the user wrote since then, oldest first."""
+    def said_between(self, start: datetime, end: datetime) -> list[str]:
+        """What the user wrote, oldest first."""
         with session_scope(self._sf) as s:
             rows = (s.query(m.ConversationMessage.content).filter_by(user_id=self._uid, role="user")
-                    .filter(m.ConversationMessage.created_at >= since)
+                    .filter(m.ConversationMessage.created_at >= start, m.ConversationMessage.created_at < end)
                     .order_by(m.ConversationMessage.id).all())
             return [content for (content,) in rows]
 

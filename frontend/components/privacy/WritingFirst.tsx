@@ -10,6 +10,9 @@ import { longDate } from "@/lib/time";
 
 const never = () => () => undefined;
 
+/** "Asia/Kolkata" is where; "Kolkata time" is what anyone would say. */
+const place = (zone: string) => `${(zone.split("/").pop() ?? zone).replace(/_/g, " ")} time`;
+
 /** Whether Nova may write to you without being asked, and how it reaches you. */
 export function WritingFirst() {
   const qc = useQueryClient();
@@ -40,6 +43,7 @@ export function WritingFirst() {
         Now and then I’ll ask how something went, or check in after a hard
         stretch. Never at night, never more than one a day, and less often if
         you don’t answer. Reminders you set always come.
+        {q.data && ` My clock is set to ${place(q.data.timezone)}.`}
       </p>
       {q.isLoading ? (
         <Skeleton lines={2} />

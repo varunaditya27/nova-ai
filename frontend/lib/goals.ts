@@ -2,7 +2,6 @@ const STATUS: Record<string, string> = {
   active: "In progress",
   on_track: "On track",
   at_risk: "Slipping — could use some attention",
-  tentative: "Still taking shape",
   completed: "Done",
   abandoned: "Set aside",
   paused: "Paused",
@@ -17,11 +16,13 @@ export const isFinished = (status: string) => status === "completed";
 const EVERY: Record<string, string> = {
   daily: "every day",
   weekly: "every week",
-  weekdays: "on weekdays",
-  custom: "on your own schedule",
 };
 
-export function habitCadence(frequency: string): string {
+const TIMES = ["", "", "twice", "three times", "four times", "five times", "six times"];
+
+/** "every week", "three times a week". */
+export function habitCadence(frequency: string, times = 1): string {
+  if (times > 1) return `${TIMES[times] ?? `${times} times`} a ${frequency === "daily" ? "day" : "week"}`;
   return EVERY[frequency] ?? frequency.replace(/_/g, " ");
 }
 

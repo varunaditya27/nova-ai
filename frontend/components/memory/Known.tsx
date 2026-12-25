@@ -7,7 +7,7 @@ import { Skeleton, Trouble } from "@/components/ui/States";
 import { useCorrections, useKnowledge } from "@/lib/hooks/useKnowledge";
 import { useToast } from "@/lib/hooks/useToast";
 import { relativeTime } from "@/lib/time";
-import { inHerWords } from "@/lib/voice";
+import { inHerWords, toYou } from "@/lib/voice";
 
 function Group({ id, title, empty, children }: { id: string; title: string; empty?: string; children?: ReactNode }) {
   return (
@@ -216,6 +216,18 @@ export function Known() {
           </ul>
         )}
       </Group>
+
+      {k.noticed.length > 0 && (
+        <Group id="known-noticed" title="What I’ve noticed">
+          <ul className="flex flex-col gap-2">
+            {k.noticed.map((n) => (
+              <li key={n} className="read">
+                {toYou(n)}
+              </li>
+            ))}
+          </ul>
+        </Group>
+      )}
 
       <Group id="known-self" title="What I believe about myself">
         <p className="mb-4 max-w-2xl text-ink-soft">

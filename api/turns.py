@@ -23,7 +23,6 @@ class Reply:
     message_id: Optional[str]
     mode: str
     crisis_active: bool = False
-    crisis_tier: Optional[str] = None
     tool_invoked: bool = False
     echoes: list = field(default_factory=list)
 
@@ -42,5 +41,5 @@ def take_turn(app, req: ChatRequest) -> Reply:
             app.default_user_id, req.message.strip(), now=datetime.now(UTC), session_id=session_id,
             client_metadata={name: getattr(req, name) for name in _SIGNALS})
     return Reply(text=ctx.response_text, session_id=session_id, message_id=ctx.nova_message_id,
-                 mode=ctx.conversation_mode, crisis_active=ctx.crisis_active, crisis_tier=ctx.crisis_tier,
+                 mode=ctx.conversation_mode, crisis_active=ctx.crisis_active,
                  tool_invoked=ctx.tool_invoked, echoes=project_echoes(ctx.recalled_memories))

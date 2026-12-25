@@ -34,8 +34,8 @@ def in_words(goal: Goal, ago: Callable[[datetime], str]) -> str:
     parts = [goal.title + (f" ({goal.deadline_description})" if goal.deadline_description else "")]
     if (why := goal.noted(NoteKind.WHY)):
         parts.append(f"Why: {why[-1]}")
-    if (hard := goal.noted(NoteKind.IN_THE_WAY)):
-        parts.append(f"In the way: {hard[-1]}")
+    if (hard := [n for n in goal.notes if n.kind == NoteKind.IN_THE_WAY.value]):
+        parts.append(f"In the way, as of {ago(hard[-1].said_at)}: {hard[-1].text}")
     if (helps := goal.noted(NoteKind.HELPS)):
         parts.append(f"What helps: {helps[-1]}")
     if (done := [m for m in goal.milestones if m.status == "reached" and m.reached_at]):

@@ -3,12 +3,11 @@
 import { Button } from "@/components/ui/Button";
 import { useToolActions } from "@/lib/hooks/useTools";
 import { useToast } from "@/lib/hooks/useToast";
-import { toolName } from "@/lib/errands";
+import { askedToDo, toolName } from "@/lib/errands";
 import type { ToolConfirmation } from "@/lib/api/types";
 
 /**
- * Nova asking before it acts. Says what it wants to do, whether it can be taken back, and offers a
- * plain yes or no. Nothing happens until you answer.
+ * Nova asking before she acts: what she wants to do, and a plain yes or no. Nothing happens until you answer.
  */
 export function PendingCard({ item }: { item: ToolConfirmation }) {
   const { confirm, deny } = useToolActions();
@@ -21,12 +20,10 @@ export function PendingCard({ item }: { item: ToolConfirmation }) {
         <p className="text-[length:var(--text-small)] text-ink-soft">
           {toolName(item.tool_name)} · I’d like to
         </p>
-        <p className="read mt-1">{item.action_description}</p>
+        <p className="read mt-1">{askedToDo(item.tool_name, item.operation)}</p>
       </div>
       <p className="text-[length:var(--text-small)] text-ink-soft">
-        {item.reversible
-          ? "You can undo this afterwards."
-          : "This can’t be undone once it’s done."}
+        You can undo this afterwards.
       </p>
       <div className="flex flex-wrap gap-3">
         <Button
@@ -34,12 +31,7 @@ export function PendingCard({ item }: { item: ToolConfirmation }) {
           onClick={() =>
             confirm.mutate(item.request_id, {
               onSuccess: (r) =>
-                toast(
-                  r.ok ? "Done." : "That didn’t work",
-                  r.ok
-                    ? r.result_summary
-                    : (r.error_message ?? r.result_summary),
-                ),
+                toast(r.ok ? "Done." : "That didn’t work", r.result_summary),
               onError: () =>
                 toast(
                   "I couldn’t do that",

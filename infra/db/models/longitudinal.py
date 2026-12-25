@@ -38,7 +38,6 @@ class Retrospective(UserScopedMixin, Base):
     """One row per generated Layer-10 SC-4 retrospective packet."""
     __tablename__ = "retrospective"
     packet_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
-    has_been_surfaced: Mapped[bool] = mapped_column(default=False, index=True)
     payload: Mapped[dict] = mapped_column(_JSONB)
 
 
