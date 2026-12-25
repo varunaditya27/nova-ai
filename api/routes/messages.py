@@ -11,6 +11,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from api.clock import iso
 from api.dependencies import get_state
 from api.forgetting import forget_message
 from api.schemas import BookmarkIn, EchoOut, ForgottenOut, MessageOut, MilestoneIn
@@ -18,14 +19,10 @@ from api.schemas import BookmarkIn, EchoOut, ForgottenOut, MessageOut, Milestone
 router = APIRouter(tags=["messages"])
 
 
-def _iso(v):
-    return v.isoformat() if v is not None and hasattr(v, "isoformat") else None
-
-
 def _out(d: dict) -> MessageOut:
     return MessageOut(
         message_id=d["message_id"], cursor=d.get("row_id", 0), role=d["role"], content=d["content"],
-        created_at=_iso(d.get("created_at")), session_key=d.get("session_key", "") or "",
+        created_at=iso(d.get("created_at")), session_key=d.get("session_key", "") or "",
         conversation_mode=d.get("mode"), crisis_active=bool(d.get("crisis_active")),
         tool_invoked=bool(d.get("tool_invoked")),
         echoes=[EchoOut(memory_id=e.get("memory_id"), summary=e.get("summary", ""), when=e.get("when"),

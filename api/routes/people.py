@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from api.clock import iso
 from api.dependencies import get_state
 from api.forgetting import forget_person
 from api.schemas import ForgottenOut, PersonDetailOut, PersonEdit, PersonOut, SocialEventOut, SocialPatternOut
@@ -13,17 +14,13 @@ router = APIRouter(prefix="/people", tags=["people"])
 _TYPES = {t.value for t in RelationshipType}
 
 
-def _iso(moment):
-    return moment.isoformat() if moment else None
-
-
 def _person(node) -> PersonOut:
     return PersonOut(
         person_id=node.person_id, display_name=node.display_name, relationship_type=node.relationship_type,
         role=node.relationship_subtype, notes=[n.text for n in node.notes], relationship_valence=node.relationship_valence,
         valence_trend=node.valence_trend, interaction_frequency=node.interaction_frequency,
         is_support_source=node.is_support_source, active_conflict=node.active_conflict,
-        mention_count=node.mention_count, last_mentioned=_iso(node.last_mentioned))
+        mention_count=node.mention_count, last_mentioned=iso(node.last_mentioned))
 
 
 def _found(state, person_id: str):
@@ -49,7 +46,7 @@ def one(person_id: str, state=Depends(get_state)):
         **_person(node).model_dump(),
         recent_events=[SocialEventOut(
             event_id=e.event_id, event_type=e.event_type, summary=e.summary, event_valence=e.event_valence,
-            event_timestamp=_iso(e.event_timestamp or e.reported_timestamp), is_resolved=e.is_resolved)
+            event_timestamp=iso(e.event_timestamp or e.reported_timestamp), is_resolved=e.is_resolved)
             for e in state.people.recent_events(uid) if e.person_id == person_id],
         active_patterns=[SocialPatternOut(
             pattern_id=p.pattern_id, pattern_type=p.pattern_type,

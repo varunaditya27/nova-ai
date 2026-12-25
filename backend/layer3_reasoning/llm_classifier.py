@@ -13,6 +13,7 @@ import json
 from collections.abc import Callable
 from typing import Optional
 
+from backend.layer3_reasoning.emotion_classifier import remap_label
 from backend.layer3_reasoning.schemas import EmotionLabel, IntentLabel, LLMClassificationOutput, TopicDomain
 
 EMOTIONS = [e.value for e in EmotionLabel]
@@ -74,8 +75,11 @@ def parse_classification(raw: str) -> LLMClassificationOutput:
     if not isinstance(data, dict):
         raise ValueError("classifier did not return an object")
     label = _label(data.get("primary_label"), EMOTIONS, "")
-    if not label:                 # {} or an invented label: it answered, but it did not read the message
-        raise ValueError("classifier named no feeling")
+    if not label:                 # "excitement" is not on the list, but its position still says joy
+        try:
+            label = remap_label(float(data["valence"]), _number(data.get("arousal"), 0.0, 1.0, 0.3))
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("classifier named no feeling") from None
     crisis = _boolean(data.get("crisis_flag"))
     return LLMClassificationOutput(
         primary_label=label,

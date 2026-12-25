@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
+from api.clock import iso
 from api.dependencies import get_state
 from api.outreach import waiting
 from api.schemas import ProactiveItemOut
@@ -22,7 +23,7 @@ _HEARTBEATS = 3                      # polls between keep-alive comments
 
 def _out(row: dict, kind: str) -> ProactiveItemOut:
     return ProactiveItemOut(item_id=row["proactive_item_id"], item_type=kind, status="sent", message=row["content"],
-                            message_id=row["message_id"], sent_at=row["created_at"].isoformat())
+                            message_id=row["message_id"], sent_at=iso(row["created_at"]))
 
 
 @router.get("", response_model=list[ProactiveItemOut])

@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from api.clock import iso
 from api.dependencies import get_state
 from api.schemas import GoalCreate, GoalOut, GoalUpdate, HabitOut, MilestoneOut
 from backend.layer7_goals.schemas import Goal, GoalStatus
@@ -15,16 +16,12 @@ _STATUSES = {s.value for s in GoalStatus}
 _OPEN = [GoalStatus.TENTATIVE.value, GoalStatus.ACTIVE.value, GoalStatus.ON_TRACK.value, GoalStatus.AT_RISK.value]
 
 
-def _iso(moment):
-    return moment.isoformat() if moment is not None else None
-
-
 def _out(g) -> GoalOut:
     return GoalOut(
         goal_id=str(g.goal_id), title=g.title, status=g.status, progress_score=g.progress_score,
-        description=g.description or "", deadline=_iso(g.deadline), deadline_description=g.deadline_description,
+        description=g.description or "", deadline=iso(g.deadline), deadline_description=g.deadline_description,
         milestones=[MilestoneOut(milestone_id=str(m.milestone_id), title=m.title or m.description,
-                                 target_date=_iso(m.target_date), status=m.status) for m in g.milestones],
+                                 target_date=iso(m.target_date), status=m.status) for m in g.milestones],
         habits=[HabitOut(title=h.title, frequency=h.frequency, current_streak=h.current_streak,
                          best_streak=h.best_streak, total_check_ins=h.total_check_ins)
                 for h in g.habits if h.status == "active"])

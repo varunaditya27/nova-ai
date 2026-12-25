@@ -21,6 +21,11 @@ def as_utc(moment: datetime | None) -> datetime | None:
     return moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
 
 
+def iso(moment: datetime | None) -> str | None:
+    """For JSON: always UTC and always saying so, or a browser would read it as its own local time."""
+    return as_utc(moment).isoformat() if moment is not None else None
+
+
 class Clock:
     def __init__(self, config: dict) -> None:
         self.zone = ZoneInfo((config.get("system") or {}).get("timezone") or "UTC")

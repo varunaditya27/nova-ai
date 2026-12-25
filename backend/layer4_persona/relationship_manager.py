@@ -17,7 +17,6 @@ from typing import Optional
 
 from backend.layer2_memory.schemas import CommunicationModel
 from backend.layer4_persona.schemas import (
-    MemoryReferencePolicy,
     RelationshipStage,
     RelationshipState,
     SelfDisclosureDepth,
@@ -36,33 +35,23 @@ _STAGE_THRESHOLDS = [
 _STAGE_GATES: dict[str, dict] = {
     RelationshipStage.NEW.value: {
         "self_disclosure_ceiling": SelfDisclosureDepth.SURFACE.value,
-        "memory_reference_policy": MemoryReferencePolicy.NONE.value,
         "follow_up_question_ceiling": 1,
-        "direct_noticing_allowed": False,
     },
     RelationshipStage.ACQUAINTANCE.value: {
         "self_disclosure_ceiling": SelfDisclosureDepth.SURFACE.value,
-        "memory_reference_policy": MemoryReferencePolicy.SOFT.value,
         "follow_up_question_ceiling": 2,
-        "direct_noticing_allowed": False,
     },
     RelationshipStage.DEVELOPING.value: {
         "self_disclosure_ceiling": SelfDisclosureDepth.MODERATE.value,
-        "memory_reference_policy": MemoryReferencePolicy.EPISODIC.value,
         "follow_up_question_ceiling": 3,
-        "direct_noticing_allowed": False,   # "only if crisis" — crisis bypasses gating
     },
     RelationshipStage.ESTABLISHED.value: {
         "self_disclosure_ceiling": SelfDisclosureDepth.MODERATE.value,
-        "memory_reference_policy": MemoryReferencePolicy.FULL.value,
         "follow_up_question_ceiling": 3,
-        "direct_noticing_allowed": True,    # mismatch posture 1 allowed
     },
     RelationshipStage.CLOSE.value: {
         "self_disclosure_ceiling": "deep",  # beyond the SelfDisclosureDepth enum cap
-        "memory_reference_policy": MemoryReferencePolicy.FULL.value,
         "follow_up_question_ceiling": 3,
-        "direct_noticing_allowed": True,    # mismatch postures 1 + 2 allowed
     },
 }
 
@@ -105,9 +94,7 @@ def _apply_stage_gates(state: RelationshipState) -> None:
     """Populate the behavioral-gate fields from the resolved stage (§4.4)."""
     gates = _STAGE_GATES[state.stage]
     state.self_disclosure_ceiling = gates["self_disclosure_ceiling"]
-    state.memory_reference_policy = gates["memory_reference_policy"]
     state.follow_up_question_ceiling = gates["follow_up_question_ceiling"]
-    state.direct_noticing_allowed = gates["direct_noticing_allowed"]
 
 
 def _apply_style_calibration(

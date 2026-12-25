@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .enums import MemoryReferencePolicy, RelationshipStage, SelfDisclosureDepth
+from .enums import RelationshipStage, SelfDisclosureDepth
 
 
 @dataclass
@@ -50,6 +50,4 @@ class RelationshipState:
 
     # Behavioral gates derived from stage (§4.4)
     self_disclosure_ceiling: str = SelfDisclosureDepth.SURFACE.value
-    memory_reference_policy: str = MemoryReferencePolicy.NONE.value
     follow_up_question_ceiling: int = 1
-    direct_noticing_allowed: bool = False

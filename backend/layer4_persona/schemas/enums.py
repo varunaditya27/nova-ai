@@ -16,15 +16,6 @@ class RelationshipStage(str, Enum):
     CLOSE = "close"                  # 100+ sessions; genuinely close
 
 
-class MemoryReferencePolicy(str, Enum):
-    """How explicitly Nova may bring up past memories (architecture doc §4.4)."""
-
-    NONE = "none"
-    SOFT = "soft"        # vague: "I remember you mentioned something like this"
-    EPISODIC = "episodic"  # can reference specific episodes
-    FULL = "full"        # full episodic + semantic pattern references
-
-
 # ── SC-3 Voice / tone enums ─────────────────────────────────────────────────
 class Register(str, Enum):
     FORMAL = "formal"

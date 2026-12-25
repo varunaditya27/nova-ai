@@ -30,6 +30,11 @@ def test_junk_is_not_a_reading(junk):
         parse(junk)
 
 
+def test_a_feeling_off_the_list_becomes_its_nearest_neighbour():
+    assert parse(reading(primary_label="excitement", valence=0.8, arousal=0.7)).primary_label == "joy"
+    assert parse(reading(primary_label="terror", valence=-0.55, arousal=0.75)).primary_label == "anxiety"
+
+
 @pytest.mark.parametrize("flag, expected", [(True, True), ("true", True), ("false", False), (0, False), (None, False)])
 def test_the_crisis_flag_means_what_it_says(flag, expected):
     assert parse(reading(crisis_flag=flag, crisis_confidence=0.9)).crisis_flag is expected

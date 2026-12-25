@@ -3,7 +3,6 @@
 from backend.layer2_memory.schemas import CommunicationModel
 from backend.layer4_persona import relationship_manager as rm
 from backend.layer4_persona.schemas import (
-    MemoryReferencePolicy,
     RelationshipStage,
     RelationshipState,
     SessionSummary,
@@ -57,8 +56,6 @@ def test_update_tie_strength_never_exceeds_one():
 def test_new_stage_gates_are_most_conservative():
     state = rm.compute_relationship_state(persisted=RelationshipState(total_sessions=1))
     assert state.stage == RelationshipStage.NEW.value
-    assert state.memory_reference_policy == MemoryReferencePolicy.NONE.value
-    assert state.direct_noticing_allowed is False
     assert state.self_disclosure_ceiling == "surface"
     assert state.follow_up_question_ceiling == 1
 
@@ -66,8 +63,6 @@ def test_new_stage_gates_are_most_conservative():
 def test_close_stage_gates_are_open():
     state = rm.compute_relationship_state(persisted=RelationshipState(total_sessions=150))
     assert state.stage == RelationshipStage.CLOSE.value
-    assert state.memory_reference_policy == MemoryReferencePolicy.FULL.value
-    assert state.direct_noticing_allowed is True
     assert state.self_disclosure_ceiling == "deep"
     assert state.follow_up_question_ceiling >= 2
 
@@ -75,8 +70,6 @@ def test_close_stage_gates_are_open():
 def test_developing_allows_episodic_memory_not_direct_noticing():
     state = rm.compute_relationship_state(persisted=RelationshipState(total_sessions=20))
     assert state.stage == RelationshipStage.DEVELOPING.value
-    assert state.memory_reference_policy == MemoryReferencePolicy.EPISODIC.value
-    assert state.direct_noticing_allowed is False
 
 
 # ── Within-session increment + recompute (§4.3) ──────────────────────────────
@@ -104,5 +97,3 @@ def test_style_calibration_from_communication_model():
 def test_fallback_to_new_when_unavailable():
     state = rm.compute_relationship_state(persisted=None)
     assert state.stage == RelationshipStage.NEW.value
-    assert state.memory_reference_policy == MemoryReferencePolicy.NONE.value
-    assert state.direct_noticing_allowed is False

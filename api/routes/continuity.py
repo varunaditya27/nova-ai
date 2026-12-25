@@ -6,7 +6,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from api.clock import as_utc
+from api.clock import as_utc, iso
 from api.dependencies import get_state
 from api.outreach import waiting
 from api.schemas import CalendarOut, HomeOut, MuseumEntryOut, MuseumOut
@@ -27,10 +27,6 @@ def _weather(last: Optional[datetime], now: datetime) -> str:
     return "sunny" if days < 1 else "clear" if days < 4 else "cloudy" if days < 10 else "distant"
 
 
-def _iso(moment):
-    return moment.isoformat() if moment is not None else None
-
-
 @router.get("/home", response_model=HomeOut)
 def home(state=Depends(get_state)):
     now = datetime.now(UTC)
@@ -40,7 +36,7 @@ def home(state=Depends(get_state)):
     said_first = waiting(state)
     return HomeOut(
         greeting=_GREETING.get(state.clock.band(now), "Good evening"), current_chapter=chapter.title if chapter else None,
-        relationship_stage=state.relationship.load().stage, last_interaction_at=_iso(last),
+        relationship_stage=state.relationship.load().stage, last_interaction_at=iso(last),
         weather=_weather(last, now), active_goals=len(state.goals.load_by_status(_ACTIVE)),
         top_proactive=said_first[1]["content"][:200] if said_first else None,
         cold_start_active=state.onboarding.state()["cold_start_active"], message_count=state.messages.count(),
@@ -56,7 +52,7 @@ def calendar(start: Optional[str] = None, end: Optional[str] = None, state=Depen
         until = datetime.fromisoformat(end) if end else now
     except ValueError:
         raise HTTPException(status_code=422, detail="invalid start/end datetime")
-    return CalendarOut(start=_iso(since), end=_iso(until),
+    return CalendarOut(start=iso(since), end=iso(until),
                        days=state.messages.day_activity(since, until, state.clock.zone))
 
 
@@ -65,7 +61,7 @@ def museum(state=Depends(get_state)):
     entries = []
 
     def add(label: str, content: str, when) -> None:
-        entries.append(MuseumEntryOut(label=label, content=content[:200], when=_iso(when)))
+        entries.append(MuseumEntryOut(label=label, content=content[:200], when=iso(when)))
 
     first = state.messages.first()
     if first is not None:
