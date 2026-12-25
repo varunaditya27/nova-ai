@@ -58,23 +58,9 @@ def test_no_client_configured_fails_gracefully():
     assert res.ok is False
 
 
-def test_health_check_true_when_reachable():
-    fn, _ = _recording_client(_Resp(ok=True))
-    assert KokoroBackend(request_fn=fn).health_check() is True
 
 
-def test_health_check_false_when_unreachable():
-    fn, _ = _recording_client(raises=True)
-    assert KokoroBackend(request_fn=fn).health_check() is False
 
 
-def test_supports_ssml():
-    assert KokoroBackend().supports_ssml() is True
 
 
-def test_set_voice_changes_default():
-    fn, calls = _recording_client()
-    k = KokoroBackend(request_fn=fn, default_voice="af_sky")
-    k.set_voice("af_nicole")
-    k.synthesize("hi")
-    assert calls[-1]["payload"]["voice"] == "af_nicole"

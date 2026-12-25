@@ -1,10 +1,11 @@
 import pytest
+
 pytest.importorskip("sqlalchemy")
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from backend.layer7_goals.schemas import Goal
-from infra.db.engine import make_engine, make_session_factory, init_db
+from infra.db.engine import init_db, make_engine, make_session_factory
 from infra.db.goal_store import PostgresGoalStore
 
 
@@ -51,7 +52,7 @@ def test_get_is_user_scoped_no_cross_tenant_read():
 
 def test_get_relevant_goals_inherited():
     store = _store()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     store.add_goal(Goal(goal_id="g1", title="run a 5k", status="active", last_mentioned_at=now))
     rel = store.get_relevant_goals("let's talk about the 5k", similarity_fn=lambda a, b: 1.0, now=now)
     assert rel and rel[0].goal.goal_id == "g1"
@@ -61,7 +62,7 @@ def test_signal_events_and_momentum_round_trip_through_postgres():
     from backend.layer7_goals.schemas import GoalSignalEvent
 
     store = _store()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     goal = Goal(goal_id="g1", title="run 5k", status="active")
     goal.signal_events.append(GoalSignalEvent(
         goal_id="g1", event_type="progress_positive", timestamp=now, confidence=0.8))

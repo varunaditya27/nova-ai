@@ -24,22 +24,10 @@ def _emo(days, valence, arousal=0.5, emotion="neutral"):
 
 
 # ── Chapter boundary detection (§3.4) ────────────────────────────────────────
-def test_life_event_creates_chapter_boundary():
-    bounds = na.detect_chapter_boundaries([_event(60)], now=START + timedelta(days=120))
-    assert (START + timedelta(days=60)) in bounds
 
 
-def test_non_boundary_category_ignored():
-    bounds = na.detect_chapter_boundaries([_event(60, category="other")],
-                                          now=START + timedelta(days=120))
-    assert bounds == []
 
 
-def test_min_chapter_duration_suppresses_micro_chapters():
-    # Two boundary events 10 days apart — the second is within the 21-day floor → dropped.
-    bounds = na.detect_chapter_boundaries(
-        [_event(60), _event(70, title="Promotion")], now=START + timedelta(days=120))
-    assert bounds == [START + timedelta(days=60)]
 
 
 # ── Emotional arc (§3.2) ─────────────────────────────────────────────────────

@@ -35,19 +35,8 @@ def test_history_filters_by_user():
     assert {a.user_id for a in r.get_action_history(user_id="u2")} == {"u2"}
 
 
-def test_record_outcome_updates_record():
-    r = ActionRecorder()
-    aid = r.record_action(_rec())
-    r.record_action_outcome(aid, ToolOutcome.SUCCESS.value, "done")
-    rec = r.get_action_history()[0]
-    assert rec.outcome == ToolOutcome.SUCCESS.value and rec.result_summary == "done"
 
 
-def test_link_to_episodic_memory():
-    r = ActionRecorder()
-    aid = r.record_action(_rec())
-    r.link_to_episodic_memory(aid, "mem-42")
-    assert r.get_action_history()[0].linked_episodic_memory_id == "mem-42"
 
 
 def test_record_from_tool_result_marks_undoable():

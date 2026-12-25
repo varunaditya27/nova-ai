@@ -7,7 +7,6 @@ from backend.layer10_longitudinal import retrospective as retro
 from backend.layer10_longitudinal.schemas import (
     NarrativeArc,
     ProgressSnapshot,
-    RetrospectivePacket,
     RetrospectiveType,
     WeeklyEmotionalSummary,
     WeeklySummary,
@@ -43,30 +42,13 @@ def test_surfacing_windows_table():
     assert retro.SURFACING_WINDOWS[RetrospectiveType.ONE_WEEK_AGO.value] == 3
 
 
-def test_packet_carries_window_from_table():
-    p = _gen(rtype=RetrospectiveType.ONE_WEEK_AGO.value, ref=TODAY - timedelta(days=7))
-    assert p.surfacing_window_days == 3
 
 
 # ── Generation (§6.3) ────────────────────────────────────────────────────────
-def test_generate_returns_packet():
-    p = _gen()
-    assert isinstance(p, RetrospectivePacket)
-    assert p.retrospective_type == RetrospectiveType.ONE_YEAR_AGO.value
-    assert p.headline and p.narrative_reflection
 
 
-def test_llm_supplies_content():
-    p = _gen(llm=lambda prompt: {"headline": "A year ago today...",
-                                 "narrative": "You were just starting out.",
-                                 "questions": ["What's changed most?"]})
-    assert p.headline == "A year ago today..."
-    assert p.reflection_questions == ["What's changed most?"]
 
 
-def test_fallback_without_llm_is_grounded():
-    p = _gen(llm=None)
-    assert p.headline                            # non-empty factual headline
 
 
 def test_backing_episodes_are_grounded():

@@ -1,8 +1,9 @@
 import pytest
+
 pytest.importorskip("sqlalchemy")
 
 from backend.layer11_safety.schemas import CrisisSignal, CrisisTier
-from infra.db.engine import make_engine, make_session_factory, init_db
+from infra.db.engine import init_db, make_engine, make_session_factory
 from infra.db.safety_store import PostgresSafetyLog
 
 

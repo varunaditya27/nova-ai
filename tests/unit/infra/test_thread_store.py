@@ -1,16 +1,20 @@
 import pytest
+
 pytest.importorskip("sqlalchemy")
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
-from infra.db.engine import make_engine, make_session_factory, init_db
-from infra.db.thread_store import PostgresThreadStore
-from backend.layer1_input.schemas import (
-    ImportanceTier, NarrativeThread, ThreadStatus, ThreadType,
-)
 from backend.layer1_input import thread_tracker
+from backend.layer1_input.schemas import (
+    ImportanceTier,
+    NarrativeThread,
+    ThreadStatus,
+    ThreadType,
+)
+from infra.db.engine import init_db, make_engine, make_session_factory
+from infra.db.thread_store import PostgresThreadStore
 
-NOW = datetime(2026, 8, 9, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 8, 9, 12, 0, tzinfo=UTC)
 
 
 def _store(user="u1"):

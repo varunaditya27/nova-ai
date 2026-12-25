@@ -1,13 +1,14 @@
 import pytest
+
 pytest.importorskip("sqlalchemy")
 
 from datetime import date
 
-from infra.db.engine import make_engine, make_session_factory, init_db
-from infra.db.proactive_store import PostgresProactiveQueue
-from infra.db.longitudinal_store import PostgresLongitudinalStore
 from backend.layer6_proactivity.schemas import ProactiveItem
 from backend.layer10_longitudinal.schemas import LifeEvent, WeeklySummary
+from infra.db.engine import init_db, make_engine, make_session_factory
+from infra.db.longitudinal_store import PostgresLongitudinalStore
+from infra.db.proactive_store import PostgresProactiveQueue
 
 
 def _factory():

@@ -1,12 +1,13 @@
 import pytest
+
 pytest.importorskip("sqlalchemy")
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from backend.layer2_memory.schemas import AuditEvent, AuditEventType
-from infra.db.engine import make_engine, make_session_factory, init_db, session_scope
 import infra.db.models as models
+from backend.layer2_memory.schemas import AuditEvent, AuditEventType
 from infra.db.audit_trail import PostgresAuditTrail
+from infra.db.engine import init_db, make_engine, make_session_factory, session_scope
 
 
 def _factory():
@@ -16,7 +17,7 @@ def _factory():
 
 
 def _event(reason):
-    return AuditEvent(user_id="u1", timestamp=datetime.now(timezone.utc),
+    return AuditEvent(user_id="u1", timestamp=datetime.now(UTC),
                       event_type=AuditEventType.MEMORY_CREATED, reason=reason,
                       triggered_by="test")
 

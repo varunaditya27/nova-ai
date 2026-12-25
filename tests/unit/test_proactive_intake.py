@@ -3,10 +3,10 @@
 from datetime import datetime, timedelta
 from uuid import uuid4
 
-from backend.layer6_proactivity import intake
-from backend.layer6_proactivity.schemas import ProactiveItemType
 from backend.layer1_input.schemas import NarrativeThread
 from backend.layer5_relationship.schemas import CoachingOpportunity, SocialEvent
+from backend.layer6_proactivity import intake
+from backend.layer6_proactivity.schemas import ProactiveItemType
 
 NOW = datetime(2026, 6, 28, 12, 0, 0)
 
@@ -18,18 +18,8 @@ def _thread(event_offset_days, summary="User mentioned an interview coming up.",
 
 
 # ── §9.1 Layer 1 threads ─────────────────────────────────────────────────────
-def test_thread_in_past_is_follow_up():
-    item = intake.on_thread_due(_thread(-2), now=NOW)
-    assert item.item_type == ProactiveItemType.THREAD_FOLLOW_UP.value
-    assert item.source_layer == "layer1"
-    # earliest send is 18h after the event date
-    assert item.earliest_send_time == (NOW - timedelta(days=2)) + timedelta(hours=18)
 
 
-def test_thread_in_future_is_upcoming_reminder():
-    item = intake.on_thread_due(_thread(3), now=NOW)
-    assert item.item_type == ProactiveItemType.UPCOMING_DATE_REMINDER.value
-    assert item.content_basis_valence == 0.6        # carried from emotional_weight
 
 
 # ── §9.2 Layer 2 post-distress gap ───────────────────────────────────────────

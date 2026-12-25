@@ -1,5 +1,6 @@
 """Tests for SC-2 Relationship State Manager (architecture doc §4)."""
 
+from backend.layer2_memory.schemas import CommunicationModel
 from backend.layer4_persona import relationship_manager as rm
 from backend.layer4_persona.schemas import (
     MemoryReferencePolicy,
@@ -7,7 +8,6 @@ from backend.layer4_persona.schemas import (
     RelationshipState,
     SessionSummary,
 )
-from backend.layer2_memory.schemas import CommunicationModel
 
 
 # ── Stage gating from session count (§4.2) ───────────────────────────────────

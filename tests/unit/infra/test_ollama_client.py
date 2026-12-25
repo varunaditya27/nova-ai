@@ -1,8 +1,9 @@
 import pytest
+
 pytest.importorskip("ollama")
 
-from infra.llm.ollama_client import OllamaClient
 from infra.llm.base_client import LLMClient
+from infra.llm.ollama_client import OllamaClient
 
 
 def test_ollama_client_is_llmclient():

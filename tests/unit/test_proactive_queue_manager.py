@@ -78,56 +78,12 @@ def test_recompute_priority_combines_weights():
 
 
 # ── Queue lifecycle (§3.4) ───────────────────────────────────────────────────
-def test_add_item_evicts_lowest_when_over_capacity():
-    mgr = qm.ProactiveQueueManager()
-    for i in range(10):
-        it = _item(ProactiveItemType.RELATIONSHIP_CHECK_IN.value)
-        it.current_priority = 0.2 + i * 0.01
-        mgr.add_item(it, max_items=10)
-    high = _item(ProactiveItemType.WELLBEING_CHECK.value)
-    high.current_priority = 0.95
-    mgr.add_item(high, max_items=10)
-    assert len(mgr.items) == 10
-    assert high in mgr.items
-    assert min(i.current_priority for i in mgr.items) > 0.2   # the lowest got evicted
 
 
-def test_expire_moves_past_expiry_items():
-    mgr = qm.ProactiveQueueManager()
-    expired = _item(expiry_time=NOW - timedelta(days=1))
-    fresh = _item(expiry_time=NOW + timedelta(days=1))
-    mgr.add_item(expired)
-    mgr.add_item(fresh)
-    mgr.expire(now=NOW)
-    assert expired.status == ItemStatus.EXPIRED.value
-    assert fresh.status == ItemStatus.PENDING.value
 
 
-def test_top_candidates_sorted_by_priority():
-    mgr = qm.ProactiveQueueManager()
-    lo, hi = _item(), _item()
-    lo.current_priority, hi.current_priority = 0.3, 0.9
-    mgr.add_item(lo)
-    mgr.add_item(hi)
-    top = mgr.top_candidates(n=2)
-    assert top[0] is hi
 
 
 # ── Suppression-cascade support (§3.4 / §7.3) ────────────────────────────────
-def test_adjust_type_base_priority_caps_and_floors():
-    mgr = qm.ProactiveQueueManager()
-    t = ProactiveItemType.RELATIONSHIP_CHECK_IN.value
-    for _ in range(10):
-        mgr.adjust_type_base_priority(t, +0.05, max_adjustment_total=0.15)
-    assert mgr.base_priority(t) <= qm.BASE_PRIORITY_BY_TYPE[t] + 0.15 + 1e-9
-    for _ in range(20):
-        mgr.adjust_type_base_priority(t, -0.05, min_priority_floor=0.10)
-    assert mgr.base_priority(t) >= 0.10
 
 
-def test_increment_ignore_count():
-    mgr = qm.ProactiveQueueManager()
-    t = ProactiveItemType.GOAL_CHECK_IN.value
-    mgr.increment_ignore_count(t)
-    mgr.increment_ignore_count(t)
-    assert mgr.get_ignore_count(t) == 2

@@ -4,37 +4,68 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nova-ai"
-version = "0.1.0"
-description = "13-layer cognitive architecture for long-term human-AI companionship"
+version = "2.0.0"
+description = "A companion that remembers: 13-layer cognitive architecture, running entirely on your machine"
 requires-python = ">=3.11"
-dependencies = []            # base install is pure-stdlib; the offline test suite needs nothing here
+dependencies = [
+    "alembic>=1.13",
+    "chromadb>=1.0",
+    "fastapi>=0.115",
+    "httpx>=0.27",
+    "ollama>=0.4",
+    "psycopg[binary]>=3.1",
+    "python-multipart>=0.0.18",
+    "pyyaml>=6",
+    "sqlalchemy>=2",
+    "tzdata>=2024.1",                    # zoneinfo on Windows and slim images
+    "uvicorn[standard]>=0.30",
+]
 
 [project.optional-dependencies]
-infra = [
-    "pyyaml>=5.4",
-    "ollama>=0.3",
-    "chromadb>=0.5",
-    "sqlalchemy>=2",
-    "psycopg[binary]>=3.1",
-    "alembic>=1.13",
-    "apscheduler>=3.10",
-]
-api = [
-    "fastapi>=0.110",
-    "uvicorn[standard]>=0.29",
-    "python-multipart>=0.0.9",
-]
-dev = [
-    "nova-ai[infra,api]",
-    "pytest>=7",
-    "pytest-mock>=3",
-    "pytest-dotenv>=0.5",
-]
+dev = ["pytest>=8", "pytest-mock>=3", "ruff>=0.8"]
 
-[tool.setuptools]
-packages = ["config", "infra", "backend", "api", "background"]
+[tool.setuptools.packages.find]
+include = ["api*", "background*", "backend*", "config*", "infra*", "migrations*"]
+
+[tool.setuptools.package-data]
+config = ["*.yaml"]
 
 [tool.pytest.ini_options]
+testpaths = ["tests"]
 markers = [
-    "docker: integration test requiring a live dockerised service (auto-skips when unreachable)",
+    "postgres: needs NOVA_TEST_DATABASE_URL (a throwaway Postgres database)",
+    "model: needs a live Ollama; run with NOVA_TEST_OLLAMA=1",
 ]
+
+[tool.ruff]
+line-length = 125
+target-version = "py311"
+extend-exclude = ["frontend", "film"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "DTZ"]
+ignore = [
+    "UP045",   # Optional[X] is the house style
+    "UP042",   # (str, Enum) is what the stored JSON round-trips through
+    "B904",    # an HTTPException is the answer, not a new error
+    "B905",    # zips here pair lists built together
+    "UP017",   # timezone.utc reads the same everywhere
+    "UP007",   # Union[...] as a named alias
+    "B008",    # FastAPI's Depends() in defaults
+    "DTZ001",  # tests and pure date maths build naive datetimes on purpose
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501", "DTZ"]
+"migrations/baseline_tables.py" = ["E501"]
+# Prompts and pattern tables read better unwrapped.
+"backend/layer2_memory/keeper_prompt.py" = ["E501"]
+"backend/layer2_memory/identity.py" = ["E501"]
+"backend/layer2_memory/context_gate.py" = ["E501"]
+"backend/layer3_reasoning/llm_classifier.py" = ["E501"]
+"backend/layer4_persona/reply_brief.py" = ["E501"]
+"backend/layer10_longitudinal/narration.py" = ["E501"]
+"backend/layer11_safety/*" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["api", "background", "backend", "config", "infra", "migrations"]

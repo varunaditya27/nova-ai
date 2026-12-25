@@ -1,5 +1,6 @@
 """Tests for SC-5 Empathy Hypothesis Generator (architecture doc §7)."""
 
+from backend.layer2_memory.schemas import PsychologicalModel
 from backend.layer3_reasoning import empathy_hypothesis as eh
 from backend.layer3_reasoning.schemas import (
     BackgroundEmotionalState,
@@ -13,7 +14,6 @@ from backend.layer3_reasoning.schemas import (
     PrimaryNeed,
     ResponsePosture,
 )
-from backend.layer2_memory.schemas import PsychologicalModel
 
 
 def _intent(label, **kw):

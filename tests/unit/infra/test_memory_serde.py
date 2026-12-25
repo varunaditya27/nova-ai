@@ -1,11 +1,16 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from backend.layer2_memory.schemas import (
-    EpisodicMemory, IdentityMemory, SemanticMemory, UserWorldModel,
-    EmotionVector, PersonNode, RecallEvent,
+    EmotionVector,
+    EpisodicMemory,
+    IdentityMemory,
+    PersonNode,
+    RecallEvent,
+    SemanticMemory,
+    UserWorldModel,
 )
-from infra.db.memory_serde import to_jsonable, from_jsonable
+from infra.db.memory_serde import from_jsonable, to_jsonable
 
 
 def _roundtrip(tp, obj):
@@ -15,10 +20,10 @@ def _roundtrip(tp, obj):
 def test_episodic_roundtrip_full_fidelity():
     m = EpisodicMemory(
         user_id=uuid4(), session_id=uuid4(), summary="hiking trip",
-        embedding=[0.1, 0.2, 0.3], topic_tags=["outdoors"], created_at=datetime.now(timezone.utc),
+        embedding=[0.1, 0.2, 0.3], topic_tags=["outdoors"], created_at=datetime.now(UTC),
         emotion_vector=EmotionVector(valence=0.4, arousal=0.2, dominant_label="joy"),
         S_current=0.8, decay_rate=0.01, reinforcement_count=2,
-        recall_history=[RecallEvent(recalled_at=datetime.now(timezone.utc), trigger_query="q")],
+        recall_history=[RecallEvent(recalled_at=datetime.now(UTC), trigger_query="q")],
         source_turn_ids=[uuid4()], is_archived=False, is_deleted=False)
     assert _roundtrip(EpisodicMemory, m) == m
 
@@ -39,8 +44,8 @@ def test_uwm_deep_nesting_roundtrip():
 
 def test_uuid_decoding_is_lenient_for_opaque_string_ids():
     # The pipeline uses a string user_id ("local-user"); the dataclass annotates UUID.
-    from uuid import UUID
     from typing import Optional
+    from uuid import UUID
     assert from_jsonable(Optional[UUID], "local-user") == "local-user"
     real = uuid4()
     assert from_jsonable(UUID, str(real)) == real

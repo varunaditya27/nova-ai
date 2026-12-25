@@ -2,6 +2,12 @@
 
 from datetime import datetime, timedelta
 
+from backend.layer3_reasoning.schemas import (
+    BackgroundEmotionalState,
+    BESLabel,
+    EmotionClassification,
+    EmotionLabel,
+)
 from backend.layer5_relationship import coaching_detector as cd
 from backend.layer5_relationship.schemas import (
     CoachingType,
@@ -11,12 +17,6 @@ from backend.layer5_relationship.schemas import (
     SocialNode,
     SocialPattern,
     SocialPatternType,
-)
-from backend.layer3_reasoning.schemas import (
-    BackgroundEmotionalState,
-    BESLabel,
-    EmotionClassification,
-    EmotionLabel,
 )
 
 NOW = datetime(2026, 6, 28)

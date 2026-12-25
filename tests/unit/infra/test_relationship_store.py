@@ -1,7 +1,8 @@
 import pytest
+
 pytest.importorskip("sqlalchemy")
 
-from infra.db.engine import make_engine, make_session_factory, init_db
+from infra.db.engine import init_db, make_engine, make_session_factory
 from infra.db.relationship_store import PostgresRelationshipStore, stage_for_sessions
 
 

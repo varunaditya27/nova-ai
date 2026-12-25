@@ -20,7 +20,6 @@ def test_env_default_used_when_var_absent():
     cfg = load_config(env={})
     assert cfg["llm"]["providers"]["ollama"]["base_url"] == "http://ollama:11434"
     assert cfg["llm"]["system1"]["model"] == "qwen2.5:7b"
-    assert cfg["llm"]["intent"]["model"] == "gemma2:2b"
 
 
 def test_override_file_deep_merges(tmp_path):

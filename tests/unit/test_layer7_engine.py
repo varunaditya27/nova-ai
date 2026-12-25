@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta
 
+from backend.layer3_reasoning.schemas import EmotionClassification
 from backend.layer7_goals import engine
 from backend.layer7_goals.goal_store import GoalStore
 from backend.layer7_goals.schemas import (
@@ -10,7 +11,6 @@ from backend.layer7_goals.schemas import (
     GoalStatus,
     Layer7Output,
 )
-from backend.layer3_reasoning.schemas import EmotionClassification
 
 NOW = datetime(2026, 6, 28)
 

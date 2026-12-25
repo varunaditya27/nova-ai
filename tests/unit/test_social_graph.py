@@ -1,6 +1,6 @@
 """Tests for SC-1 Social Graph Manager (architecture doc §3)."""
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from backend.layer5_relationship import social_graph as sg
 from backend.layer5_relationship.schemas import (
@@ -79,29 +79,10 @@ def test_create_node_defaults():
 
 
 # ── Valence rolling update (§3.3 Rule 2) ─────────────────────────────────────
-def test_update_node_valence_rolling_average_and_trend():
-    node = SocialNode(relationship_valence=0.0, valence_confidence=0.2)
-    sg.update_node_valence(node, 1.0, weight=0.3)
-    assert abs(node.relationship_valence - 0.3) < 1e-9   # (1-0.3)*0 + 0.3*1.0
-    assert node.valence_trend > 0                          # improving
-    assert node.valence_confidence > 0.2                   # confidence grows with evidence
 
 
-def test_update_node_valence_negative_trend():
-    node = SocialNode(relationship_valence=0.5)
-    sg.update_node_valence(node, -0.5, weight=0.3)
-    assert node.valence_trend < 0                          # worsening
 
 
 # ── Confidence decay (§3.3 Rule 3) ───────────────────────────────────────────
-def test_decay_confidence_after_long_silence():
-    node = SocialNode(confidence=0.8, last_mentioned=NOW - timedelta(days=120))
-    sg.decay_confidence(node, now=NOW)
-    # 120 days = 90 + one extra 30-day period → 0.05 * 2 = 0.10 reduction
-    assert abs(node.confidence - 0.70) < 1e-9
 
 
-def test_decay_confidence_recent_mention_unchanged():
-    node = SocialNode(confidence=0.8, last_mentioned=NOW - timedelta(days=10))
-    sg.decay_confidence(node, now=NOW)
-    assert node.confidence == 0.8

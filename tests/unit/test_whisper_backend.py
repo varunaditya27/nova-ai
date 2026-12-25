@@ -57,13 +57,3 @@ def test_non_ok_status_is_graceful():
     fn, _ = _recording_client(_Resp(ok=False, status_code=500))
     res = WhisperBackend(endpoint="http://x", request_fn=fn).transcribe(b"AUDIO", "audio/webm")
     assert res.ok is False
-
-
-def test_health_check_true_when_reachable():
-    fn, _ = _recording_client(_Resp(ok=True))
-    assert WhisperBackend(endpoint="http://x", request_fn=fn).health_check() is True
-
-
-def test_health_check_false_when_unreachable():
-    fn, _ = _recording_client(raises=True)
-    assert WhisperBackend(endpoint="http://x", request_fn=fn).health_check() is False

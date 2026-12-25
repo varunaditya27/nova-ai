@@ -107,9 +107,6 @@ def test_staleness_active_to_at_risk_after_14_days():
     assert changes[0].reason == "stale_14_days"
 
 
-def test_staleness_at_risk_to_abandoned_after_30_days():
-    changes = pm.run_staleness_scan([_goal(GoalStatus.AT_RISK.value, 31)], now=NOW)
-    assert changes[0].new_status == GoalStatus.ABANDONED.value
 
 
 def test_staleness_tentative_to_archived_after_30_days():

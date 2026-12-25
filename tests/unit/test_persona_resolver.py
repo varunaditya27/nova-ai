@@ -1,16 +1,16 @@
 """Tests for SC-1 Persona State Resolver (architecture doc §3)."""
 
+from backend.layer2_memory.schemas import (
+    CommunicationModel,
+    ConversationMode,
+    PsychologicalModel,
+    TriggerPattern,
+)
 from backend.layer4_persona import persona_resolver as pr
 from backend.layer4_persona.schemas import (
     DynamicPersonaProperty,
     PersonaState,
 )
-from backend.layer2_memory.schemas import (
-    CommunicationModel,
-    PsychologicalModel,
-    TriggerPattern,
-)
-from backend.layer2_memory.schemas import ConversationMode
 
 
 # ── Core anchors (§3.2) ──────────────────────────────────────────────────────

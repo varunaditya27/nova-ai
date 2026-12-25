@@ -1,5 +1,7 @@
 """Tests for SC-3 Tone & Style Calibrator (architecture doc §5)."""
 
+from backend.layer2_memory.schemas import ConversationMode
+from backend.layer3_reasoning.schemas import BackgroundEmotionalState, BESLabel
 from backend.layer4_persona import tone_calibrator as tc
 from backend.layer4_persona.schemas import (
     HumorMode,
@@ -10,8 +12,6 @@ from backend.layer4_persona.schemas import (
     VocabularyTier,
     VoiceParameters,
 )
-from backend.layer2_memory.schemas import ConversationMode
-from backend.layer3_reasoning.schemas import BackgroundEmotionalState, BESLabel
 
 
 def _rel(stage=RelationshipStage.DEVELOPING.value, **kw):

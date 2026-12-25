@@ -1,10 +1,11 @@
 import pytest
+
 pytest.importorskip("sqlalchemy")
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from backend.layer7_goals import run_goal_pipeline
-from infra.db.engine import make_engine, make_session_factory, init_db
+from infra.db.engine import init_db, make_engine, make_session_factory
 from infra.db.goal_store import PostgresGoalStore
 
 
@@ -16,7 +17,7 @@ def _factory():
 
 def test_new_goal_extracted_and_persisted():
     f = _factory()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     def fake_llm(_prompt):
         return {"goal_detected": True,

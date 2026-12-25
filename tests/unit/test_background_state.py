@@ -1,16 +1,15 @@
 """Tests for SC-2 Background Emotional State Tracker (architecture doc §4)."""
 
-import math
 from datetime import datetime, timedelta
 
-from backend.layer3_reasoning import background_state as bes
-from backend.layer3_reasoning.schemas import BESLabel, BackgroundEmotionalState
 from backend.layer2_memory.schemas import (
     EmotionVector,
     EpisodicMemory,
     PsychologicalModel,
     Stressor,
 )
+from backend.layer3_reasoning import background_state as bes
+from backend.layer3_reasoning.schemas import BESLabel
 
 NOW = datetime(2026, 6, 26)
 

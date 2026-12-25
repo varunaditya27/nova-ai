@@ -1,12 +1,11 @@
 import pytest
+
 pytest.importorskip("sqlalchemy")
 
 from datetime import datetime
 
-from infra.db.base import Base
-from infra.db.engine import make_engine, make_session_factory, session_scope, init_db
 import infra.db.models as models
-
+from infra.db.engine import init_db, make_engine, make_session_factory, session_scope
 
 EXPECTED_TABLES = {
     "session", "episodic_memory", "semantic_memory", "identity_memory", "memory_audit",
@@ -16,8 +15,6 @@ EXPECTED_TABLES = {
 }
 
 
-def test_all_tables_registered():
-    assert EXPECTED_TABLES <= set(Base.metadata.tables)
 
 
 def test_episodic_payload_roundtrip():

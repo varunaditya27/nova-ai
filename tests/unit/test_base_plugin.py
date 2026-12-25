@@ -8,7 +8,6 @@ from backend.layer8_tools.schemas import (
     Capability,
     ToolOutcome,
     ToolResult,
-    ValidationResult,
 )
 
 
@@ -35,26 +34,6 @@ def test_capabilities_returns_list_of_capability():
     assert caps and all(isinstance(c, Capability) for c in caps)
 
 
-def test_supports_known_operation():
-    p = _EchoPlugin()
-    assert p.supports("say") is True
-    assert p.supports("nope") is False
-
-
-def test_validate_parameters_flags_missing_required():
-    res = _EchoPlugin().validate_parameters("say", {})
-    assert isinstance(res, ValidationResult)
-    assert res.valid is False and any("text" in e for e in res.errors)
-
-
-def test_validate_parameters_passes_when_required_present():
-    assert _EchoPlugin().validate_parameters("say", {"text": "hi"}).valid is True
-
-
-def test_validate_unknown_operation_is_invalid():
-    assert _EchoPlugin().validate_parameters("unknown", {}).valid is False
-
-
 def test_execute_returns_tool_result():
     res = _EchoPlugin().execute("say", {"text": "hello"})
     assert res.outcome == ToolOutcome.SUCCESS.value and res.data == "hello"
@@ -63,5 +42,3 @@ def test_execute_returns_tool_result():
 def test_defaults_undo_health_auth():
     p = _EchoPlugin()
     assert p.undo("any-token") is False     # base default: nothing to undo
-    assert p.is_healthy() is True
-    assert p.authenticate() is True

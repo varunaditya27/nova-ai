@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta
 
+from backend.layer6_proactivity.schemas import ProactiveItemType
 from backend.layer7_goals import goal_decomposer as gd
 from backend.layer7_goals.schemas import (
     Goal,
@@ -10,7 +11,6 @@ from backend.layer7_goals.schemas import (
     ProgressSignalClassification,
     ProgressSignalType,
 )
-from backend.layer6_proactivity.schemas import ProactiveItemType
 
 NOW = datetime(2026, 6, 28)
 

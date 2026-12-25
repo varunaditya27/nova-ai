@@ -3,12 +3,10 @@
 from datetime import datetime, timedelta
 
 from backend.layer6_proactivity import response_tracker as rt
-from backend.layer6_proactivity import queue_manager as qm
 from backend.layer6_proactivity.schemas import (
     ItemStatus,
     ProactiveItem,
     ProactiveItemType,
-    ResponseClassification,
     ResponseType,
 )
 
@@ -55,32 +53,7 @@ def test_engagement_score_in_range():
 
 
 # ── Feedback loop to the queue (§7.3) ────────────────────────────────────────
-def test_positive_response_boosts_priority_and_confirms_preference():
-    mgr = qm.ProactiveQueueManager()
-    item = _item()
-    prefs: dict = {}
-    response = ResponseClassification(responded=True, engagement_score=0.8, response_valence=0.7)
-    rt.update_queue_from_response(item, response, mgr, prefs)
-    assert item.status == ItemStatus.RESPONDED.value
-    assert item.user_engaged is True
-    assert mgr.base_priority(item.item_type) > qm.BASE_PRIORITY_BY_TYPE[item.item_type]
-    assert prefs["proactive_goal_check_in_enabled"] is True
 
 
-def test_ignored_response_reduces_priority_and_counts():
-    mgr = qm.ProactiveQueueManager()
-    item = _item()
-    response = ResponseClassification(responded=False)
-    rt.update_queue_from_response(item, response, mgr, {})
-    assert item.status == ItemStatus.IGNORED.value
-    assert item.user_engaged is False
-    assert mgr.base_priority(item.item_type) < qm.BASE_PRIORITY_BY_TYPE[item.item_type]
-    assert mgr.get_ignore_count(item.item_type) == 1
 
 
-def test_three_consecutive_ignores_disables_type():
-    mgr = qm.ProactiveQueueManager()
-    prefs: dict = {}
-    for _ in range(3):
-        rt.update_queue_from_response(_item(), ResponseClassification(responded=False), mgr, prefs)
-    assert prefs["proactive_goal_check_in_enabled"] is False

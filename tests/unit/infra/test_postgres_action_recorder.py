@@ -1,9 +1,10 @@
 import pytest
+
 pytest.importorskip("sqlalchemy")
 
 from backend.layer8_tools.schemas import ActionRecord, ActionType, ToolOutcome, ToolResult
-from infra.db.engine import make_engine, make_session_factory, init_db
 from infra.db.action_recorder import PostgresActionRecorder
+from infra.db.engine import init_db, make_engine, make_session_factory
 
 
 def _rec(user="u1"):
