@@ -41,7 +41,6 @@ from backend.layer2_memory.schemas import (  # noqa: F401  (re-exported)
     ScoredMemory,
 )
 from backend.layer3_reasoning.schemas import (  # noqa: F401  (re-exported)
-    AdviceGate,
     BackgroundEmotionalState,
     EmotionIntentPacket,
 )
@@ -65,7 +64,6 @@ from .relationship import RelationshipState, SessionSummary
 from .voice import VoiceParameters
 
 __all__ = [
-    "AdviceGate",
     "BackgroundEmotionalState",
     "ContractionPolicy",
     "ConversationMode",

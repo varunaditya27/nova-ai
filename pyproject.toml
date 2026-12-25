@@ -57,6 +57,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501", "DTZ"]
+"evals/*" = ["E501"]
 "migrations/baseline_tables.py" = ["E501"]
 # Prompts and pattern tables read better unwrapped.
 "backend/layer2_memory/keeper_prompt.py" = ["E501"]

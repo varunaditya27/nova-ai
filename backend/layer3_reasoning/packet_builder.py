@@ -10,7 +10,6 @@ never got to look.
 from __future__ import annotations
 
 import logging
-import time
 from collections.abc import Callable
 from typing import Optional
 
@@ -18,10 +17,7 @@ from backend.layer3_reasoning.background_state import compute_background_state
 from backend.layer3_reasoning.emotion_classifier import classify_emotion
 from backend.layer3_reasoning.empathy_hypothesis import generate_empathy_hypothesis
 from backend.layer3_reasoning.instruction_builder import (
-    VALIDATION_NEEDS,
-    construct_advice_gate,
     construct_response_instruction,
-    pacing_for_mode,
 )
 from backend.layer3_reasoning.intent_classifier import classify_intent
 from backend.layer3_reasoning.mismatch_detector import detect_mismatch
@@ -66,7 +62,6 @@ def build_emotion_intent_packet(
     now=None,
 ) -> EmotionIntentPacket:
     """Run all six sub-components and assemble the read-only packet (architecture doc §9)."""
-    start = time.perf_counter()
     episodic_memories = episodic_memories or []
     active_stressors = active_stressors or []
 
@@ -98,9 +93,7 @@ def build_emotion_intent_packet(
 
     # ── SC-5 Empathy Hypothesis ───────────────────────────────────────────────
     hypothesis = _safe(
-        lambda: generate_empathy_hypothesis(
-            emotion, bes, intent, mismatch, relationship_depth, psychological_model),
-        EmpathyHypothesis(is_crisis=crisis_active))
+        lambda: generate_empathy_hypothesis(emotion, bes, intent, mismatch), EmpathyHypothesis())
 
     # ── SC-6 Conversation Mode ────────────────────────────────────────────────
     mode = _safe(
@@ -109,46 +102,17 @@ def build_emotion_intent_packet(
     if crisis_active:
         mode = ConversationMode.CRISIS.value  # crisis is unconditional (§8.2)
 
-    # ── Translate to LLM-facing instructions (§9.1) ───────────────────────────
-    response_instruction, posture_instruction = construct_response_instruction(
-        hypothesis, mode, mismatch)
-    advice_gate = construct_advice_gate(hypothesis, intent.prefers_no_advice)
-    pacing, thinking_pause = pacing_for_mode(mode)
-
-    needs_validation_first = (
-        intent.needs_validation or hypothesis.primary_need in VALIDATION_NEEDS)
-    validation_instruction = (
-        "Explicitly affirm that what they feel makes sense before doing anything else."
-        if needs_validation_first else None)
-
-    confidence_overall = min(
-        emotion.confidence if emotion.confidence > 0 else 1.0,
-        intent.intent_confidence if intent.intent_confidence > 0 else 1.0,
-    )
-
-    latency_ms = int((time.perf_counter() - start) * 1000)
-
     return EmotionIntentPacket(
         primary_emotion=emotion,
         background_state=bes,
         intent=intent,
         topic_domain=intent.topic_domain,
         prefers_no_advice=intent.prefers_no_advice,
-        needs_validation_first=needs_validation_first,
         mismatch=mismatch,
-        mismatch_response_posture=mismatch.mismatch_response_posture,
         empathy_hypothesis=hypothesis,
         conversation_mode=mode,
         crisis_active=crisis_active,
-        crisis_type=emotion.crisis_type,
         crisis_confidence=emotion.crisis_confidence,
-        response_instruction=response_instruction,
-        emotional_posture_instruction=posture_instruction,
-        validation_instruction=validation_instruction,
-        advice_gate=advice_gate,
-        suggested_response_pacing=pacing,
-        suggested_thinking_pause_ms=thinking_pause,
-        classification_latency_ms=latency_ms,
+        response_instruction=construct_response_instruction(hypothesis, mismatch),
         classifier_ok=reading is not None,
-        classification_confidence_overall=confidence_overall,
     )

@@ -1,9 +1,4 @@
-"""Postgres-backed conversation message log — the single permanent thread.
-
-Persists every turn-half (user + nova) so the chat UI can load history, search, and annotate. One
-user-scoped thread; ordering + pagination is by the monotonic row ``id`` (stable, gap-free cursor).
-Returns plain dicts (messages have no backend domain type); the API projects them to ``MessageOut``.
-"""
+"""The conversation: one permanent thread, both sides, newest first by row id. Rows come back as plain dicts."""
 from __future__ import annotations
 
 import uuid

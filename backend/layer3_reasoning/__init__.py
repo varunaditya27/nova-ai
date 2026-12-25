@@ -22,10 +22,6 @@ Six sub-components in two groups:
 
   packet_builder — orchestrates SC-1..SC-6 into the EmotionIntentPacket, translates scores
                    into plain-language LLM instructions (§9.1), and always emits a packet (§12).
-
-Note: response *generation* (Semantic Planner 4a / Emotion Refiner 4b) lives in Layer 4,
-not here — see architecture doc §11. The earlier scaffold placed those stubs in this
-package; they have been relocated to keep Layer 3 read-only and classification-only.
 """
 
 from backend.layer3_reasoning import (
@@ -40,13 +36,11 @@ from backend.layer3_reasoning import (
 )
 from backend.layer3_reasoning.packet_builder import build_emotion_intent_packet
 from backend.layer3_reasoning.schemas import (
-    AdviceGate,
     BackgroundEmotionalState,
     BESLabel,
     ClassificationMethod,
     ConversationMode,
     CrisisType,
-    DisclosureDepth,
     EmotionClassification,
     EmotionIntentPacket,
     EmotionLabel,
@@ -59,7 +53,6 @@ from backend.layer3_reasoning.schemas import (
     MismatchResult,
     MismatchType,
     PrimaryNeed,
-    ResponsePacing,
     ResponsePosture,
     SecondaryEmotion,
     TopicDomain,
@@ -94,9 +87,6 @@ __all__ = [
     "MismatchPosture",
     "PrimaryNeed",
     "ResponsePosture",
-    "DisclosureDepth",
-    "AdviceGate",
-    "ResponsePacing",
     "CrisisType",
     "ClassificationMethod",
     "SecondaryEmotion",

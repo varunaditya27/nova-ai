@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from dataclasses import dataclass
 from enum import Enum
-from typing import Optional
 
 
 class PrimaryNeed(str, Enum):
@@ -36,30 +34,7 @@ class ResponsePosture(str, Enum):
     CRISIS_PROTOCOL = "crisis_protocol"
 
 
-class DisclosureDepth(str, Enum):
-    """How much relational depth the response may assume (architecture doc §7.2)."""
-
-    SURFACE = "surface"
-    MODERATE = "moderate"
-    DEEP = "deep"
-
-
 @dataclass
 class EmpathyHypothesis:
-    """Auditable internal reasoning bridging classification and generation (§7.2)."""
-
-    primary_feeling: str = ""
-    feeling_basis: str = ""
-    secondary_feeling: Optional[str] = None
     primary_need: str = PrimaryNeed.INFORMATION.value
-    secondary_need: Optional[str] = None
     response_posture: str = ResponsePosture.INFORM_WITH_WARMTH.value
-    advice_withheld: bool = False
-    advice_withheld_reason: Optional[str] = None
-    apply_mismatch_posture: bool = False
-    mismatch_posture: Optional[str] = None
-    disclosure_depth_allowed: str = DisclosureDepth.SURFACE.value
-    is_crisis: bool = False
-    skip_emotional_refinement: bool = False
-    generated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    basis_summary: str = ""

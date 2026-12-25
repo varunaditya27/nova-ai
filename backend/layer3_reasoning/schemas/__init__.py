@@ -33,10 +33,10 @@ from .emotion import (
     LLMClassificationOutput,
     SecondaryEmotion,
 )
-from .empathy import DisclosureDepth, EmpathyHypothesis, PrimaryNeed, ResponsePosture
+from .empathy import EmpathyHypothesis, PrimaryNeed, ResponsePosture
 from .intent import IntentClassification, IntentLabel, TopicDomain
 from .mismatch import MismatchPosture, MismatchResult, MismatchType
-from .packet import AdviceGate, EmotionIntentPacket, ResponsePacing
+from .packet import EmotionIntentPacket
 
 __all__ = [
     "ConversationMode",
@@ -57,10 +57,7 @@ __all__ = [
     "MismatchResult",
     "PrimaryNeed",
     "ResponsePosture",
-    "DisclosureDepth",
     "EmpathyHypothesis",
-    "AdviceGate",
-    "ResponsePacing",
     "LLMClassificationOutput",
     "EmotionIntentPacket",
 ]
