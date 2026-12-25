@@ -15,7 +15,7 @@ class WhisperBackend(STTBackend):
     def __init__(
         self,
         endpoint: str = "http://localhost:8881",
-        model: str = "small",
+        model: str = "Systran/faster-whisper-small",
         request_fn: Optional[Callable] = None,
     ) -> None:
         self.endpoint = endpoint.rstrip("/")

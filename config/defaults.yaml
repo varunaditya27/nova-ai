@@ -60,7 +60,7 @@ tts:                          # Layer-9 voice synthesis (Kokoro, OpenAI-compatib
 
 stt:                          # Layer-9 speech-to-text (faster-whisper, OpenAI-compatible)
   endpoint: ${STT_URL:-http://stt:8000}
-  model: small
+  model: Systran/faster-whisper-small
 
 scheduler:
   enabled: true                   # background jobs (background/jobs.py says what each is and how often)

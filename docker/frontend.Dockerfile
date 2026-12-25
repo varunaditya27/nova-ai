@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Nova AI frontend — Next.js standalone server image (shape follows the official with-docker example).
+# The web app: a standalone Next.js server. It finds the backend through NOVA_API_URL when it runs.
 # The build context is frontend/ (the repo-root .dockerignore excludes it); docker-compose sets that up:
 #   docker compose -f docker/docker-compose.yml --profile app build frontend
 ARG NODE_VERSION=24-slim
@@ -13,9 +13,7 @@ FROM node:${NODE_VERSION} AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# next.config.ts rewrites() are fixed at build time, so the backend address is baked in here.
-ARG NEXT_PUBLIC_API_BASE
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_API_BASE=${NEXT_PUBLIC_API_BASE}
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 FROM node:${NODE_VERSION} AS run

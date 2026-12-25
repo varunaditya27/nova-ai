@@ -1,81 +1,123 @@
 name: nova-ai
 
-# Local/dev topology. Published ports bind to 127.0.0.1 only so services (Postgres with
-# dev credentials, and the unauthenticated Chroma API) are never exposed on the LAN.
-# In production, override credentials via .env and place these behind an authenticated gateway
-# rather than publishing ports.
+# Everything Nova needs, on this computer only: every published port is bound to 127.0.0.1.
+#
+#   docker compose -f docker/docker-compose.yml --profile app up -d     the whole app, on http://localhost:3090
+#   docker compose -f docker/docker-compose.yml up -d                   only what it leans on, for development
+#
+# The language model runs in Ollama. By default that is the one installed on this computer (it can use
+# the graphics card). To run it in Docker instead, add `--profile ollama` and set
+# OLLAMA_BASE_URL=http://ollama:11434. Options live in docker/.env; see docker/.env.example.
 
 services:
   postgres:
-    image: postgres:16
+    image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-nova}
+      POSTGRES_USER: nova
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nova}
-      POSTGRES_DB: ${POSTGRES_DB:-nova}
+      POSTGRES_DB: nova
     ports: ["127.0.0.1:5480:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nova}"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U nova -d nova"]
+      interval: 5s
       timeout: 5s
-      retries: 5
-    networks: [nova-network]
+      retries: 12
+    restart: unless-stopped
 
   chroma:
-    image: chromadb/chroma
+    image: chromadb/chroma:1.5.9
+    environment:
+      ANONYMIZED_TELEMETRY: "FALSE"
     ports: ["127.0.0.1:8091:8000"]
     volumes: ["chromadata:/data"]
     healthcheck:
-      # The chroma image has no curl/python/wget, but does ship bash; probe the port via /dev/tcp.
+      # The image has no curl, python or wget, but does ship bash.
       test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/8000"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 5
-    networks: [nova-network]
+      retries: 12
+    restart: unless-stopped
 
+  # Nova's voice. Optional: without it, replies are simply not read aloud.
   kokoro:
-    build:
-      context: ..
-      dockerfile: docker/kokoro.Dockerfile
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.11.0
     ports: ["127.0.0.1:8880:8880"]
-    networks: [nova-network]
+    restart: unless-stopped
 
+  # Turns speech into text. Optional: without it, the microphone says it can't listen just now.
   stt:
-    build:
-      context: ..
-      dockerfile: docker/stt.Dockerfile
+    image: ghcr.io/speaches-ai/speaches:0.9.0-rc.3-cpu
+    environment:
+      PRELOAD_MODELS: '["Systran/faster-whisper-small"]'
     ports: ["127.0.0.1:8881:8000"]
-    networks: [nova-network]
+    volumes: ["sttmodels:/home/ubuntu/.cache/huggingface/hub"]
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:0.40.26
+    profiles: ["ollama"]
+    ports: ["127.0.0.1:11434:11434"]
+    volumes: ["ollama:/root/.ollama"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Downloads the models once, then stops.
+  ollama-models:
+    image: ollama/ollama:0.40.26
+    profiles: ["ollama"]
+    environment:
+      OLLAMA_HOST: ollama:11434
+      NOVA_MAIN_MODEL: ${NOVA_MAIN_MODEL:-qwen2.5:7b}
+    entrypoint: ["/bin/sh", "-c", "ollama pull \"$$NOVA_MAIN_MODEL\" && ollama pull nomic-embed-text"]
+    depends_on:
+      ollama: { condition: service_healthy }
 
   backend:
     build:
       context: ..
       dockerfile: docker/backend.Dockerfile
-    profiles: ["app"]              # started only once api/ exists: `docker compose --profile app up`
+    profiles: ["app"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://nova:${POSTGRES_PASSWORD:-nova}@postgres:5432/nova
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      NOVA_MAIN_MODEL: ${NOVA_MAIN_MODEL:-qwen2.5:7b}
+      NOVA_TIMEZONE: ${NOVA_TIMEZONE:-Asia/Kolkata}
+      NOVA_REGION: ${NOVA_REGION:-india}
+      NOVA_DATA_DIR: /data
     ports: ["127.0.0.1:8090:8000"]
-    env_file: [.env]
-    # Ollama runs on the host (not in compose); host.docker.internal reaches it from the container.
+    volumes: ["novadata:/data"]        # the key that signs receipts; losing it makes old ones uncheckable
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       postgres: { condition: service_healthy }
       chroma: { condition: service_healthy }
-    networks: [nova-network]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
 
   frontend:
     build:
       context: ../frontend
       dockerfile: ../docker/frontend.Dockerfile
-      args:
-        NEXT_PUBLIC_API_BASE: http://backend:8000   # rewrites are fixed at build time; reached over nova-network
     profiles: ["app"]
+    environment:
+      NOVA_API_URL: http://backend:8000
+      NOVA_ALLOWED_HOSTS: ${NOVA_ALLOWED_HOSTS:-}
     ports: ["127.0.0.1:3090:3000"]
-    depends_on: [backend]
-    networks: [nova-network]
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
 
 volumes:
   pgdata:
   chromadata:
-
-networks:
-  nova-network:
-    driver: bridge
+  novadata:
+  ollama:
+  sttmodels:

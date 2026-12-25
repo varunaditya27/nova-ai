@@ -35,4 +35,4 @@ def build_stt_backend(config: dict) -> WhisperBackend:
 
     stt = config.get("stt") or {}
     return WhisperBackend(endpoint=stt.get("endpoint", "http://localhost:8881"),
-                          model=stt.get("model", "small"), request_fn=request)
+                          model=stt.get("model", "Systran/faster-whisper-small"), request_fn=request)
