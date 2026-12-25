@@ -94,11 +94,13 @@ def _from_plans(app, ids: set[str], said: set[str]) -> int:
             places += 1 + sum(_drop_outreach(app, i.item_id) for i in app.queue.for_goal(goal.goal_id))
             app.goals.delete(goal.goal_id)
             continue
-        kept = [e for e in goal.signal_events if e.source_message_id not in ids and e.evidence_text not in said]
-        if len(kept) != len(goal.signal_events):
-            goal.signal_events = kept
-            app.goals.update_goal(goal)
-            places += 1
+        events = [e for e in goal.signal_events if e.source_message_id not in ids and e.evidence_text not in said]
+        notes = [n for n in goal.notes if n.source_message_id not in ids]
+        gone = len(goal.signal_events) - len(events) + len(goal.notes) - len(notes)
+        if gone:
+            goal.signal_events, goal.notes = events, notes
+            app.goals.save(goal)
+            places += gone
     return places
 
 

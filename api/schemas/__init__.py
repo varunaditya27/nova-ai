@@ -21,6 +21,7 @@ from api.schemas.life import (  # noqa: F401
     LongitudinalSummaryOut,
     LookBackOut,
     MilestoneOut,
+    MomentOut,
     MuseumEntryOut,
     MuseumOut,
     PersonDetailOut,

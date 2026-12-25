@@ -50,11 +50,13 @@ class MilestoneOut(BaseModel):
     title: str
     target_date: Optional[str] = None
     status: str = "pending"
+    reached_at: Optional[str] = None
 
 
 class HabitOut(BaseModel):
     title: str
     frequency: str = "weekly"
+    times: int = 1                           # in each day or week
     current_streak: int = 0
     best_streak: int = 0
     total_check_ins: int = 0
@@ -70,6 +72,10 @@ class GoalOut(BaseModel):
     deadline_description: Optional[str] = None
     milestones: list[MilestoneOut] = []
     habits: list[HabitOut] = []
+    why: list[str] = []                      # in their words, oldest first
+    in_the_way: list[str] = []
+    helps: list[str] = []
+    measure: Optional[str] = None
 
 
 class LongitudinalSummaryOut(BaseModel):
@@ -79,6 +85,15 @@ class LongitudinalSummaryOut(BaseModel):
     session_count: int = 0
     dominant_theme: str = ""
     week_narrative: str = ""
+    standout: str = ""                       # one small thing she noticed
+    new_topics: list[str] = []
+    goals_moved: list[str] = []
+    compared: str = ""                       # lighter | heavier than the week before
+
+
+class MomentOut(BaseModel):
+    date: str
+    title: str
 
 
 class ChapterOut(BaseModel):
@@ -89,6 +104,8 @@ class ChapterOut(BaseModel):
     is_current: bool = False
     narrative: str = ""
     growth: list[str] = []
+    theme: str = ""
+    moments: list[MomentOut] = []
 
 
 class LookBackOut(BaseModel):
@@ -125,6 +142,7 @@ class PersonOut(BaseModel):
     is_support_source: bool = False
     active_conflict: bool = False
     mention_count: int = 0
+    first_mentioned: Optional[str] = None
     last_mentioned: Optional[str] = None
 
 

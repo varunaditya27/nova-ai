@@ -1,9 +1,4 @@
-"""Postgres-backed Layer-6 proactive queue — durable outreach candidates.
-
-Persists Layer-6 ``ProactiveItem`` domain objects (JSONB payload keyed by ``item_id``) so the
-proactive queue survives restarts and the scheduler's proactive-check job can load, re-prioritize,
-and write items back. Bound to one user; all queries are user-scoped.
-"""
+"""The messages Nova might send first, and the ones she did. For one user."""
 from __future__ import annotations
 
 from typing import Optional

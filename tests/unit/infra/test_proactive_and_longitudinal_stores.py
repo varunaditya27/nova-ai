@@ -72,7 +72,7 @@ def test_longitudinal_is_user_scoped():
 
 def _life_event(event_id, title, event_date=date(2026, 8, 1), category="career_transition"):
     return LifeEvent(event_id=event_id, user_id="u1", title=title, category=category,
-                     event_date=event_date, significance_score=0.8)
+                     event_date=event_date)
 
 
 def test_life_event_save_and_list_newest_first():

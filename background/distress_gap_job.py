@@ -1,25 +1,33 @@
-"""Layer 6 intake (§9.2): they left after a hard conversation and have been quiet since."""
+"""Layer 6: they have gone quiet. After a hard conversation Nova thinks of them within days; otherwise only once it has been
+much longer than usual for them."""
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from backend.layer6_proactivity import on_post_distress_gap
+from api.clock import as_utc
+from api.steps.listening import rhythm
+from backend.layer6_proactivity import on_long_silence, on_quiet_after_a_hard_talk
 
-_LOOKBACK = timedelta(days=30)
+_LOOK_BACK = timedelta(days=30)
+
+
+def _last_talk(app, left_at: datetime) -> str:
+    """What it was about: the note of that sitting, or the last moment in it."""
+    noted = app.sittings.noted(limit=1)
+    if noted:
+        return noted[0].note
+    moments = app.memories.recent_episodic(app.default_user_id, left_at - timedelta(days=1))
+    return moments[-1].summary if moments else ""
 
 
 def run(app) -> dict:
-    now = datetime.now(UTC)
-    moods = app.messages.moods_since(now - _LOOKBACK)
-    if not moods:
+    now, left_at = datetime.now(UTC), as_utc(app.messages.last_from("user"))
+    if left_at is None:
         return {"queued": False}
-    last = moods[-1]
-    gap_days = (now - last.created_at).days
-    since = [e for e in app.memories.recent_episodic(app.default_user_id, last.created_at - timedelta(days=1))]
-    about = since[-1].summary if since else "They were having a hard time when you last talked"
-    item = on_post_distress_gap(session_summary=about, episode_id=str(last.created_at.date()),
-                                end_valence=last.emotion_vector.valence, gap_days=gap_days, now=now)
-    if item is None:
-        return {"queued": False, "gap_days": gap_days}
-    item.item_id = f"distressgap-{last.created_at:%Y%m%d%H%M}"
-    return {"queued": app.queue.propose(item), "gap_days": gap_days}
+    moods = app.messages.moods_since(now - _LOOK_BACK)
+    about = _last_talk(app, left_at)
+    item = moods and on_quiet_after_a_hard_talk(about or "They were having a hard time when you last talked", left_at,
+                                                moods[-1].emotion_vector.valence, now)
+    if not item and about:
+        item = on_long_silence(about, left_at, rhythm(app, app.messages.history(limit=200)).usual_gap_days, now)
+    return {"queued": bool(item) and app.queue.propose(item), "gap_days": (now - left_at).days}

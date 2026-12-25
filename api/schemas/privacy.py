@@ -67,6 +67,7 @@ class KnowledgeOut(BaseModel):
     ongoing: list[SituationOut] = []
     helps: list[str] = []
     upsets: list[SensitivityOut] = []
+    noticed: list[str] = []                  # what keeps coming round for them
     used_to_be: list[EndedOut] = []        # facts that ended with nothing in their place
     nova_believes: list[BeliefOut] = []
 

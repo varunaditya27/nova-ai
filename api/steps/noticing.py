@@ -8,12 +8,12 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
+from api.writers.goals import ABOUT_IT
 from backend.layer1_input import ThreadStatus, due_threads
 from backend.layer2_memory.keeper import worth_reading
 from backend.layer4_persona import identity_directives
-from backend.layer5_relationship import coaching_directive, detect_coaching_opportunity
-from backend.layer7_goals import decide_goal_reference
-from backend.layer7_goals.progress_monitor import classify_signal_for_goal
+from backend.layer5_relationship import something_noticed
+from backend.layer7_goals import OPEN, by_relevance, say_about, signal
 from backend.layer11_safety.dependency_monitor import tier_directive
 
 logger = logging.getLogger("nova.api")
@@ -82,30 +82,27 @@ def _open_thread(app, ctx) -> list[str]:
 
 
 def _goal(app, ctx) -> list[str]:
-    relevant = app.goals.get_relevant_goals(
-        ctx.message, emotional_state=ctx.emotion_intent.primary_emotion,
-        similarity_fn=app.embedder.similarity, now=ctx.now)
-    signal = classify_signal_for_goal(ctx.message, relevant[0].goal, app.embedder.similarity) if relevant else None
-    decision = decide_goal_reference(
-        relevant, signal, ctx.emotion_intent.primary_emotion, ctx.conversation_mode,
-        ctx.relationship.stage, now=ctx.now)
-    return [decision.response_instruction] if decision.should_reference_goal else []
+    alike = app.embedder.similarity
+    goals = by_relevance(app.goals.load_by_status(OPEN), ctx.message, ctx.now, alike)
+    about_it = bool(goals) and alike(ctx.message, goals[0].title) >= ABOUT_IT
+    line = say_about(goals[0], signal(ctx.message) if about_it else None, ctx.emotion_intent.primary_emotion.valence,
+                     ctx.conversation_mode, about_it, lambda then: app.clock.ago(then, ctx.now)) if goals else ""
+    return [line] if line else []
 
 
-def _coaching(app, ctx) -> list[str]:
+def _their_people(app, ctx) -> list[str]:
     graph = app.people.load_graph(ctx.user_id)
     if graph is None:
         return []
-    opportunity = detect_coaching_opportunity(
-        app.people.active_patterns(ctx.user_id), app.people.recent_events(ctx.user_id), graph,
-        ctx.conversation_mode, ctx.emotion_intent.primary_emotion, ctx.emotion_intent.background_state,
-        ctx.relationship.stage, app.clock.band(ctx.now), now=ctx.now)
-    if not opportunity.opportunity_detected or not opportunity.observation_text:
+    seen = something_noticed(
+        graph, app.people.active_patterns(ctx.user_id), app.people.recent_events(ctx.user_id), mode=ctx.conversation_mode,
+        emotion=ctx.emotion_intent.primary_emotion, background=ctx.emotion_intent.background_state,
+        stage=ctx.relationship.stage, part_of_day=app.clock.band(ctx.now), now=ctx.now,
+        ago=lambda then: app.clock.ago(then, ctx.now))
+    if seen is None:
         return []
-    pattern = opportunity.triggering_pattern
-    if pattern is not None:
-        ctx.surfaced.append(lambda: app.people.mark_pattern_surfaced(pattern.pattern_id, ctx.now))
-    return [coaching_directive(opportunity)]
+    ctx.surfaced.append(lambda: app.people.said_out_loud(ctx.user_id, seen, ctx.now))
+    return [seen.line]
 
 
 def _dependency(app, ctx) -> list[str]:
@@ -130,7 +127,7 @@ def _onboarding(_app, ctx) -> list[str]:
 def moment_lines(app, ctx) -> list[str]:
     lines = [*_after_crisis(app, ctx), *identity_directives(ctx.message), *_posture(ctx)]
     sources = [_when_and_how, _dependency] if ctx.conversation_mode in _TENDER_MODES else \
-        [_when_and_how, _open_thread, _goal, _long_view, _coaching, _dependency, _onboarding]
+        [_when_and_how, _open_thread, _goal, _long_view, _their_people, _dependency, _onboarding]
     for source in sources:
         if len(lines) >= _MAX_LINES:
             break

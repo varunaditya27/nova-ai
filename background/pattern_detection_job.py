@@ -1,37 +1,27 @@
-"""Layer 10 SC-3: recurring patterns in when and how they talk. A pattern keeps its identity from week
-to week, so one already mentioned is not discovered again."""
+"""Layer 10: what keeps coming round for them. One already known is not discovered again."""
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from api.records import emotional_records, episodic_records, session_records
-from backend.layer6_proactivity import on_behavioral_pattern
-from backend.layer10_longitudinal.progress_tracker import detect_behavioral_patterns
+from api.records import emotional_records, episodic_records
+from backend.layer6_proactivity import on_pattern
+from backend.layer10_longitudinal import find_rhythms
 
-_WINDOW = timedelta(days=90)
-
-
-def _identity(pattern) -> tuple[str, str]:
-    """The description without the numbers that drift from week to week."""
-    return pattern.pattern_type, pattern.description.split(" (")[0].split(" — ")[0]
+_WINDOW = timedelta(days=180)
 
 
 def run(app) -> dict:
-    since = datetime.now(UTC) - _WINDOW
-    found = detect_behavioral_patterns(emotional_records(app, since), session_records(app, since),
-                                       episodic_records(app, since))
-    before = {_identity(p): p for p in app.longitudinal.active_patterns()}
-    new = []
+    now = datetime.now(UTC)
+    found = find_rhythms(emotional_records(app, now - _WINDOW), episodic_records(app, now - _WINDOW))
+    before = {(p.pattern_type, p.about): p for p in app.longitudinal.active_patterns()}
+    new = 0
     for pattern in found:
-        earlier = before.pop(_identity(pattern), None)
-        if earlier is None:
-            new.append(pattern)
-        else:
+        earlier = before.pop((pattern.pattern_type, pattern.about), None)
+        if earlier is not None:
             pattern.pattern_id = earlier.pattern_id
+            continue
+        new += 1
+        app.queue.propose(on_pattern(pattern.pattern_id, pattern.description, now))
     app.longitudinal.save_patterns(found)
     app.longitudinal.deactivate_patterns([p.pattern_id for p in before.values()])
-    for pattern in new:
-        item = on_behavioral_pattern(pattern)
-        item.item_id = f"pattern-{pattern.pattern_id}"
-        app.queue.propose(item)
-    return {"patterns": len(found), "new_patterns": len(new)}
+    return {"patterns": len(found), "new_patterns": new}

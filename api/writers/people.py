@@ -3,14 +3,8 @@ from __future__ import annotations
 
 import re
 
-from backend.layer5_relationship import (
-    create_node,
-    extract_events,
-    infer_relationship_from_context,
-    is_tentative_match,
-    resolve_entity,
-)
-from backend.layer5_relationship.schemas import PersonNote, RelationshipType, SocialGraph
+from backend.layer5_relationship import extract_events, feel_about, mention, relationship_named, settles
+from backend.layer5_relationship.schemas import PersonNote, RelationshipType, SocialGraph, SocialNode
 
 _TYPE = {
     "family": RelationshipType.FAMILY_IMMEDIATE, "partner": RelationshipType.ROMANTIC_PARTNER,
@@ -24,7 +18,6 @@ _ROLE = re.compile(r"\b(mother|mom|mum|amma|father|dad|papa|appa|sister|brother|
                    r"grandmother|grandfather|dadi|dada|nani|nana|ajji|wife|husband|girlfriend|boyfriend|"
                    r"son|daughter|roommate|lab partner|boss|manager|professor|dog|cat|pet)\b", re.IGNORECASE)
 _ROLE_NAME = re.compile(rf"^(my |the )?{_ROLE.pattern}$", re.IGNORECASE)
-_VALENCE_STEP = 0.25
 _NOTES_KEPT = 5
 
 
@@ -37,16 +30,29 @@ def _role(person: dict, message: str) -> str:
     return near.group(1).lower() if near else ("pet" if person["relationship"] == "pet" else "")
 
 
-def _find(graph, person: dict, role: str, message: str):
-    person_id, confidence = resolve_entity(person["name"], message, list(graph.nodes.values()))
-    if person_id is not None and not is_tentative_match(confidence):
-        return graph.nodes[person_id]
+def _find(graph, person: dict, role: str):
+    said = person["name"].lower().strip()
+    for node in graph.nodes.values():
+        if said in (a.lower() for a in [node.display_name, *node.name_aliases]):
+            return node
     # "my sister" and "Priya" are one person once we learn Priya is the sister, whichever came first.
     for node in graph.nodes.values():
         named_by_role = bool(_ROLE_NAME.match(node.display_name)) or bool(_ROLE_NAME.match(person["name"]))
         if role and node.relationship_subtype == role and named_by_role:
             return node
     return None
+
+
+def _describe(node, person: dict, role: str, message: str, message_id: str) -> None:
+    if _ROLE_NAME.match(node.display_name) and not _ROLE_NAME.match(person["name"]):
+        node.display_name = person["name"]
+    if person["name"].lower() not in (a.lower() for a in node.name_aliases):
+        node.name_aliases.append(person["name"])
+    kind = _TYPE.get(person["relationship"])
+    node.relationship_type = (kind.value if kind else relationship_named(person["name"], message)) or node.relationship_type
+    node.relationship_subtype = role or node.relationship_subtype
+    if person["note"] and person["note"] not in (n.text for n in node.notes):
+        node.notes = [*node.notes, PersonNote(person["note"], message_id)][-_NOTES_KEPT:]
 
 
 def note_people(app, ctx, people: list[dict]) -> None:
@@ -56,35 +62,23 @@ def note_people(app, ctx, people: list[dict]) -> None:
     touched = {}
     for person in people:
         role = _role(person, ctx.message)
-        kind = _TYPE.get(person["relationship"])
-        relation = kind.value if kind else infer_relationship_from_context(person["name"], ctx.message)
-        node = _find(graph, person, role, ctx.message)
+        node = _find(graph, person, role)
         if node is None:
-            node = create_node(person["name"], now=ctx.now)
+            node = SocialNode(display_name=person["name"])
             graph.nodes[node.person_id] = node
-        elif node.person_id not in touched:
-            node.mention_count += 1
-            node.last_mentioned = ctx.now
-        if _ROLE_NAME.match(node.display_name) and not _ROLE_NAME.match(person["name"]):
-            node.display_name = person["name"]
-        if person["name"].lower() not in (a.lower() for a in node.name_aliases):
-            node.name_aliases.append(person["name"])
-        if relation:
-            node.relationship_type = relation
-        node.relationship_subtype = role or node.relationship_subtype
-        if person["note"] and person["note"] not in (n.text for n in node.notes):
-            node.notes = [*node.notes, PersonNote(person["note"], ctx.user_message_id or "")][-_NOTES_KEPT:]
-        if ctx.user_message_id:
+        if node.person_id not in touched:
+            mention(node, ctx.now)
             node.source_message_ids.append(ctx.user_message_id)
-        touched[node.person_id] = node
+        _describe(node, person, role, ctx.message, ctx.user_message_id)
+        touched[node.person_id] = person["note"]
 
     if len(touched) == 1:          # with two people in a message, whose the feeling is would be a guess
-        (person_id, node), = touched.items()
-        valence = ctx.emotion_intent.primary_emotion.valence
-        node.relationship_valence += _VALENCE_STEP * (valence - node.relationship_valence)
-        for event in extract_events(ctx.message, session_id=ctx.session_id, person_id=person_id, now=ctx.now):
-            event.source_message_id = ctx.user_message_id or ""
+        (person_id, note), = touched.items()
+        emotion = ctx.emotion_intent.primary_emotion
+        feel_about(graph.nodes[person_id], emotion.valence)
+        for event in extract_events(ctx.message, person_id=person_id, note=note, intensity=emotion.intensity, now=ctx.now,
+                                    source_message_id=ctx.user_message_id):
+            if settles(event):
+                app.people.settle(ctx.user_id, person_id)
             app.people.save_event(ctx.user_id, event)
-    graph.version += 1
-    graph.last_updated = ctx.now
     app.people.save_graph(graph)

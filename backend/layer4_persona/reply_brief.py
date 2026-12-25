@@ -21,6 +21,7 @@ class ReplyBrief:
     facts: list[str] = field(default_factory=list)      # stable truths about them
     people: list[str] = field(default_factory=list)     # "Priya (sister)"
     ongoing: list[str] = field(default_factory=list)    # what is going on in their life
+    goals: list[str] = field(default_factory=list)      # what they are working toward, and why
     memories: list[str] = field(default_factory=list)   # "a few weeks ago: ..."
     looking_back: list[str] = field(default_factory=list)   # what they are asking her to remember
     last_times: list[str] = field(default_factory=list)     # "yesterday: they were ..."
@@ -107,6 +108,7 @@ def build_system_prompt(brief: ReplyBrief) -> str:
     known = _section("What you know about them (use only what fits; never recite it)", brief.facts)
     known += _section("People in their life", brief.people)
     known += _section("Going on in their life", brief.ongoing)
+    known += _section("What they are working toward", brief.goals)
     known += _section("What this brings back (things they told you before)", brief.memories)
     known += _section("They are asking about the past. This is what you have; answer from it, and say so if it isn't there",
                       brief.looking_back)

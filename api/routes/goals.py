@@ -1,4 +1,5 @@
 """Goals: what they said they want, and how it is going."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -8,23 +9,49 @@ from fastapi import APIRouter, Depends, HTTPException
 from api.clock import iso
 from api.dependencies import get_state
 from api.schemas import GoalCreate, GoalOut, GoalUpdate, HabitOut, MilestoneOut
-from backend.layer7_goals.schemas import Goal, GoalStatus
+from backend.layer7_goals import OPEN, Goal, GoalStatus, NoteKind, reach_milestone
 
 router = APIRouter(prefix="/goals", tags=["goals"])
 
 _STATUSES = {s.value for s in GoalStatus}
-_OPEN = [GoalStatus.TENTATIVE.value, GoalStatus.ACTIVE.value, GoalStatus.ON_TRACK.value, GoalStatus.AT_RISK.value]
+_LISTED = [GoalStatus.TENTATIVE.value, *OPEN]
 
 
 def _out(g) -> GoalOut:
     return GoalOut(
-        goal_id=str(g.goal_id), title=g.title, status=g.status, progress_score=g.progress_score,
-        description=g.description or "", deadline=iso(g.deadline), deadline_description=g.deadline_description,
-        milestones=[MilestoneOut(milestone_id=str(m.milestone_id), title=m.title or m.description,
-                                 target_date=iso(m.target_date), status=m.status) for m in g.milestones],
-        habits=[HabitOut(title=h.title, frequency=h.frequency, current_streak=h.current_streak,
-                         best_streak=h.best_streak, total_check_ins=h.total_check_ins)
-                for h in g.habits if h.status == "active"])
+        goal_id=str(g.goal_id),
+        title=g.title,
+        status=g.status,
+        progress_score=g.progress_score,
+        description=g.description or "",
+        deadline=iso(g.deadline),
+        deadline_description=g.deadline_description,
+        milestones=[
+            MilestoneOut(
+                milestone_id=str(m.milestone_id),
+                title=m.title or m.description,
+                target_date=iso(m.target_date),
+                status=m.status,
+                reached_at=iso(m.reached_at),
+            )
+            for m in g.milestones
+        ],
+        habits=[
+            HabitOut(
+                title=h.title,
+                frequency=h.frequency,
+                times=h.target_count_per_period,
+                current_streak=h.current_streak,
+                best_streak=h.best_streak,
+                total_check_ins=h.total_check_ins,
+            )
+            for h in g.habits
+        ],
+        why=g.noted(NoteKind.WHY),
+        in_the_way=g.noted(NoteKind.IN_THE_WAY),
+        helps=g.noted(NoteKind.HELPS),
+        measure=g.metric_description,
+    )
 
 
 def _found(state, goal_id: str) -> Goal:
@@ -36,7 +63,7 @@ def _found(state, goal_id: str) -> Goal:
 
 @router.get("", response_model=list[GoalOut])
 def list_goals(status: str | None = None, state=Depends(get_state)):
-    return [_out(g) for g in state.goals.load_by_status([status] if status else _OPEN)]
+    return [_out(g) for g in state.goals.load_by_status([status] if status else _LISTED)]
 
 
 @router.get("/{goal_id}", response_model=GoalOut)
@@ -49,9 +76,15 @@ def create_goal(body: GoalCreate, state=Depends(get_state)):
     if not body.title.strip():
         raise HTTPException(status_code=422, detail="title must not be empty")
     now = datetime.now(UTC)
-    goal = Goal(title=body.title.strip(), description=body.description, status=GoalStatus.ACTIVE.value,
-                created_at=now, last_mentioned_at=now, first_active_at=now, status_changed_at=now)
-    state.goals.add_goal(goal)
+    goal = Goal(
+        title=body.title.strip(),
+        description=body.description,
+        status=GoalStatus.ACTIVE.value,
+        created_at=now,
+        last_mentioned_at=now,
+        status_changed_at=now,
+    )
+    state.goals.save(goal)
     return _out(goal)
 
 
@@ -64,20 +97,16 @@ def update_goal(goal_id: str, body: GoalUpdate, state=Depends(get_state)):
         goal.status, goal.status_changed_at = body.status, datetime.now(UTC)
     if body.progress_score is not None:
         goal.progress_score = max(0.0, min(1.0, body.progress_score))
-    state.goals.update_goal(goal)
+    state.goals.save(goal)
     return _out(goal)
 
 
 @router.post("/{goal_id}/milestones/{milestone_id}/reached", response_model=GoalOut)
-def reach_milestone(goal_id: str, milestone_id: str, state=Depends(get_state)):
+def tick_off(goal_id: str, milestone_id: str, state=Depends(get_state)):
     goal = _found(state, goal_id)
-    milestone = next((m for m in goal.milestones if str(m.milestone_id) == milestone_id), None)
-    if milestone is None:
+    if not reach_milestone(goal, milestone_id, datetime.now(UTC)):
         raise HTTPException(status_code=404, detail="milestone not found")
-    if milestone.status != "reached":
-        milestone.status = "reached"
-        goal.progress_score = min(1.0, goal.progress_score + milestone.progress_weight)
-        state.goals.update_goal(goal)
+    state.goals.save(goal)
     return _out(goal)
 
 

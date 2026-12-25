@@ -14,7 +14,7 @@ const sentence = (parts: (string | false)[], otherwise: string) => {
   return said ? `${said.charAt(0).toUpperCase()}${said.slice(1)}.` : otherwise;
 };
 
-/** Why nothing was sent. The keys are the reasons Layer 6's timing gate gives. */
+/** Why nothing was sent. The keys are the reasons Layer 6 gives (choosing.py). */
 const HELD_BACK: Record<string, string> = {
   "nothing due": "Nothing worth bringing up right now.",
   "still getting to know each other": "Still getting to know you, so I’m staying quiet for now.",
@@ -25,7 +25,13 @@ const HELD_BACK: Record<string, string> = {
   post_crisis_sensitivity: "Giving you some quiet after a hard moment.",
   relationship_too_new: "Too soon. We’ve only just met.",
   user_quiet_period: "You asked for quiet, so I’m keeping it.",
-  user_disabled_all_proactive: "You’ve asked me not to write first, so I won’t.",
+  turned_off: "You’ve asked me not to write first, so I won’t.",
+  not_when_they_are_around: "Something is waiting for an hour when you’re usually around.",
+  before_earliest_send_time: "Something is coming up, but not yet.",
+  not_in_a_bad_stretch: "Nothing that can’t wait until things are lighter.",
+  too_early_for_this: "I’d like to know you better before I bring this up.",
+  nothing_good_to_say: "I had a thought, but nothing worth sending.",
+  "could not find the right words": "I tried to write to you and didn’t like how it sounded.",
 };
 
 export const CHORES: Chore[] = [

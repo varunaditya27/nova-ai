@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from background import life_calendar_job, narrative_arc_job, weekly_summary_job
+from background import life_calendar_job, narrative_arc_job, pattern_detection_job, weekly_summary_job
 from background.jobs import JOBS, is_due, run_job
 from background.scheduler import run_due
 from tests.app.conftest import NOON
@@ -60,12 +60,38 @@ def test_the_week_is_written_once_from_what_happened(a_week, nova, model, client
     assert week["week_narrative"] == "They got the internship, and told their parents."
 
 
+def test_a_week_says_what_was_new_what_moved_and_how_it_compared(say, friends, nova, model, client, monkeypatch):
+    client.post("/goals", json={"title": "Run 5k"})
+    model.goal = {"about": "G1", "progress": "forward", "sure": 0.9}
+    low, high = {"valence": -0.5, "primary_label": "sadness"}, {"valence": 0.6, "primary_label": "joy"}
+    for n in range(3):
+        say("work is grinding me down", days=n, session=f"a{n}", reading=low, notes={
+            "moment": {"summary": f"Work ground them down {n}", "topics": ["work"], "importance": 3}})
+    at(monkeypatch, weekly_summary_job, NOON + timedelta(days=8))
+    model.journal = {"summary": "A grinding week."}
+    weekly_summary_job.run(nova)
+    for n in range(7, 10):
+        say("finished the run 5k plan today", days=n, session=f"b{n}", reading=high, notes={
+            "moment": {"summary": f"They went to pottery {n}", "topics": ["pottery"], "importance": 3}})
+    at(monkeypatch, weekly_summary_job, NOON + timedelta(days=15))
+    model.journal = {"summary": "Clay.", "standout": "You laughed about the wonky bowl."}
+    weekly_summary_job.run(nova)
+    evidence = model.asked("journal")[-1][2]
+    for line in ("New this week: pottery", "They sounded lighter than the week before", "A grinding week.", "Run 5k"):
+        assert line in evidence, line
+    week = client.get("/longitudinal/summaries").json()[0]
+    assert week["compared"] == "lighter" and week["new_topics"] == ["pottery"] and "wonky bowl" in week["standout"]
+    assert week["goals_moved"] and "Run 5k" in week["goals_moved"][0]
+
+
 def test_the_chapter_is_written_and_can_be_read(a_week, nova, model, client, monkeypatch):
     model.journal = {"title": "The internship", "summary": "It began with Razorpay.", "growth": ["Told their parents first"]}
-    at(monkeypatch, narrative_arc_job, NOON + timedelta(days=10))
+    monkeypatch.setattr(nova.clock, "today", lambda moment=None: (NOON + timedelta(days=10)).date() if moment is None
+                        else type(nova.clock).today(nova.clock, moment))
     narrative_arc_job.run(nova)
     chapters = client.get("/longitudinal/chapters").json()
     assert chapters[-1]["title"] == "The internship" and chapters[-1]["is_current"]
+    assert [m["title"] for m in chapters[-1]["moments"]][:1] == ["They got the internship at Razorpay"]
 
 
 def test_an_anniversary_becomes_a_look_back(a_week, nova, model, client, monkeypatch):
@@ -75,6 +101,34 @@ def test_an_anniversary_becomes_a_look_back(a_week, nova, model, client, monkeyp
     at(monkeypatch, life_calendar_job, NOON + timedelta(days=366))
     assert life_calendar_job.run(nova)["retrospectives"] >= 1
     assert client.get("/longitudinal/lookbacks").json()
+    at(monkeypatch, life_calendar_job, NOON + timedelta(days=732))
+    assert life_calendar_job.run(nova)["retrospectives"] == 1, "and the year after that"
+
+
+def test_a_look_back_knows_both_ends(a_week, say, nova, model, monkeypatch):
+    at(monkeypatch, life_calendar_job, NOON + timedelta(days=1))
+    life_calendar_job.run(nova)
+    say("we shipped the thing at last", days=364, session="y", notes={
+        "moment": {"summary": "They shipped their first big project", "topics": ["work"], "importance": 4}})
+    model.journal = {"headline": "A year", "narrative": "Then and now."}
+    at(monkeypatch, life_calendar_job, NOON + timedelta(days=366))
+    life_calendar_job.run(nova)
+    evidence = next(p for _, _, p in model.asked("journal") if "Look back" in p)
+    assert "Then, 21 December: They got the internship at Razorpay" in evidence
+    assert "Now, 20 December: They shipped their first big project" in evidence
+
+
+def test_what_keeps_coming_round_is_noticed_and_shown(friends, say, nova, client, monkeypatch):
+    for n in range(8):
+        for day, mood in ((0, -0.6), (3, 0.5)):              # Mondays and Thursdays
+            say("one more week of this", days=7 * n + day, session=f"s{n}{day}", reading={"valence": mood}, notes={
+                "moment": {"summary": f"Something about pottery {n}{day}", "topics": ["pottery" if day else "work"], "importance": 2}})
+    at(monkeypatch, pattern_detection_job, NOON + timedelta(days=60))
+    assert pattern_detection_job.run(nova)["new_patterns"] == 3
+    assert pattern_detection_job.run(nova)["new_patterns"] == 0
+    noticed = client.get("/knowledge").json()["noticed"]
+    assert set(noticed) == {"Mondays tend to be harder for them than other days.", "Work keeps weighing on them.",
+                            "They light up when they talk about pottery."}
 
 
 def test_the_page_shows_when_each_last_ran(client):

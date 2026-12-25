@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 
 from api.dependencies import get_state
-from api.schemas import ChapterOut, LongitudinalSummaryOut, LookBackOut
+from api.schemas import ChapterOut, LongitudinalSummaryOut, LookBackOut, MomentOut
 
 router = APIRouter(prefix="/longitudinal", tags=["longitudinal"])
 
@@ -13,7 +13,8 @@ def _week(s) -> LongitudinalSummaryOut:
     return LongitudinalSummaryOut(
         summary_id=s.summary_id, week_start_date=s.week_start_date.isoformat(),
         week_end_date=s.week_end_date.isoformat(), session_count=s.session_count,
-        dominant_theme=s.dominant_theme, week_narrative=s.week_narrative)
+        dominant_theme=s.dominant_theme, week_narrative=s.week_narrative, standout=s.standout,
+        new_topics=s.new_topics, goals_moved=s.goals_moved, compared=s.compared)
 
 
 @router.get("/summaries", response_model=list[LongitudinalSummaryOut])
@@ -35,7 +36,8 @@ def chapters(state=Depends(get_state)):
     arc = state.longitudinal.load_narrative_arc()
     return [ChapterOut(chapter_id=c.chapter_id, title=c.title, start_date=c.start_date.isoformat(),
                        end_date=c.end_date.isoformat() if c.end_date else None, is_current=c.is_current,
-                       narrative=c.narrative_summary, growth=c.growth_observed)
+                       narrative=c.narrative_summary, growth=c.growth_observed, theme=c.primary_theme,
+                       moments=[MomentOut(date=x.date.isoformat(), title=x.title) for x in c.defining_moments])
             for c in reversed(arc.chapters if arc else [])]
 
 

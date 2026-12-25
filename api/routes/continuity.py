@@ -11,7 +11,7 @@ from api.dependencies import get_state
 from api.outreach import waiting
 from api.schemas import CalendarOut, HomeOut, MuseumEntryOut, MuseumOut
 from api.steps.replying import display_name
-from backend.layer7_goals.schemas import GoalStatus
+from backend.layer7_goals import GoalStatus
 
 router = APIRouter(tags=["continuity"])
 

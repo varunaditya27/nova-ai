@@ -1,30 +1,65 @@
-"""Layer 7 on the live path: goals the user states, progress they mention, and when to ask about them."""
+"""Layer 7 after the reply: a goal they state, what they say about one they have, and when to ask about it."""
 from __future__ import annotations
 
-from api.proactive_gen import goal_checkin_item
-from backend.layer7_goals import decompose_goal, run_goal_pipeline
-from backend.layer7_goals.schemas import GoalStatus
+from datetime import datetime
 
-_OPEN = [GoalStatus.ACTIVE.value, GoalStatus.ON_TRACK.value, GoalStatus.AT_RISK.value]
+from backend.layer2_memory.keeper import worth_reading
+from backend.layer6_proactivity import on_goal_date
+from backend.layer7_goals import (
+    OPEN,
+    Goal,
+    GoalStatus,
+    check_in,
+    might_be_about_a_goal,
+    plan,
+    read_goal,
+    record,
+    take_in,
+)
+
+ABOUT_IT = 0.5                       # how close a message is to a goal's title when it is about that goal
+_SAME_GOAL = 0.82
+_KNOWN = [*OPEN, GoalStatus.TENTATIVE.value, GoalStatus.PAUSED.value]
 
 
-def _read(app):
-    return lambda prompt: app.read_json("You extract structured data. Return JSON only.", [], prompt)
+def _habits(app, ctx, goals: list[Goal], now: datetime) -> None:
+    for goal in goals:
+        if goal.status in OPEN and check_in(goal, ctx.message, ctx.user_message_id, now, app.embedder.similarity, ABOUT_IT):
+            app.goals.save(goal)
+
+
+def _what_they_said(app, ctx, goals: list[Goal], now: datetime) -> None:
+    alike = app.embedder.similarity
+    if not worth_reading(ctx.message) or not might_be_about_a_goal(ctx.message, goals, alike):
+        return
+    heard = read_goal(ctx.message, goals, now, alike, _SAME_GOAL, app.read_json)
+    if heard is None or app.messages.get(ctx.user_message_id)["redacted"]:       # forgotten while it was being read
+        return
+    goal = heard.goal or Goal(title=heard.title, raw_statement=ctx.message, source_message_id=ctx.user_message_id,
+                              created_at=now, status=GoalStatus.ACTIVE.value, status_changed_at=now)
+    take_in(goal, heard, ctx.user_message_id, now)
+    if heard.goal is not None and heard.progress is not None:
+        record(goal, heard.progress, heard.step_id, ctx.user_message_id, now)
+    app.goals.save(goal)
+    if heard.goal is None:
+        goal.milestones, goal.habits = plan(goal, now, app.read_json)
+        app.goals.save(goal)
+
+
+def _ask_when_a_date_is_near(app, now: datetime) -> None:
+    for goal in app.goals.load_by_status(OPEN):
+        dates = [(m.target_date, m.title) for m in goal.milestones if m.target_date and m.status != "reached"]
+        if goal.deadline:
+            dates.append((goal.deadline, goal.deadline_description or "the day they set themselves"))
+        ahead = min((d for d in dates if d[0] >= now), default=None)
+        if ahead is not None:
+            app.queue.propose(on_goal_date(goal.goal_id, goal.title, ahead[1], ahead[0], now))
 
 
 def follow(app, ctx) -> None:
     now = app.clock.local(ctx.now)               # a habit's day is their day, not UTC's
-    output = run_goal_pipeline(
-        ctx.message, goal_store=app.goals, message_id=ctx.user_message_id or "",
-        extractor_llm_fn=_read(app), similarity_fn=app.embedder.similarity, now=now)
-    for goal_id in output.new_goals_created:
-        goal = app.goals.get(goal_id)
-        goal.source_message_id = ctx.user_message_id or ""
-        goal.milestones, goal.habits = decompose_goal(goal, llm_fn=_read(app), now=now)
-        app.goals.update_goal(goal)
-    if app.onboarding.state()["cold_start_active"]:
-        return                                      # Nova doesn't reach out first to someone new
-    for goal in app.goals.load_by_status(_OPEN):
-        item = goal_checkin_item(goal, now)
-        if item is not None:
-            app.queue.propose(item)
+    goals = app.goals.load_by_status(_KNOWN)
+    _habits(app, ctx, goals, now)
+    _what_they_said(app, ctx, goals, now)
+    if not app.onboarding.state()["cold_start_active"]:        # Nova doesn't write first to someone new
+        _ask_when_a_date_is_near(app, now)

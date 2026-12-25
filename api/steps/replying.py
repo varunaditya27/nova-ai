@@ -1,4 +1,5 @@
 """Layer 4 on the live path: gather everything this reply should know, then write it."""
+
 from __future__ import annotations
 
 import logging
@@ -10,6 +11,9 @@ from api.steps.noticing import FELT, SOUNDS, moment_lines
 from api.transcript import recent_history
 from backend.layer2_memory import current_situations, facts_for, in_words
 from backend.layer4_persona import ReplyBrief, how_they_talk, reply_length, write_reply
+from backend.layer5_relationship import standing
+from backend.layer7_goals import OPEN, by_relevance
+from backend.layer7_goals import in_words as in_words_goal
 from infra.db.format_profile_store import PostgresFormatProfileStore
 from infra.db.message_search import telling_words
 
@@ -18,11 +22,13 @@ logger = logging.getLogger("nova.api")
 _STILL_TALKING = timedelta(hours=1)
 _SELF_BELIEFS = 3
 _PEOPLE = 6
+_LONG_KNOWN = timedelta(days=90)
 _ONGOING = 5
-_AVOID = 4                         # what upsets them, most often said first
-_HARD = -0.4                       # valence at which a message is plainly bad news
-_NOTES = 6                         # about somebody they are talking about right now
-_LATELY = 80                       # messages, both sides, to read their manner off
+_GOALS = 3
+_AVOID = 4  # what upsets them, most often said first
+_HARD = -0.4  # valence at which a message is plainly bad news
+_NOTES = 6  # about somebody they are talking about right now
+_LATELY = 80  # messages, both sides, to read their manner off
 _OPENED_UP = 3
 _TRUSTED = "They have trusted you with hard things more than once. Honour that; never act surprised by it."
 _FAMILIARITY = {
@@ -51,19 +57,38 @@ def _familiarity(relationship, said: list[str]) -> str:
     return " ".join(p for p in (_FAMILIARITY[relationship.stage], trusted, how_they_talk(relationship, said)) if p)
 
 
+def _between(app, ctx, node) -> str:
+    """How things stand between them and someone they are talking about right now."""
+    stands = standing([e for e in app.people.recent_events(ctx.user_id) if e.person_id == node.person_id], ctx.now)
+    parts = ["has been there for them more than once"] if stands.supports_them else []
+    if stands.open_conflict is not None:
+        parts.append(
+            f"they fell out {app.clock.ago(stands.open_conflict.reported_timestamp, ctx.now)} "
+            "and you haven't heard that it's settled"
+        )
+    if node.first_mentioned and ctx.now - node.first_mentioned >= _LONG_KNOWN:
+        parts.append(f"you first heard of them {app.clock.ago(node.first_mentioned, ctx.now)}")
+    return "; ".join(parts)
+
+
 def _people_lines(app, ctx) -> list[str]:
     graph = app.people.load_graph(ctx.user_id)
     if graph is None:
         return []
     said = ctx.message.lower()
-    people = sorted(graph.nodes.values(), reverse=True, key=lambda n: (
-        any(a.lower() in said for a in [n.display_name, *n.name_aliases] if a), n.mention_count))
+    people = sorted(
+        graph.nodes.values(),
+        reverse=True,
+        key=lambda n: (any(a.lower() in said for a in [n.display_name, *n.name_aliases] if a), n.mention_count),
+    )
     lines = []
     for node in people[:_PEOPLE]:
         relation = node.relationship_subtype or node.relationship_type.replace("_", " ")
         about = "" if relation == "unknown" else f" ({relation})"
         named = any(a.lower() in said for a in [node.display_name, *node.name_aliases] if a)
-        notes = "; ".join(n.text for n in node.notes[-_NOTES if named else -1:])
+        notes = "; ".join(n.text for n in node.notes[-_NOTES if named else -1 :])
+        if named:
+            notes = "; ".join(filter(None, [notes, _between(app, ctx, node)]))
         lines.append(f"{node.display_name}{about}" + (f": {notes}" if notes else ""))
     return lines
 
@@ -95,23 +120,43 @@ def build_brief(app, ctx) -> ReplyBrief:
     if uwm and uwm.psychological_model.preferred_support_style:
         known.append(f"What helps them: {uwm.psychological_model.preferred_support_style}")
     if uwm:
-        known += [f"Avoid: {t.description}" for t in sorted(
-            uwm.psychological_model.known_triggers, key=lambda t: t.evidence_count, reverse=True)[:_AVOID]]
+        known += [
+            f"Avoid: {t.description}"
+            for t in sorted(uwm.psychological_model.known_triggers, key=lambda t: t.evidence_count, reverse=True)[:_AVOID]
+        ]
     last_times, earlier = _log(app, ctx)
     asked = PostgresFormatProfileStore(app.session_factory, ctx.user_id).load().asked_length
     return ReplyBrief(
-        name=display_name(app), now=app.clock.in_words(ctx.now), last_spoke=_last_spoke(app, ctx),
+        name=display_name(app),
+        now=app.clock.in_words(ctx.now),
+        last_spoke=_last_spoke(app, ctx),
         familiarity=_familiarity(relationship, said),
-        facts=known, people=_people_lines(app, ctx),
+        facts=known,
+        people=_people_lines(app, ctx),
+        goals=[
+            in_words_goal(g, lambda then: app.clock.ago(then, ctx.now))
+            for g in by_relevance(app.goals.load_by_status(OPEN), ctx.message, ctx.now, app.embedder.similarity)[:_GOALS]
+        ],
         ongoing=[s.description for s in current_situations(uwm, ctx.now)[:_ONGOING]],
-        memories=[f"{s.fuzzy_temporal_label}: {s.memory.summary}{_felt(s.memory.emotion_vector)}"
-                  for s in ctx.recalled_memories],
-        bad_news=ctx.emotion_intent.primary_emotion.valence <= _HARD, remembering=asks_to_remember(ctx.message),
-        looking_back=ctx.looking_back, last_times=last_times, earlier=earlier,
+        memories=[
+            f"{s.fuzzy_temporal_label}: {s.memory.summary}{_felt(s.memory.emotion_vector)}" for s in ctx.recalled_memories
+        ],
+        bad_news=ctx.emotion_intent.primary_emotion.valence <= _HARD,
+        remembering=asks_to_remember(ctx.message),
+        looking_back=ctx.looking_back,
+        last_times=last_times,
+        earlier=earlier,
         nova_self=[b.statement for b in _self_beliefs(app)],
-        moment=moment_lines(app, ctx), asked_length=asked,
-        max_chars=reply_length(ctx.conversation_mode, app.clock.band(ctx.now), ctx.emotion_intent.background_state,
-                               relationship.response_length_preference) + (400 if asked == "long" else 0))
+        moment=moment_lines(app, ctx),
+        asked_length=asked,
+        max_chars=reply_length(
+            ctx.conversation_mode,
+            app.clock.band(ctx.now),
+            ctx.emotion_intent.background_state,
+            relationship.response_length_preference,
+        )
+        + (400 if asked == "long" else 0),
+    )
 
 
 def _unknown(brief: ReplyBrief, message: str, history: list) -> str:
@@ -119,8 +164,20 @@ def _unknown(brief: ReplyBrief, message: str, history: list) -> str:
     my cat?" with no cat anywhere will describe the cat; no instruction in the abstract stops it, a plain fact does."""
     if not brief.remembering:
         return ""
-    held = " ".join([brief.name, *brief.facts, *brief.people, *brief.ongoing, *brief.memories, *brief.looking_back,
-                     *brief.last_times, brief.earlier, *(turn["content"] for turn in history)]).lower()
+    held = " ".join(
+        [
+            brief.name,
+            *brief.facts,
+            *brief.people,
+            *brief.ongoing,
+            *brief.goals,
+            *brief.memories,
+            *brief.looking_back,
+            *brief.last_times,
+            brief.earlier,
+            *(turn["content"] for turn in history),
+        ]
+    ).lower()
     words = telling_words(message)
     if not words or brief.memories or any(word in held for word in words):
         return ""

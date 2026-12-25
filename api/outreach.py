@@ -9,19 +9,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Optional
 
 from api.clock import as_utc
+from api.steps.listening import rhythm
 from api.steps.replying import build_brief
 from api.transcript import recent_history
 from backend.layer3_reasoning.background_state import WINDOW_DAYS, compute_background_state
 from backend.layer3_reasoning.schemas import EmotionIntentPacket
 from backend.layer4_persona import build_system_prompt, polish
-from backend.layer6_proactivity import (
-    ProactiveQueueManager,
-    classify_initiative,
-    evaluate_timing_gate,
-    generate_proactive_message,
-)
-from backend.layer6_proactivity.response_tracker import unanswered_backoff
-from backend.layer6_proactivity.schemas import ProactiveItem, UserTimingContext
+from backend.layer6_proactivity import expire, priority, unanswered_backoff, why_not_now, why_not_this, write_first
+from backend.layer6_proactivity.schemas import ItemStatus, ProactiveItem, Timing
 from backend.layer11_safety import run_all_checks
 from backend.pipeline import TurnContext
 
@@ -29,31 +24,27 @@ logger = logging.getLogger("nova.jobs")
 
 _CRISIS_QUIET = timedelta(hours=48)
 _CANDIDATES = 5
+_LATELY = 12                 # messages sent, to see which kinds get answered
 
 
-def _timing(app, now: datetime, mood) -> UserTimingContext:
-    uid = app.default_user_id
-    sent = sorted((i for i in app.queue.load(statuses=["sent", "responded"]) if i.sent_at),
+def _timing(app, now: datetime, mood: str) -> Timing:
+    sent = sorted((i for i in app.queue.load(statuses=[ItemStatus.SENT.value, ItemStatus.RESPONDED.value]) if i.sent_at),
                   key=lambda i: i.sent_at, reverse=True)
-    last_sent = as_utc(sent[0].sent_at) if sent else None
-    last_message = as_utc(app.messages.last_interaction_at())
-    moods = app.messages.moods_since(now - timedelta(days=WINDOW_DAYS))
-    last_crisis = app.safety.last_crisis_at(uid)
-    relationship = app.relationship.load()
+    last_message, last_crisis = as_utc(app.messages.last_interaction_at()), app.safety.last_crisis_at(app.default_user_id)
     quiet_until = app.settings.get("outreach_quiet_until", None)
-    quiet_end = datetime.fromisoformat(quiet_until) if quiet_until else None
-    return UserTimingContext(
-        circadian_band=app.clock.band(now),
+    answered = {}
+    for item in reversed(sent[:_LATELY]):
+        yes, all_ = answered.get(item.item_type, (0, 0))
+        answered[item.item_type] = (yes + (item.status == ItemStatus.RESPONDED.value), all_ + 1)
+    return Timing(
+        now=now, part_of_day=app.clock.band(now), usual_parts=rhythm(app, app.messages.history(limit=200)).parts_of_day,
         minutes_since_last_message=int((now - last_message).total_seconds() // 60) if last_message else 9999,
-        hours_since_last_proactive_message=(now - last_sent).total_seconds() / 3600 if last_sent else 9999.0,
-        last_proactive_sent_at=last_sent, bes_trend=mood.bes_label,
-        proactive_messages_sent_today=sum(app.clock.today(i.sent_at) == app.clock.today(now) for i in sent),
-        min_gap_hours=unanswered_backoff([i.status == "responded" for i in sent]),
-        last_session_crisis_flag=last_crisis is not None and now - last_crisis < _CRISIS_QUIET,
-        last_session_end_valence=moods[-1].emotion_vector.valence if moods else 0.0,
-        relationship_stage=relationship.stage, tie_strength=relationship.tie_strength,
-        user_preferences={"proactive_all_enabled": app.settings.get("outreach_enabled", True)},
-        is_in_quiet_period=quiet_end is not None and now < quiet_end, quiet_period_end=quiet_end)
+        last_sent_at=as_utc(sent[0].sent_at) if sent else None,
+        sent_today=sum(app.clock.today(i.sent_at) == app.clock.today(now) for i in sent),
+        min_gap_hours=unanswered_backoff(i.status == ItemStatus.RESPONDED.value for i in sent), mood=mood,
+        after_crisis=last_crisis is not None and now - last_crisis < _CRISIS_QUIET, stage=app.relationship.load().stage,
+        enabled=app.settings.get("outreach_enabled", True),
+        quiet_until=datetime.fromisoformat(quiet_until) if quiet_until else None, answered=answered)
 
 
 def _write_as_nova(app, now: datetime, mood):
@@ -77,30 +68,27 @@ def check(app, now: Optional[datetime] = None) -> dict:
     now = now or datetime.now(UTC)
     if app.onboarding.state()["cold_start_active"]:
         return {"sent": 0, "reason": "still getting to know each other"}
-    mood = compute_background_state(app.messages.moods_since(now - timedelta(days=WINDOW_DAYS)), now=now)
-    timing = _timing(app, now, mood)
-    gap_days = timing.minutes_since_last_message // 1440
-    queue = ProactiveQueueManager(app.queue.load(statuses=["pending", "deferred"]))
-    queue.recompute_all(mood.bes_label, now, gap_days)
-    expired = queue.expire(now)
-    result = {"queued": len(queue.items) - len(expired), "expired": len(expired), "sent": 0, "reason": "nothing due"}
-    for item in queue.top_candidates(_CANDIDATES):
-        kind = classify_initiative(item, bes_trend=mood.bes_label, relationship_stage=timing.relationship_stage,
-                                   session_gap_days=gap_days)
-        decision = evaluate_timing_gate(item, kind, timing, now=now)
-        result["reason"] = decision.reason
-        if decision.action != "send_now":
+    mood = compute_background_state(app.messages.moods_since(now - timedelta(days=WINDOW_DAYS)), now)
+    timing = _timing(app, now, mood.bes_label)
+    items = app.queue.load(statuses=[ItemStatus.PENDING.value])
+    expired = expire(items, now)
+    live = sorted((i for i in items if i not in expired), key=lambda i: priority(i, timing), reverse=True)
+    held = why_not_now(timing)
+    result = {"queued": len(live), "expired": len(expired), "sent": 0, "reason": held if held and live else "nothing due"}
+    for item in [] if held else live[:_CANDIDATES]:
+        result["reason"] = why_not_this(item, timing)
+        if result["reason"]:
             continue
-        text = generate_proactive_message(item, kind, _write_as_nova(app, now, mood))
+        text = write_first(item, timing, _write_as_nova(app, now, mood))
         if text is None or run_all_checks(text).violations:
             item.send_attempt_count += 1
             result["reason"] = "could not find the right words"
             continue
         say_first(app, text, item.item_id, now)
-        item.status, item.sent_at, item.generated_message = "sent", now, text
+        item.status, item.sent_at, item.generated_message = ItemStatus.SENT.value, now, text
         result.update(sent=1, reason="sent")
         break
-    app.queue.save_all(queue.items)
+    app.queue.save_all(items)
     return result
 
 

@@ -2,11 +2,10 @@
 how they like replies, and whether outreach landed."""
 from __future__ import annotations
 
-from api.clock import as_utc
 from backend.layer2_memory import cosine_similarity
 from backend.layer2_memory import reinforce as stronger
 from backend.layer2_memory.audit import AuditEvent, AuditEventType
-from backend.layer6_proactivity.response_tracker import classify_response
+from backend.layer6_proactivity.schemas import ItemStatus
 from backend.layer9_output import update_format_profile
 from infra.db.format_profile_store import PostgresFormatProfileStore
 
@@ -37,15 +36,11 @@ def _format_profile(app, ctx) -> None:
 
 
 def _outreach_response(app, ctx) -> None:
-    """If what they just wrote answers something Nova sent first, remember how it went over."""
-    if not ctx.answers_outreach:
-        return
-    sent = [i for i in app.queue.load(statuses=["sent"]) if i.sent_at]
+    """What they just wrote answers something Nova sent first."""
+    sent = app.queue.load(statuses=[ItemStatus.SENT.value]) if ctx.answers_outreach else []
     if sent:
         item = max(sent, key=lambda i: i.sent_at)
-        response = classify_response(as_utc(item.sent_at), [(ctx.now, ctx.message)], now=ctx.now)
-        item.status, item.user_engaged = "responded", True
-        item.user_response_valence = response.response_valence
+        item.status = ItemStatus.RESPONDED.value
         app.queue.upsert(item)
 
 

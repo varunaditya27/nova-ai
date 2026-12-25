@@ -66,8 +66,7 @@ HISTORY = [
      "Tell her about the offer first, and the moving part over tea. How do you think she'll take it?", {},
      {"people": [{"name": "Amma", "relationship": "family", "note": "Hearing about the offer"}]}),
 ]
-GOAL = {"goal_detected": True, "new_goal": {"raw_statement": "get an internship this year", "inferred_title": "Get an internship this year",
-                                            "inferred_domain": "career", "confidence": 0.95, "signal_strength": "explicit_stated"}}
+GOAL = {"about": "new", "title": "Get an internship this year", "why": "To find out if she is any good at this", "sure": 0.95}
 JOURNAL = {
     "title": "The year of the offer", "summary": "You began this one tired, in the third year, not sure if it was the work or "
     "something else. Then Priya's move, the fights with Rohan over the project, and the interview you were "
@@ -84,12 +83,12 @@ def live_in(nova, model) -> None:
                    "habits": [{"title": "One practice problem", "frequency": "daily"}]}
     for n, (ago, hour, message, reply, reading, notes) in enumerate(HISTORY):
         model.reading, model.notes, model.reply = reading, notes, reply
-        model.goal = GOAL if "my goal is" in message else {"goal_detected": False}
+        model.goal = GOAL if "my goal is" in message else {"about": None}
         nova.orchestrator.run_turn(nova.default_user_id, message, now=(today - timedelta(days=ago) + timedelta(hours=hour)).astimezone(UTC),
                                    session_id=f"day-{ago}")
         if n == 2:
             nova.onboarding.settle()
-    model.reading, model.notes, model.goal, model.journal = {}, {}, {"goal_detected": False}, JOURNAL
+    model.reading, model.notes, model.goal, model.journal = {}, {}, {"about": None}, JOURNAL
     for job in (sittings, consolidation_job, weekly_summary_job, narrative_arc_job, social_pattern_job, life_calendar_job):
         job.run(nova)
 

@@ -24,6 +24,7 @@ class NarrativeThread:
     follow_up_due_at: datetime                    # when it is right to ask how it went
     status: ThreadStatus = ThreadStatus.UNRESOLVED
     emotional_weight: float = 0.0                 # how much they felt when they told Nova
+    felt: str = ""                                # and what: "anxiety", "joy"
     snooze_until: Optional[datetime] = None
     source_message_id: Optional[str] = None
     times_asked: int = 0

@@ -48,9 +48,7 @@ def test_forgetting_a_memory_leaves_no_trace(say, nova, client):
 
 
 def test_forgetting_an_exchange_takes_what_came_from_it(say, nova, client, model):
-    model.goal = {"goal_detected": True, "new_goal": {
-        "raw_statement": "My goal is to pass the bar exam", "inferred_title": "Pass the bar exam",
-        "inferred_domain": "career", "confidence": 0.95, "signal_strength": "explicit_stated"}}
+    model.goal = {"about": "new", "title": "Pass the bar exam", "why": "To prove Meera wrong", "sure": 0.95}
     say(f"I {SECRET} and only Meera knows. My goal is to pass the bar exam", notes=NOTES,
         reply="The bar exam is brutal.")
     assert set(traces(nova, "bar exam")) >= {"goal", "life_event", "semantic_memory", "episodic_memory", "social_graph"}

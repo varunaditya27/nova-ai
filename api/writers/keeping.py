@@ -33,7 +33,6 @@ logger = logging.getLogger("nova.api")
 _KNOWN_FACTS = 24
 _KNOWN_THREADS = 6
 _ASK_AT = 19                         # the evening of the day itself: "how did it go?"
-_LIFE_EVENT_SIGNIFICANCE = 0.8
 _SAME_THREAD = 0.8
 
 
@@ -148,15 +147,13 @@ def _keep_threads(app, ctx, notes, ahead, threads, items) -> None:
         app.queue.withdraw(f"thread-{items[item].thread_id}")
     if ahead is None or any(app.embedder.similarity(t.summary, ahead["about"]) >= _SAME_THREAD for t in threads):
         return
+    mood = ctx.emotion_intent.primary_emotion
     due = max(app.clock.at(ahead["date"], _ASK_AT), ctx.now + timedelta(hours=3))
     thread = NarrativeThread(
         thread_id=uuid4(), summary=ahead["about"], created_at=ctx.now, follow_up_due_at=due,
-        emotional_weight=ctx.emotion_intent.primary_emotion.intensity,
-        source_message_id=ctx.user_message_id)
+        emotional_weight=mood.intensity, felt=mood.primary_label, source_message_id=ctx.user_message_id)
     app.threads.save(thread)
-    item = on_thread_due(thread, now=ctx.now)
-    item.item_id = f"thread-{thread.thread_id}"
-    app.queue.propose(item)
+    app.queue.propose(on_thread_due(thread, ctx.now))
 
 
 def keep(app, ctx) -> None:
@@ -180,5 +177,4 @@ def keep(app, ctx) -> None:
         app.longitudinal.save_life_event(LifeEvent(
             event_id=uuid4().hex, user_id=ctx.user_id, title=notes.life_event["title"],
             category=notes.life_event["kind"], event_date=app.clock.today(ctx.now),
-            significance_score=_LIFE_EVENT_SIGNIFICANCE, detected_at=ctx.now,
             source_message_id=ctx.user_message_id))

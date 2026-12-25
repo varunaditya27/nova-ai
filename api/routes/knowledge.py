@@ -1,4 +1,5 @@
 """What Nova knows about them, all of it, and the means to change any of it."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -28,19 +29,26 @@ router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 
 def _world(state) -> UserWorldModel:
     return state.memories.load_uwm(state.default_user_id) or UserWorldModel(
-        user_id=state.default_user_id, created_at=datetime.now(UTC))
+        user_id=state.default_user_id, created_at=datetime.now(UTC)
+    )
 
 
 def _belief(b) -> BeliefOut:
     last = b.update_history[-1] if b.update_history else None
-    return BeliefOut(statement=b.statement, used_to_think=last.prior_statement if last else None,
-                     changed_at=last.updated_at.isoformat() if last else None)
+    return BeliefOut(
+        statement=b.statement,
+        used_to_think=last.prior_statement if last else None,
+        changed_at=last.updated_at.isoformat() if last else None,
+    )
 
 
 def _belief(b) -> BeliefOut:
     last = b.update_history[-1] if b.update_history else None
-    return BeliefOut(statement=b.statement, used_to_think=last.prior_statement if last else None,
-                     changed_at=last.updated_at.isoformat() if last else None)
+    return BeliefOut(
+        statement=b.statement,
+        used_to_think=last.prior_statement if last else None,
+        changed_at=last.updated_at.isoformat() if last else None,
+    )
 
 
 def _words(text: str) -> str:
@@ -54,19 +62,32 @@ def _words(text: str) -> str:
 def everything_known(state=Depends(get_state)):
     world, now = _world(state), datetime.now(UTC)
     psych = world.psychological_model
-    facts = sorted(state.memories.active_semantic(state.default_user_id), reverse=True,
-                   key=lambda f: f.created_at.isoformat() if f.created_at else "")
+    facts = sorted(
+        state.memories.active_semantic(state.default_user_id),
+        reverse=True,
+        key=lambda f: f.created_at.isoformat() if f.created_at else "",
+    )
     return KnowledgeOut(
-        name=display_name(state) or None, facts=[fact_out(f) for f in facts],
-        ongoing=[SituationOut(situation_id=str(s.situation_id), description=s.description,
-                              stressful=s.emotional_weight > 0,
-                              started_at=s.started_at.isoformat() if s.started_at else None)
-                 for s in current_situations(world, now)],
+        name=display_name(state) or None,
+        facts=[fact_out(f) for f in facts],
+        ongoing=[
+            SituationOut(
+                situation_id=str(s.situation_id),
+                description=s.description,
+                stressful=s.emotional_weight > 0,
+                started_at=s.started_at.isoformat() if s.started_at else None,
+            )
+            for s in current_situations(world, now)
+        ],
         helps=[h for h in (psych.preferred_support_style or "").split("; ") if h],
         upsets=[SensitivityOut(trigger_id=str(t.trigger_id), description=t.description) for t in psych.known_triggers],
-        used_to_be=[EndedOut(statement=f.statement, until=f.ended_at.isoformat()) for f in sorted(
-            state.memories.ended_semantic(state.default_user_id), key=lambda f: f.ended_at, reverse=True)],
-        nova_believes=[_belief(b) for b in state.memories.identity_beliefs() if not b.is_immutable])
+        noticed=[p.description for p in state.longitudinal.active_patterns()],
+        used_to_be=[
+            EndedOut(memory_id=str(f.memory_id), statement=f.statement, until=f.ended_at.isoformat())
+            for f in sorted(state.memories.ended_semantic(state.default_user_id), key=lambda f: f.ended_at, reverse=True)
+        ],
+        nova_believes=[_belief(b) for b in state.memories.identity_beliefs() if not b.is_immutable],
+    )
 
 
 @router.put("/name", status_code=204)
