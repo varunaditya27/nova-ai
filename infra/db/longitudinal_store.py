@@ -9,14 +9,18 @@ calendar entries, and retrospectives get their own tables, one row per artifact,
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Optional
 
+import infra.db.models as m
 from backend.layer10_longitudinal.schemas import (
-    BehavioralPattern, CalendarEntry, LifeEvent, NarrativeArc, RetrospectivePacket, WeeklySummary,
+    BehavioralPattern,
+    CalendarEntry,
+    LifeEvent,
+    NarrativeArc,
+    RetrospectivePacket,
+    WeeklySummary,
     YearInReview,
 )
-import infra.db.models as m
 from infra.db.engine import session_scope
 from infra.db.memory_serde import from_jsonable, to_jsonable
 
@@ -63,7 +67,10 @@ class PostgresLongitudinalStore:
         with session_scope(self._sf) as s:
             row = s.query(m.LongitudinalSummary).filter_by(
                 summary_id=_NARRATIVE_ARC_ID, user_id=self._user_id).one_or_none()
-            return from_jsonable(NarrativeArc, dict(row.payload)) if row else None
+            arc = from_jsonable(NarrativeArc, dict(row.payload)) if row else None
+        if arc is not None and arc.chapters:      # stored twice, but it is one chapter
+            arc.current_chapter = arc.chapters[-1]
+        return arc
 
     def save_narrative_arc(self, arc: NarrativeArc) -> None:
         with session_scope(self._sf) as s:
@@ -77,7 +84,7 @@ class PostgresLongitudinalStore:
             else:
                 row.payload = payload
 
-    # ── SC-4 Year in Review (one row per user per year) ──────────────────────
+    # ── SC-4 Year in Review ──
     def save_year_in_review(self, review: YearInReview) -> None:
         summary_id = f"year_in_review_{review.year}"
         with session_scope(self._sf) as s:
@@ -91,11 +98,11 @@ class PostgresLongitudinalStore:
             else:
                 row.payload = payload
 
-    def load_year_in_review(self, year: int) -> Optional[YearInReview]:
+    def years(self) -> list[YearInReview]:
         with session_scope(self._sf) as s:
-            row = s.query(m.LongitudinalSummary).filter_by(
-                summary_id=f"year_in_review_{year}", user_id=self._user_id).one_or_none()
-            return from_jsonable(YearInReview, dict(row.payload)) if row else None
+            rows = (s.query(m.LongitudinalSummary).filter_by(user_id=self._user_id, period="year_in_review")
+                    .order_by(m.LongitudinalSummary.id.desc()).all())
+            return [from_jsonable(YearInReview, dict(r.payload)) for r in rows]
 
     # ── SC-3 Behavioral patterns ──────────────────────────────────────────────
     def save_patterns(self, patterns: list[BehavioralPattern]) -> None:
@@ -160,23 +167,11 @@ class PostgresLongitudinalStore:
                 row.has_been_surfaced = packet.has_been_surfaced
                 row.payload = payload
 
-    def pending_retrospectives(self) -> list[RetrospectivePacket]:
+    def look_backs(self) -> list[RetrospectivePacket]:
+        """Newest first."""
         with session_scope(self._sf) as s:
-            rows = (s.query(m.Retrospective)
-                    .filter_by(user_id=self._user_id, has_been_surfaced=False).all())
+            rows = s.query(m.Retrospective).filter_by(user_id=self._user_id).order_by(m.Retrospective.id.desc()).all()
             return [from_jsonable(RetrospectivePacket, dict(r.payload)) for r in rows]
-
-    def mark_retrospective_surfaced(self, packet_id: str, now=None) -> None:
-        with session_scope(self._sf) as s:
-            row = s.query(m.Retrospective).filter_by(
-                packet_id=packet_id, user_id=self._user_id).one_or_none()
-            if row is None:
-                return
-            payload = dict(row.payload)
-            payload["has_been_surfaced"] = True
-            payload["surfaced_at"] = (now or datetime.now(timezone.utc)).isoformat()
-            row.has_been_surfaced = True
-            row.payload = payload
 
     # ── Life events (chapter-boundary detection input, Layer10ContextPacket.recent_life_event) ──
     def save_life_event(self, event: LifeEvent) -> None:

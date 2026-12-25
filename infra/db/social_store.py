@@ -8,11 +8,11 @@ only ever see reconstructed dataclasses.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Optional
 
-from backend.layer5_relationship.schemas import SocialEvent, SocialGraph, SocialPattern
 import infra.db.models as m
+from backend.layer5_relationship.schemas import SocialEvent, SocialGraph, SocialPattern
 from infra.db.engine import session_scope
 from infra.db.memory_serde import from_jsonable, to_jsonable
 from infra.db.social_serde import graph_from_jsonable, graph_to_jsonable
@@ -83,7 +83,7 @@ class PostgresSocialStore:
         """gate_3_recency (§6.4) needs has_been_surfaced/surface_count/last_activation to ever
         actually block a repeat -- without this write path, the same coaching observation would
         re-qualify on every gate-1-passing turn forever."""
-        now = now or datetime.now(timezone.utc)
+        now = now or datetime.now(UTC)
         with session_scope(self._sf) as s:
             row = s.query(m.SocialPattern).filter_by(pattern_id=str(pattern_id)).one_or_none()
             if row is None:
@@ -94,3 +94,21 @@ class PostgresSocialStore:
             pattern.last_activation = now
             pattern.last_observed = now   # gate_3_recency's own recency check reads this field
             row.payload = to_jsonable(pattern)
+
+    def forget_person(self, user_id, person_id: str) -> int:
+        """Remove every event and pattern about someone. The graph is the caller's to save."""
+        with session_scope(self._sf) as s:
+            gone = s.query(m.SocialEvent).filter_by(user_id=str(user_id), person_id=str(person_id)).delete()
+            for row in s.query(m.SocialPattern).filter_by(user_id=str(user_id)):
+                if person_id in (row.payload or {}).get("person_ids_involved", []):
+                    s.delete(row)
+                    gone += 1
+            return gone
+
+    def forget_events(self, user_id, message_ids: set[str]) -> int:
+        with session_scope(self._sf) as s:
+            gone = [r for r in s.query(m.SocialEvent).filter_by(user_id=str(user_id))
+                    if (r.payload or {}).get("source_message_id") in message_ids]
+            for row in gone:
+                s.delete(row)
+            return len(gone)

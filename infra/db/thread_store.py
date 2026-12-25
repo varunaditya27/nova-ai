@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from typing import Optional
 
-from backend.layer1_input.schemas import NarrativeThread, ThreadStatus
 import infra.db.models as m
+from backend.layer1_input.schemas import NarrativeThread, ThreadStatus
 from infra.db.engine import session_scope
 from infra.db.memory_serde import from_jsonable, to_jsonable
 
@@ -55,3 +55,24 @@ class PostgresThreadStore:
             payload = dict(row.payload)
             payload["status"] = status.value
             row.payload = payload
+
+    def get(self, thread_id) -> Optional[NarrativeThread]:
+        with session_scope(self._sf) as s:
+            row = s.query(m.NarrativeThreadRow).filter_by(
+                thread_id=str(thread_id), user_id=self._user_id).one_or_none()
+            return from_jsonable(NarrativeThread, dict(row.payload)) if row else None
+
+    def snooze(self, thread_id, until) -> None:
+        """It has been asked about. The first time it rests; the second time it is let go."""
+        thread = self.get(thread_id)
+        if thread is None:
+            return
+        thread.times_asked += 1
+        thread.snooze_until = until
+        if thread.times_asked >= 2:
+            thread.status = ThreadStatus.EXPIRED
+        self.save(thread)
+
+    def delete(self, thread_id) -> None:
+        with session_scope(self._sf) as s:
+            s.query(m.NarrativeThreadRow).filter_by(thread_id=str(thread_id), user_id=self._user_id).delete()

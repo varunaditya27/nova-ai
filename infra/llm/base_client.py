@@ -6,25 +6,20 @@ Layers call injected callables synchronously, so all clients are sync. The concr
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Iterator
 
 
 class LLMClient(ABC):
     @abstractmethod
-    def complete(self, prompt: str, *, system: str | None = None,
-                 temperature: float | None = None, max_tokens: int | None = None) -> str: ...
-
-    @abstractmethod
-    def stream(self, prompt: str, *, system: str | None = None,
-               temperature: float | None = None, max_tokens: int | None = None) -> Iterator[str]: ...
+    def complete(self, prompt: str, *, system: str | None = None, history: list[dict] | None = None,
+                 temperature: float | None = None, max_tokens: int | None = None,
+                 json_mode: bool = False) -> str:
+        """One reply to ``prompt``. ``history`` is prior turns as ``{"role", "content"}`` dicts;
+        ``json_mode`` constrains the output to a JSON object."""
 
     @abstractmethod
     def embed(self, texts: list[str]) -> list[list[float]]: ...
 
     @staticmethod
-    def _messages(prompt: str, system: str | None) -> list[dict]:
-        msgs = []
-        if system:
-            msgs.append({"role": "system", "content": system})
-        msgs.append({"role": "user", "content": prompt})
-        return msgs
+    def _messages(prompt: str, system: str | None, history: list[dict] | None = None) -> list[dict]:
+        head = [{"role": "system", "content": system}] if system else []
+        return [*head, *(history or []), {"role": "user", "content": prompt}]

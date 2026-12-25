@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import infra.db.models as m
 from infra.db.engine import session_scope
@@ -35,7 +35,7 @@ class PostgresPrivacyAudit:
             return row.entry_hash if row else GENESIS_HASH
 
     def append(self, action: str, detail: dict) -> str:
-        ts = datetime.now(timezone.utc).isoformat()
+        ts = datetime.now(UTC).isoformat()
         h = _entry_hash(self._head, action, detail, ts)
         with session_scope(self._sf) as s:
             s.add(m.PrivacyAudit(user_id=self._user_id, action=action,

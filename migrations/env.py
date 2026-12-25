@@ -1,45 +1,27 @@
-"""Alembic environment: target = infra.db Base.metadata; URL from NOVA_DATABASE_URL or alembic.ini."""
-from logging.config import fileConfig
+"""Alembic environment. The app hands over its own connection (``infra/db/migrate.py``); on the command
+line the address comes from ``DATABASE_URL``, the same variable the app reads."""
 import os
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import create_engine, pool
 
+import infra.db.models  # noqa: F401 — registers every table
 from infra.db.base import Base
-import infra.db.models  # noqa: F401 — register every table on Base.metadata
 
 config = context.config
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
-
-_env_url = os.environ.get("NOVA_DATABASE_URL")
-if _env_url:
-    config.set_main_option("sqlalchemy.url", _env_url)
-
-target_metadata = Base.metadata
 
 
-def run_migrations_offline() -> None:
-    context.configure(
-        url=config.get_main_option("sqlalchemy.url"), target_metadata=target_metadata,
-        literal_binds=True, render_as_batch=True, compare_type=True,
-        dialect_opts={"paramstyle": "named"})
+def _run(connection) -> None:
+    context.configure(connection=connection, target_metadata=Base.metadata, render_as_batch=True, compare_type=True)
     with context.begin_transaction():
         context.run_migrations()
 
 
-def run_migrations_online() -> None:
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}), prefix="sqlalchemy.",
-        poolclass=pool.NullPool)
-    with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata,
-                          render_as_batch=True, compare_type=True)
-        with context.begin_transaction():
-            context.run_migrations()
-
-
-if context.is_offline_mode():
-    run_migrations_offline()
+handed_over = config.attributes.get("connection")
+if handed_over is not None:
+    _run(handed_over)
 else:
-    run_migrations_online()
+    url = os.environ.get("DATABASE_URL") or config.get_main_option("sqlalchemy.url")
+    with create_engine(url, poolclass=pool.NullPool).connect() as connection:
+        _run(connection)
+        connection.commit()

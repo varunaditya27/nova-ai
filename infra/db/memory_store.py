@@ -7,15 +7,18 @@ only ever see reconstructed dataclasses).
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from backend.layer2_memory.memory_store import resolve_uwm_query
+import infra.db.models as m
 from backend.layer2_memory.schemas import (
-    ChainStatus, EpisodicMemory, IdentityMemory, Memory, NarrativeChain, SemanticMemory,
+    EpisodicMemory,
+    IdentityMemory,
+    Memory,
+    SemanticMemory,
     UserWorldModel,
 )
-import infra.db.models as m
 from infra.db.engine import session_scope
 from infra.db.memory_serde import from_jsonable, to_jsonable
 
@@ -26,13 +29,18 @@ class PostgresMemoryStore:
 
     # ── Episodic ─────────────────────────────────────────────────────────
     def save_episodic(self, memory: EpisodicMemory) -> UUID:
+        """Upsert. A forgotten memory stays forgotten: a background job that loaded the episode
+        before the user deleted it must not write it back."""
         with session_scope(self._sf) as s:
             row = s.query(m.EpisodicMemory).filter_by(memory_id=str(memory.memory_id)).one_or_none()
             if row is None:
                 s.add(m.EpisodicMemory(
                     user_id=str(memory.user_id), memory_id=str(memory.memory_id),
                     is_deleted=memory.is_deleted, is_archived=memory.is_archived,
-                    payload=to_jsonable(memory)))
+                    payload=to_jsonable(memory),
+                    **({"created_at": memory.created_at} if memory.created_at else {})))
+            elif row.is_deleted and not memory.is_deleted:
+                return memory.memory_id
             else:
                 row.user_id = str(memory.user_id)
                 row.is_deleted = memory.is_deleted
@@ -45,26 +53,21 @@ class PostgresMemoryStore:
             row = s.query(m.EpisodicMemory).filter_by(memory_id=str(memory_id)).one_or_none()
             return from_jsonable(EpisodicMemory, row.payload) if row else None
 
-    def all_episodic(self, user_id) -> list[EpisodicMemory]:
-        with session_scope(self._sf) as s:
-            rows = s.query(m.EpisodicMemory).filter_by(user_id=str(user_id)).all()
-            return [from_jsonable(EpisodicMemory, r.payload) for r in rows]
-
     def active_episodic(self, user_id) -> list[EpisodicMemory]:
         with session_scope(self._sf) as s:
             rows = (s.query(m.EpisodicMemory)
                     .filter_by(user_id=str(user_id), is_deleted=False, is_archived=False).all())
             return [from_jsonable(EpisodicMemory, r.payload) for r in rows]
 
-    def update_episodic(self, memory_id, fields: dict) -> None:
-        """Patch fields on a stored episode (used by Layer-12 secure-zeroing before deletion)."""
-        mem = self.get_episodic(memory_id)
-        if mem is None:
-            return
-        for k, v in (fields or {}).items():
-            if hasattr(mem, k):
-                setattr(mem, k, v)
-        self.save_episodic(mem)
+    def recent_episodic(self, user_id, since: datetime) -> list[EpisodicMemory]:
+        """Episodes since ``since``, oldest first and without their embeddings: for the readers that
+        look at mood and topics over a window, which need neither the rest nor the vectors."""
+        with session_scope(self._sf) as s:
+            rows = (s.query(m.EpisodicMemory)
+                    .filter_by(user_id=str(user_id), is_deleted=False)
+                    .filter(m.EpisodicMemory.created_at >= since)
+                    .order_by(m.EpisodicMemory.created_at).all())
+            return [from_jsonable(EpisodicMemory, {**r.payload, "embedding": []}) for r in rows]
 
     def delete_episodic(self, memory_id) -> bool:
         """Logical delete (Layer-12 'forget'): flag is_deleted and zero the recall signal so the
@@ -73,10 +76,8 @@ class PostgresMemoryStore:
             row = s.query(m.EpisodicMemory).filter_by(memory_id=str(memory_id)).one_or_none()
             if row is None:
                 return False
-            payload = dict(row.payload or {})
-            payload["embedding"] = None
-            payload["summary"] = ""
-            payload["is_deleted"] = True
+            payload = {**(row.payload or {}), "embedding": [], "summary": "", "topic_tags": [],
+                       "entity_refs": [], "is_deleted": True}
             row.payload = payload
             row.is_deleted = True
             return True
@@ -106,15 +107,13 @@ class PostgresMemoryStore:
             row = s.query(m.SemanticMemory).filter_by(memory_id=str(memory_id)).one_or_none()
             return from_jsonable(SemanticMemory, row.payload) if row else None
 
-    def update_semantic(self, memory_id, fields: dict) -> None:
-        """Patch fields on a stored semantic fact (used by Layer-12 cascade redaction)."""
+    def forget_semantic(self, memory_id) -> None:
+        """Forget a fact: no wording, no embedding, never active again."""
         fact = self.get_semantic(memory_id)
-        if fact is None:
-            return
-        for k, v in (fields or {}).items():
-            if hasattr(fact, k):
-                setattr(fact, k, v)
-        self.save_semantic(fact)
+        if fact is not None:
+            fact.statement, fact.embedding, fact.is_deprecated = "", [], True
+            fact.source_message_ids, fact.supporting_episode_ids = [], []
+            self.save_semantic(fact)
 
     # ── Identity (cross-user) ────────────────────────────────────────────
     def save_identity(self, belief: IdentityMemory) -> UUID:
@@ -136,7 +135,11 @@ class PostgresMemoryStore:
 
     # ── Recall candidates ────────────────────────────────────────────────
     def candidate_memories(self, user_id) -> list[Memory]:
-        return [*self.active_episodic(user_id), *self.active_semantic(user_id)]
+        """Everything not forgotten, faded episodes included: the arbiter lets those through only on
+        a strong cue. Facts are not recalled, they are simply known (``facts_for``)."""
+        with session_scope(self._sf) as s:
+            rows = s.query(m.EpisodicMemory).filter_by(user_id=str(user_id), is_deleted=False).all()
+            return [from_jsonable(EpisodicMemory, r.payload) for r in rows]
 
     # ── User World Model ─────────────────────────────────────────────────
     def save_uwm(self, uwm: UserWorldModel) -> None:
@@ -151,29 +154,3 @@ class PostgresMemoryStore:
         with session_scope(self._sf) as s:
             row = s.query(m.UserWorldModel).filter_by(user_id=str(user_id)).one_or_none()
             return from_jsonable(UserWorldModel, row.payload) if row else None
-
-    def query_uwm(self, user_id, query_type: str, context: str = "") -> dict:
-        return resolve_uwm_query(self.load_uwm(user_id), query_type, context)
-
-    # ── Narrative chains (SC-8, §10.3) ──────────────────────────────────
-    def save_narrative_chain(self, user_id, chain: NarrativeChain) -> UUID:
-        with session_scope(self._sf) as s:
-            row = s.query(m.NarrativeChain).filter_by(chain_id=str(chain.chain_id)).one_or_none()
-            if row is None:
-                s.add(m.NarrativeChain(
-                    user_id=str(user_id), chain_id=str(chain.chain_id),
-                    status=chain.status.value, payload=to_jsonable(chain)))
-            else:
-                row.status = chain.status.value
-                row.payload = to_jsonable(chain)
-        return chain.chain_id
-
-    def active_narrative_chains(self, user_id) -> list[NarrativeChain]:
-        """Chains not yet archived — resolved chains stay visible (an arc just concluded), only
-        archived ones (explicitly retired) are excluded."""
-        with session_scope(self._sf) as s:
-            rows = (s.query(m.NarrativeChain)
-                    .filter_by(user_id=str(user_id))
-                    .filter(m.NarrativeChain.status != ChainStatus.ARCHIVED.value)
-                    .all())
-            return [from_jsonable(NarrativeChain, r.payload) for r in rows]

@@ -5,9 +5,9 @@ which is expressed purely in terms of load_by_status + pure scoring.
 """
 from __future__ import annotations
 
+import infra.db.models as m
 from backend.layer7_goals.goal_store import GoalStore
 from backend.layer7_goals.schemas import Goal
-import infra.db.models as m
 from infra.db.engine import session_scope
 from infra.db.memory_serde import from_jsonable, to_jsonable
 

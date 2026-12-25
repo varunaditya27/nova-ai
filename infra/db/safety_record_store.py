@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from typing import Optional
 
+import infra.db.models as m
 from backend.layer11_safety.safety_record import SafetyRecord
 from backend.layer11_safety.schemas import SafetyRecordEntry
-import infra.db.models as m
 from infra.db.engine import session_scope
 from infra.db.memory_serde import from_jsonable, to_jsonable
 

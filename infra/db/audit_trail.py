@@ -5,9 +5,9 @@ the last persisted ``entry_hash`` on init so the chain continues across process 
 """
 from __future__ import annotations
 
+import infra.db.models as m
 from backend.layer2_memory.audit_trail import GENESIS_HASH, compute_event_hash
 from backend.layer2_memory.schemas import AuditEvent
-import infra.db.models as m
 from infra.db.engine import session_scope
 from infra.db.memory_serde import from_jsonable, to_jsonable
 
