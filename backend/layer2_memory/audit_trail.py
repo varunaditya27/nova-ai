@@ -1,38 +1,17 @@
-"""SC-8 · Memory Audit Trail + cross-session narrative linking (architecture doc §10).
+"""SC-8 · Memory Audit Trail (architecture doc §10).
 
-The complete, tamper-evident log of every memory lifecycle event (SHA-256 hash chain), plus
-the narrative link graph that connects episodes into arcs across sessions. The audit trail is
+The complete, tamper-evident log of every memory lifecycle event (SHA-256 hash chain). It is
 the trust foundation: the user can always see why a memory exists, was recalled, or was deleted.
 """
 
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime
-from typing import Callable, Optional
-from uuid import UUID
 
-from .embedding import cosine_similarity
-from .schemas import (
-    AuditEvent,
-    ChainedEpisode,
-    ChainStatus,
-    EpisodicMemory,
-    NarrativeChain,
-    NarrativeLinkType,
-)
+from .schemas import AuditEvent
 
 # Hash that precedes the first event in a chain.
 GENESIS_HASH = "0" * 64
-
-# Narrative link detection (§10.3).
-LINK_SCORE_THRESHOLD = 0.65
-SEMANTIC_LINK_WEIGHT = 0.6
-ENTITY_LINK_WEIGHT = 0.4
-
-# (new_episode, last_episode) → link type. Production wires an LLM/heuristic; default is
-# continuation.
-LinkClassifier = Callable[[EpisodicMemory, EpisodicMemory], NarrativeLinkType]
 
 
 def compute_event_hash(event: AuditEvent) -> str:
@@ -79,52 +58,3 @@ class AuditTrail:
                 return False
             prev = event.content_hash
         return True
-
-
-def _default_classifier(new_ep: EpisodicMemory, last_ep: EpisodicMemory) -> NarrativeLinkType:
-    return NarrativeLinkType.CONTINUATION
-
-
-def detect_narrative_links(
-    new_episode: EpisodicMemory,
-    existing_chains: list[NarrativeChain],
-    episodes_by_id: dict[UUID, EpisodicMemory],
-    now: datetime,
-    classify_fn: LinkClassifier = _default_classifier,
-) -> Optional[NarrativeChain]:
-    """Attach a new episode to an existing narrative chain if it continues one (§10.3).
-
-    ``link_score = 0.6·semantic_similarity + 0.4·entity_overlap``. Resolved/archived chains are
-    skipped. Returns the matched chain (mutated in place) or ``None`` to seed a new chain.
-    """
-    for chain in existing_chains:
-        if chain.status in (ChainStatus.RESOLVED, ChainStatus.ARCHIVED):
-            continue
-        if not chain.episodes:
-            continue
-
-        last = episodes_by_id.get(chain.episodes[-1].episode_id)
-        if last is None:
-            continue
-
-        semantic = cosine_similarity(new_episode.embedding, last.embedding)
-        shared = set(new_episode.entity_refs) & set(last.entity_refs)
-        entity_overlap = len(shared) / max(len(new_episode.entity_refs), 1)
-        link_score = SEMANTIC_LINK_WEIGHT * semantic + ENTITY_LINK_WEIGHT * entity_overlap
-
-        if link_score > LINK_SCORE_THRESHOLD:
-            link_type = classify_fn(new_episode, last)
-            chain.episodes.append(
-                ChainedEpisode(
-                    episode_id=new_episode.memory_id,
-                    position_in_chain=len(chain.episodes),
-                    link_type=link_type,
-                    linked_at=now,
-                )
-            )
-            chain.last_episode_at = new_episode.created_at
-            if link_type == NarrativeLinkType.RESOLUTION:
-                chain.status = ChainStatus.RESOLVED
-            return chain
-
-    return None

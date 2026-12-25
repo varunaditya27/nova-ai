@@ -2,70 +2,67 @@
 
 How Nova learns without fine-tuning. Runs periodically (background job, never per-message)
 and performs three operations: decay sweep → cluster detection → semantic extraction. Repeated
-episodic patterns compress into stable semantic facts; irrelevant episodes are deleted.
+episodic patterns compress into stable semantic facts; the episodes behind them, and the ones that
+fade, are archived. Nothing here deletes, except a memory whose user-set expiry date has come.
 """
 
 from __future__ import annotations
 
+import math
+import operator
+from collections.abc import Callable
 from datetime import date, datetime
-from typing import Callable, Optional
 from uuid import UUID
 
 from . import memory_strength as ms
-from . import semantic_memory as sm
-from .embedding import cosine_similarity
 from .schemas import EpisodicCluster, EpisodicMemory, SemanticMemory, SemanticMemoryType
 
-# Trigger thresholds (§9.2).
+# Run clustering after this many new episodes, or this long after the last run (§9.2).
 EPISODE_COUNT_TRIGGER = 50
-SESSION_COUNT_TRIGGER = 25
 CALENDAR_DAYS_TRIGGER = 14
 
 # Clustering parameters (§9.4).
 CLUSTER_SIMILARITY_THRESHOLD = 0.85
 CLUSTER_MIN_MEMBERS = 3
+CLUSTER_MAX_EPISODES = 400            # most recent first; keeps the pairwise pass bounded
+# A defining moment is never folded into a generalisation ("often feels sad about pets").
+KEEP_WHOLE_IMPORTANCE = 0.8
+_RESWEEP_HOURS = 20                   # strength changes over days; sweeping hourly rewrites every row
 
 # A generalizer: cluster member summaries → one stable statement. Production wires an LLM;
 # tests inject a deterministic function.
 Generalizer = Callable[[list[str]], str]
 
 
-def should_trigger_fce(new_episodes: int, sessions_since: int, days_since: int) -> bool:
-    """Whether the FCE should run, given activity since the last run (§9.2)."""
-    return (
-        new_episodes >= EPISODE_COUNT_TRIGGER
-        or sessions_since >= SESSION_COUNT_TRIGGER
-        or days_since >= CALENDAR_DAYS_TRIGGER
-    )
+def should_trigger_fce(new_episodes: int, days_since: float) -> bool:
+    """Whether to look for patterns, given activity since the last run (§9.2)."""
+    return new_episodes >= CLUSTER_MIN_MEMBERS and (
+        new_episodes >= EPISODE_COUNT_TRIGGER or days_since >= CALENDAR_DAYS_TRIGGER)
 
 
-def decay_sweep(episodes: list[EpisodicMemory], now: datetime) -> tuple[int, int]:
-    """Recompute strength and delete/archive weak memories (§9.3). Returns (deleted, archived)."""
-    deleted = archived = 0
-    today = now.date() if isinstance(now, datetime) else now
+def decay_sweep(episodes: list[EpisodicMemory], now: datetime, today: date) -> list[EpisodicMemory]:
+    """Let strengths fade (§9.3). Mutates and returns only the episodes that need saving."""
+    changed = []
     for ep in episodes:
-        if ep.is_deleted:
+        if ep.is_deleted or ep.is_archived:
             continue
-        # Layer-12 SC-3's EXPIRE correction (§5.5) sets this; honor it unconditionally, ahead of
-        # (and regardless of) the strength-based decision below -- a user-requested expiry isn't
-        # negotiable by importance or reinforcement the way natural decay is.
-        if getattr(ep, "auto_expiry_date", None) is not None and today >= ep.auto_expiry_date:
-            ep.is_deleted = True
-            deleted += 1
+        if ep.auto_expiry_date is not None and today >= ep.auto_expiry_date:
+            ep.is_deleted = True               # the user asked for this date; it is not a fade
+            changed.append(ep)
             continue
-        last = ep.last_decay_computed_at or ep.created_at or now
-        time_elapsed_days = max(0.0, (now - last).total_seconds() / 86400.0)
-        ep.S_current = ms.decayed_strength(ep.S_current, ep.decay_rate, time_elapsed_days)
+        since = (now - (ep.last_decay_computed_at or ep.created_at or now)).total_seconds() / 3600.0
+        if ep.is_anchored or since < _RESWEEP_HOURS:
+            continue
+        ep.S_current = ms.decayed_strength(ep.S_current, ep.decay_rate, since / 24.0)
         ep.last_decay_computed_at = now
+        ep.is_archived = ms.has_faded(ep.S_current)
+        changed.append(ep)
+    return changed
 
-        decision = ms.deletion_decision(ep.S_current, ep.importance_score)
-        if decision == "delete":
-            ep.is_deleted = True
-            deleted += 1
-        elif decision == "archive":
-            ep.is_archived = True
-            archived += 1
-    return deleted, archived
+
+def _unit(vector: list[float]) -> list[float]:
+    norm = math.sqrt(sum(x * x for x in vector)) or 1.0
+    return [x / norm for x in vector]
 
 
 def cluster_detection(
@@ -73,49 +70,38 @@ def cluster_detection(
     threshold: float = CLUSTER_SIMILARITY_THRESHOLD,
     min_members: int = CLUSTER_MIN_MEMBERS,
 ) -> list[EpisodicCluster]:
-    """Agglomerative complete-linkage clustering over embeddings (§9.4).
+    """Greedy complete-linkage clustering over embeddings (§9.4).
 
-    Complete linkage (every pair in a cluster must exceed the similarity threshold) yields
-    compact, well-separated clusters and prevents nearest-neighbor chaining. Deterministic.
-    Only clusters with ≥ ``min_members`` are returned (a pattern requires repetition).
+    An episode joins the first cluster whose *every* member it resembles, so a chain of loosely
+    related episodes cannot merge. One pass over the newest ``CLUSTER_MAX_EPISODES``: O(n²) dot
+    products, where re-scanning every pair per merge was O(n³) and stalled at a few hundred.
     """
-    active = [e for e in episodes if not e.is_deleted and e.embedding]
-    groups: list[list[int]] = [[i] for i in range(len(active))]
-
-    def complete_linkage_sim(a: list[int], b: list[int]) -> float:
-        return min(
-            cosine_similarity(active[i].embedding, active[j].embedding) for i in a for j in b
-        )
-
-    while True:
-        best_pair: Optional[tuple[int, int]] = None
-        best_sim = threshold
-        for x in range(len(groups)):
-            for y in range(x + 1, len(groups)):
-                sim = complete_linkage_sim(groups[x], groups[y])
-                if sim >= best_sim:
-                    best_sim = sim
-                    best_pair = (x, y)
-        if best_pair is None:
-            break
-        x, y = best_pair
-        groups[x].extend(groups[y])
-        del groups[y]
-
-    clusters = [
-        EpisodicCluster(members=[active[i] for i in g]) for g in groups if len(g) >= min_members
-    ]
-    return clusters
+    active = [e for e in episodes if not (e.is_deleted or e.is_archived or e.is_anchored)
+              and e.embedding and e.importance_score < KEEP_WHOLE_IMPORTANCE]
+    active = active[-CLUSTER_MAX_EPISODES:]
+    units = [_unit(e.embedding) for e in active]
+    groups: list[list[int]] = []
+    for i, unit in enumerate(units):
+        for group in groups:
+            if all(sum(map(operator.mul, unit, units[j])) >= threshold for j in group):
+                group.append(i)
+                break
+        else:
+            groups.append([i])
+    return [EpisodicCluster(members=[active[i] for i in g]) for g in groups if len(g) >= min_members]
 
 
 def extract_semantic_memory(
     cluster: EpisodicCluster,
     user_id: UUID,
     generalize_fn: Generalizer,
+    embed_fn: Callable[[str], list[float]],
     now: datetime,
     memory_type: SemanticMemoryType = SemanticMemoryType.BEHAVIORAL_TENDENCY,
 ) -> SemanticMemory:
-    """Compress a cluster into one stable semantic memory and consolidate its members (§9.5)."""
+    """Compress a cluster into one stable semantic memory and archive its members (§9.5). The fact
+    carries an embedding (without one it can never be recalled) and its members' source messages
+    (so forgetting it reaches the transcript)."""
     summaries = [e.summary for e in cluster.members]
     statement = generalize_fn(summaries)
     most_recent = cluster.most_recent_episode
@@ -124,15 +110,16 @@ def extract_semantic_memory(
         user_id=user_id,
         memory_type=memory_type,
         statement=statement,
-        confidence=sm.compute_initial_confidence(len(cluster.members)),
+        embedding=embed_fn(statement),
+        confidence=min(0.5 + 0.05 * len(cluster.members), 0.95),
         supporting_episode_ids=[e.memory_id for e in cluster.members],
         evidence_count=len(cluster.members),
         created_at=now,
         last_confirmed_at=most_recent.created_at if most_recent else now,
-        decay_rate=0.005,
+        source_message_ids=sorted({m for e in cluster.members for m in e.source_message_ids}),
     )
 
     for ep in cluster.members:
         ep.consolidated_into = semantic.memory_id
-        ep.is_deleted = True
+        ep.is_archived = True
     return semantic

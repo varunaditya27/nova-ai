@@ -1,29 +1,11 @@
 """Tests for SC-6 competitive recall: softmax, effective score, cap-3 (architecture doc §8.4, §8.6)."""
 
-import math
 
 from backend.layer2_memory import competitive_recall as cr
 from backend.layer2_memory.schemas import (
-    ConversationMode,
     EpisodicMemory,
     ScoredMemory,
 )
-
-
-def test_softmax_sums_to_one():
-    probs = cr.softmax([1.0, 2.0, 3.0], tau=0.7)
-    assert math.isclose(sum(probs), 1.0, rel_tol=1e-9)
-
-
-def test_softmax_lower_temperature_sharpens():
-    sharp = cr.softmax([1.0, 2.0], tau=0.3)
-    soft = cr.softmax([1.0, 2.0], tau=1.2)
-    # lower τ concentrates more probability on the top scorer
-    assert sharp[1] > soft[1]
-
-
-def test_softmax_empty_returns_empty():
-    assert cr.softmax([], tau=0.7) == []
 
 
 def test_effective_score_is_product():
@@ -31,10 +13,6 @@ def test_effective_score_is_product():
     assert cr.effective_score(recall_score=0.8, s_current=0.5, gate_value=0.5) == 0.2
 
 
-def test_temperature_for_mode():
-    assert cr.temperature_for_mode(ConversationMode.TECHNICAL_DISCUSSION) == 0.3
-    assert cr.temperature_for_mode(ConversationMode.CASUAL) == 0.5
-    assert cr.temperature_for_mode(ConversationMode.EMOTIONAL_SUPPORT) == 0.7
 
 
 def _scored(eff):

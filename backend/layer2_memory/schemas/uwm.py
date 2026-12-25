@@ -56,8 +56,10 @@ class LifeSituation:
     started_at: Optional[datetime] = None
     estimated_resolution: Optional[datetime] = None
     emotional_weight: float = 0.0
-    status: str = "active"
-    related_episode_ids: list[UUID] = field(default_factory=list)
+    status: str = "active"                          # active | ended
+    last_mentioned_at: Optional[datetime] = None
+    ended_at: Optional[datetime] = None
+    source_message_ids: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -94,6 +96,7 @@ class TriggerPattern:
     response_type: str = ""
     evidence_count: int = 0
     last_observed_at: Optional[datetime] = None
+    source_message_ids: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -101,6 +104,7 @@ class PsychologicalModel:
     attachment_signals: list[str] = field(default_factory=list)
     emotional_regulation_style: Optional[str] = None
     preferred_support_style: Optional[str] = None
+    support_source_message_ids: list[str] = field(default_factory=list)
     self_efficacy_signals: list[str] = field(default_factory=list)
     identity_conflict_signals: list[str] = field(default_factory=list)
     known_triggers: list[TriggerPattern] = field(default_factory=list)

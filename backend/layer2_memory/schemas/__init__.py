@@ -3,9 +3,9 @@
 The complete data contract for the Memory Arbiter and every sub-component, per
 ``docs/layer-2-architecture.md``. Pure-stdlib (`dataclasses` + `enum`); no ORM/pydantic.
 
-Five memory types (storage group): Short-Term buffer, Episodic, Semantic, Identity, and the
-User World Model. Processing/state types: recall scoring, audit trail, narrative chains, and
-the ``MemoryPacket`` contract handed to downstream layers.
+Memory types: Episodic, Semantic, Identity, and the User World Model. Processing/state types:
+recall scoring, consolidation clusters and the audit trail. Short-term memory is the message log
+itself (``infra/db/message_store.py``), so it survives a restart.
 
 Split by sub-component into submodules; this ``__init__`` re-exports everything so
 ``from backend.layer2_memory.schemas import X`` keeps working unchanged regardless of which
@@ -14,24 +14,21 @@ submodule ``X`` actually lives in.
 
 from __future__ import annotations
 
-from .audit_narrative import AuditEvent, ChainedEpisode, NarrativeChain
+from .audit import AuditEvent
 from .emotion import EmotionVector
 from .enums import (
-    AuditEventType,
     BASE_IMPORTANCE,
-    ChainStatus,
+    AuditEventType,
     ConversationMode,
     IdentityCategory,
     ImportanceCategory,
-    NarrativeLinkType,
     SemanticMemoryType,
 )
 from .episodic import EpisodicMemory, RecallEvent
-from .fce import EpisodicCluster, FCERunReport
+from .fce import EpisodicCluster
 from .identity import BeliefUpdateEvent, IdentityContradiction, IdentityEvidence, IdentityMemory
-from .recall import Memory, MemoryPacket, RecallResult, ScoredMemory, UWMContextSnapshot
+from .recall import Memory, ScoredMemory
 from .semantic import SemanticMemory
-from .stm import ConversationTurn, ShortTermMemoryBuffer
 from .uwm import (
     CommunicationModel,
     LifeContext,
@@ -51,15 +48,11 @@ __all__ = [
     "AuditEventType",
     "BASE_IMPORTANCE",
     "BeliefUpdateEvent",
-    "ChainStatus",
-    "ChainedEpisode",
     "CommunicationModel",
     "ConversationMode",
-    "ConversationTurn",
     "EmotionVector",
     "EpisodicCluster",
     "EpisodicMemory",
-    "FCERunReport",
     "IdentityCategory",
     "IdentityContradiction",
     "IdentityEvidence",
@@ -68,21 +61,15 @@ __all__ = [
     "LifeContext",
     "LifeSituation",
     "Memory",
-    "MemoryPacket",
-    "NarrativeChain",
-    "NarrativeLinkType",
     "PersonNode",
     "PsychologicalModel",
     "RecallEvent",
-    "RecallResult",
     "RelationshipGraph",
     "ScoredMemory",
     "SemanticMemory",
     "SemanticMemoryType",
-    "ShortTermMemoryBuffer",
     "Stressor",
     "TriggerPattern",
-    "UWMContextSnapshot",
     "UWMLifeEvent",
     "UserProfile",
     "UserWorldModel",

@@ -70,3 +70,6 @@ class EpisodicMemory:
     # Audit
     recall_history: list[RecallEvent] = field(default_factory=list)
     creation_agent: str = ""
+
+    # The messages this came from, so forgetting it can reach the transcript too.
+    source_message_ids: list[str] = field(default_factory=list)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from .enums import DocumentType, ProsodyDominantSignal, PrimaryModality
+from .enums import DocumentType, PrimaryModality, ProsodyDominantSignal
 
 
 @dataclass

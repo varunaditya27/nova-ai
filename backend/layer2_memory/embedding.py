@@ -1,10 +1,7 @@
 """Embedding utilities for Layer 2 (architecture doc §4.4, §8.2, §17.1).
 
 Production uses the Ollama ``nomic-embed-text`` embedder and ChromaDB for the vector index
-(``infra/vector_store/``) — supersedes this doc's original all-MiniLM/hnswlib target, see
-§19. Both sit behind ``Embedder`` / ``VectorIndex`` protocols so the deterministic,
-dependency-free implementations here drive tests and offline development, and the real
-backends drop in without touching the memory engine.
+(``infra/vector_store/``). ``DeterministicEmbedder`` is the offline stand-in tests use.
 """
 
 from __future__ import annotations
@@ -54,23 +51,3 @@ class DeterministicEmbedder:
         if norm == 0.0:
             return vec
         return [x / norm for x in vec]
-
-
-class VectorIndex(Protocol):
-    def add(self, key: str, embedding: list[float]) -> None: ...
-    def search(self, query: list[float], top_k: int) -> list[tuple[str, float]]: ...
-
-
-class BruteForceVectorIndex:
-    """In-process exact cosine search. Stand-in for hnswlib; identical interface."""
-
-    def __init__(self) -> None:
-        self._items: list[tuple[str, list[float]]] = []
-
-    def add(self, key: str, embedding: list[float]) -> None:
-        self._items.append((key, list(embedding)))
-
-    def search(self, query: list[float], top_k: int) -> list[tuple[str, float]]:
-        scored = [(key, cosine_similarity(query, emb)) for key, emb in self._items]
-        scored.sort(key=lambda kv: kv[1], reverse=True)
-        return scored[:top_k]

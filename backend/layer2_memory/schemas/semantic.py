@@ -33,3 +33,6 @@ class SemanticMemory:
 
     retrieval_tags: list[str] = field(default_factory=list)
     relevance_contexts: list[str] = field(default_factory=list)
+
+    # The messages this came from, so forgetting it can reach the transcript too.
+    source_message_ids: list[str] = field(default_factory=list)

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, time
-from typing import Callable, Optional
+from typing import Optional
 from uuid import UUID
 
 from .enums import CircadianBand, GapCategory, InitiationType, PrimaryModality

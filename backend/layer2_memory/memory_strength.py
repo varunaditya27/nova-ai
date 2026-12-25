@@ -1,30 +1,21 @@
 """Memory Strength decay model (architecture doc §8.3).
 
 Every memory is a signal with strength that grows on reinforcement and decays over time.
-Importance slows decay, so a life event outcompetes yesterday's small talk months later.
+Importance slows decay, so a life event outcompetes yesterday's small talk months later. Fading
+means *archived* (still there, returned only for a strong cue), never deleted: Nova is meant to be
+returned to over years, and only the user deletes.
 """
 
 from __future__ import annotations
 
 import math
 
-# Default base decay constant (§8.3). λ = base_decay × (1 − importance).
-BASE_DECAY = 0.10
+# Base decay per day (§8.3). λ = base_decay × (1 − importance): an ordinary memory (0.4) fades
+# after about six months, an important one (0.8) after a year and a half, a defining one never.
+BASE_DECAY = 0.02
 
-# Initial-strength weights: S0 = w1·base_importance + w2·emotional_weight + w3·novelty.
-W_BASE = 0.5
-W_EMOTION = 0.3
-W_NOVELTY = 0.2
-
-# Strength below this triggers deletion/archival (§8.3).
+# Strength below this archives the memory (§8.3).
 WEAK_THRESHOLD = 0.1
-# Importance at/above this archives instead of deleting a weak memory.
-ARCHIVE_IMPORTANCE = 0.5
-
-
-def initial_strength(base_importance: float, emotional_weight: float, novelty: float) -> float:
-    """S0 at creation: a weighted blend of importance, emotional weight, and novelty (§8.3)."""
-    return W_BASE * base_importance + W_EMOTION * emotional_weight + W_NOVELTY * novelty
 
 
 def decay_rate(importance: float, base_decay: float = BASE_DECAY) -> float:
@@ -46,13 +37,6 @@ def reinforce(S_old: float, reinforcement_signal: float) -> float:
     return S_old + math.log(1.0 + signal)
 
 
-def deletion_decision(S_current: float, importance: float) -> str:
-    """Decide a weak memory's fate (§8.3): 'delete', 'archive', or 'keep'.
-
-    * S(t) < 0.1 and importance < 0.5 → delete
-    * S(t) < 0.1 and importance ≥ 0.5 → archive (retrievable under strong cue)
-    * otherwise → keep
-    """
-    if S_current < WEAK_THRESHOLD:
-        return "delete" if importance < ARCHIVE_IMPORTANCE else "archive"
-    return "keep"
+def has_faded(S_current: float) -> bool:
+    """Whether a memory is weak enough to archive (§8.3)."""
+    return S_current < WEAK_THRESHOLD

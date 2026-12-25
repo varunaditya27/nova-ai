@@ -16,17 +16,18 @@ The conflict-resolution math itself lives in ``conflict_resolution.py``; re-expo
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, time
-from typing import Callable, Optional
+from typing import Optional
 from uuid import UUID
 
+from .config import Layer1Config
 from .conflict_resolution import (
     compute_composite_prior,
     detect_signal_mismatch,
     resolve_effective_circadian,
 )
 from .schemas import InputPerceptionPacket, ModalityContext, NarrativeThread, ProsodyEmotionEstimate, ProsodyFeatures
-from .config import Layer1Config
 
 __all__ = [
     "assemble",

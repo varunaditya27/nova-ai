@@ -20,13 +20,11 @@ from uuid import UUID, uuid4
 
 from . import assembler, implicit_signals, multimodal_normalizer, prosody_extractor
 from . import temporal_resolver as tr
-from . import thread_tracker
 from .config import Layer1Config
 from .schemas import (
     AttachmentPayload,
     ClientMetadata,
     InputPerceptionPacket,
-    ModalityContext,
     PrimaryModality,
     UserBehaviorBaseline,
     VoiceCalibrationProfile,

@@ -3,30 +3,23 @@
 The cognitive core of NovaAI. Memory is not storage — it is a dynamic signal with strength,
 decay, emotional resonance, and competitive selection (architecture doc §1).
 
-Eight sub-components across three groups:
-  * Storage — Short-Term buffer (``stm``), Episodic / Semantic / Identity stores and the
-    User World Model (``memory_store``, ``semantic_memory``, ``identity``)
-  * Processing — recall scoring (``recall_scorer``), context gate (``context_gate``),
-    competitive recall (``competitive_recall``), the Forgetting & Consolidation Engine
-    (``forgetting_engine``), and the memory-strength model (``memory_strength``)
-  * State — the Memory Audit Trail + narrative linking (``audit_trail``)
+  * Keeping    — ``keeper`` reads each turn once and notes what is worth keeping; ``facts`` and
+                 ``world_model`` give those notes a life cycle
+  * Recalling  — ``arbiter`` scores (``recall_scorer``), gates (``context_gate``) and selects
+                 (``competitive_recall``) the few memories that come to mind
+  * Forgetting — ``forgetting_engine`` fades and consolidates; ``memory_strength`` is its model
+  * Self       — ``identity``: Nova's own beliefs and how they change
+  * Trust      — ``audit_trail``: why a memory exists, changed or went
 
-The ``arbiter`` is the single read interface (returns a ``MemoryPacket``); the
-``state_updater`` is the single write path (runs after the turn). Embeddings/index live in
-``embedding``; the full contract is in ``schemas`` and ``docs/layer-2-architecture.md``.
+Everything here is pure. Persistence is ``infra/db/memory_store.py``; wiring is ``api/``.
 """
 
-from .arbiter import build_query_embedding, memory_arbiter
-from .audit_trail import AuditTrail, compute_event_hash, detect_narrative_links
-from .competitive_recall import effective_score, select_recall, softmax, temperature_for_mode
+from .arbiter import recall_memories
+from .audit_trail import AuditTrail, compute_event_hash
+from .competitive_recall import effective_score, select_recall
 from .context_gate import gate_value, memory_gate_kind
-from .embedding import (
-    BruteForceVectorIndex,
-    DeterministicEmbedder,
-    Embedder,
-    VectorIndex,
-    cosine_similarity,
-)
+from .embedding import DeterministicEmbedder, Embedder, cosine_similarity
+from .facts import facts_for, new_fact, retire, reword, same_subject
 from .forgetting_engine import (
     cluster_detection,
     decay_sweep,
@@ -35,88 +28,24 @@ from .forgetting_engine import (
 )
 from .identity import apply_identity_update, detect_identity_contradictions, update_threshold
 from .identity_seed import default_identity_beliefs
-from .memory_store import InMemoryMemoryStore, resolve_uwm_query
-from .memory_strength import (
-    decay_rate,
-    decayed_strength,
-    deletion_decision,
-    initial_strength,
-    reinforce,
-)
+from .keeper import KeeperNotes, read_turn
+from .memory_strength import decay_rate, decayed_strength, has_faded, reinforce
 from .recall_scorer import DEFAULT_WEIGHTS, RecallWeights, score_memory
-from .schemas import (
-    ConversationMode,
-    EmotionVector,
-    EpisodicMemory,
-    IdentityMemory,
-    MemoryPacket,
-    ScoredMemory,
-    SemanticMemory,
-    ShortTermMemoryBuffer,
-    UserWorldModel,
+from .world_model import (
+    current_situations,
+    current_stressors,
+    end_situation,
+    note_situation,
+    note_support,
 )
-from .semantic_memory import handle_contradiction
-from .state_updater import StateUpdateResult, state_updater
-from .stm import add_turn, should_promote
-from .uwm_updater import merge_uwm_update
 
 __all__ = [
-    # Orchestration
-    "memory_arbiter",
-    "state_updater",
-    "StateUpdateResult",
-    "build_query_embedding",
-    # Stores
-    "InMemoryMemoryStore",
-    # Recall
-    "score_memory",
-    "RecallWeights",
-    "DEFAULT_WEIGHTS",
-    "gate_value",
-    "memory_gate_kind",
-    "softmax",
-    "effective_score",
-    "select_recall",
-    "temperature_for_mode",
-    # FCE
-    "should_trigger_fce",
-    "decay_sweep",
-    "cluster_detection",
-    "extract_semantic_memory",
-    # Strength
-    "initial_strength",
-    "decay_rate",
-    "decayed_strength",
-    "reinforce",
-    "deletion_decision",
-    # Semantic / identity
-    "handle_contradiction",
-    "apply_identity_update",
-    "detect_identity_contradictions",
-    "update_threshold",
-    "default_identity_beliefs",
-    # STM
-    "add_turn",
-    "should_promote",
-    # UWM
-    "merge_uwm_update",
-    # Audit
-    "AuditTrail",
-    "detect_narrative_links",
-    # Embedding
-    "cosine_similarity",
-    "DeterministicEmbedder",
-    "Embedder",
-    "BruteForceVectorIndex",
-    "VectorIndex",
-    # Schemas
-    "MemoryPacket",
-    "EpisodicMemory",
-    "SemanticMemory",
-    "IdentityMemory",
-    "ShortTermMemoryBuffer",
-    "UserWorldModel",
-    "ScoredMemory",
-    "EmotionVector",
-    "ConversationMode",
+    "AuditTrail", "DEFAULT_WEIGHTS", "DeterministicEmbedder", "Embedder", "KeeperNotes",
+    "RecallWeights", "apply_identity_update", "cluster_detection", "compute_event_hash",
+    "cosine_similarity", "current_situations", "current_stressors", "decay_rate", "decay_sweep",
+    "decayed_strength", "default_identity_beliefs", "detect_identity_contradictions",
+    "effective_score", "end_situation", "extract_semantic_memory", "facts_for", "gate_value",
+    "has_faded", "memory_gate_kind", "new_fact", "note_situation", "note_support", "read_turn",
+    "recall_memories", "reinforce", "retire", "reword", "same_subject", "score_memory",
+    "select_recall", "should_trigger_fce", "update_threshold",
 ]

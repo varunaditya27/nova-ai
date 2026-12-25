@@ -9,8 +9,9 @@ Zero-LLM, fully deterministic. Target execution time < 5 ms (§10).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import Callable, Optional
+from typing import Optional
 
 from .config import Layer1Config
 from .schemas import CircadianBand, GapCategory, UserTemporalProfile

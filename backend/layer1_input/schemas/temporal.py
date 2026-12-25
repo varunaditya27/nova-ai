@@ -24,6 +24,8 @@ class NarrativeThread:
     thread_type: ThreadType = ThreadType.FACTUAL_PENDING
     snooze_until: Optional[datetime] = None
     source_session_id: Optional[UUID] = None
+    source_message_id: Optional[str] = None
+    times_asked: int = 0
 
 
 @dataclass

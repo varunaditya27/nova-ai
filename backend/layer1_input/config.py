@@ -73,7 +73,7 @@ class Layer1Config:
     })
 
     @classmethod
-    def from_dict(cls, app_config: Optional[dict]) -> "Layer1Config":
+    def from_dict(cls, app_config: Optional[dict]) -> Layer1Config:
         """Build from the merged app config's ``config['layer1']`` section. Any key missing
         from the YAML (or the whole section, or ``app_config`` itself) falls back to the field
         default above — i.e. today's hardcoded value."""

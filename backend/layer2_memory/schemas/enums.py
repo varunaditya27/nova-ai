@@ -94,19 +94,3 @@ class AuditEventType(str, Enum):
     UWM_FIELD_UPDATED = "uwm_field_updated"
     RECALL_ATTEMPTED_NO_RESULT = "recall_attempted_no_result"
     CONTEXT_GATE_SUPPRESSED_RECALL = "context_gate_suppressed_recall"
-
-
-class NarrativeLinkType(str, Enum):
-    CONTINUATION = "continuation"
-    ESCALATION = "escalation"
-    RESOLUTION = "resolution"
-    RELAPSE = "relapse"
-    REFRAMING = "reframing"
-    NEW_DEVELOPMENT = "new_development"
-
-
-class ChainStatus(str, Enum):
-    ACTIVE = "active"
-    RESOLVED = "resolved"
-    STALLED = "stalled"
-    ARCHIVED = "archived"

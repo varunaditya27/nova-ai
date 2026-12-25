@@ -9,23 +9,18 @@ past the centrality-scaled threshold before a belief is rewritten.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from datetime import datetime
-from typing import Callable, Optional
 from uuid import UUID
 
 from .schemas import BeliefUpdateEvent, IdentityContradiction, IdentityEvidence, IdentityMemory
 
-# A belief-statement generator: (belief, contradiction) → new statement. Production wires an
-# LLM here; the default is a deterministic placeholder so the pipeline runs offline.
+# A belief-statement generator: (belief, contradiction) → new statement.
 BeliefGenerator = Callable[[IdentityMemory, IdentityContradiction], str]
 
 # Below this, a single call's contradiction_score is treated as noise, not evidence — protects
 # accumulated evidence_against from drifting upward on marginal/uncertain LLM signal.
 _CONTRADICTION_FLOOR = 0.15
-
-
-def _default_generator(belief: IdentityMemory, contradiction: IdentityContradiction) -> str:
-    return f"[revised] {belief.statement}"
 
 
 def update_threshold(centrality: float) -> float:
@@ -36,33 +31,20 @@ def update_threshold(centrality: float) -> float:
 def apply_identity_update(
     belief: IdentityMemory,
     contradiction: IdentityContradiction,
-    prior_against_strength: Optional[float] = None,
-    now: datetime | None = None,
-    generate_fn: BeliefGenerator = _default_generator,
+    *,
+    now: datetime,
+    generate_fn: BeliefGenerator,
 ) -> bool:
     """Update an identity belief if accumulated contradictory evidence crosses threshold (§6.4).
 
-    Immutable beliefs never update. ``prior_against_strength`` defaults to the sum of
-    ``belief.evidence_against``'s own strengths (now that it's structured, see
-    ``IdentityEvidence``) — pass an explicit value only to override that. Returns ``True`` if the
-    belief was rewritten.
-
-    If ``generate_fn`` returns an empty string or the belief's current statement unchanged (its
-    best-effort failure/degradation contract — see ``api/state.py``'s real generator), that is
-    treated as "couldn't rewrite this turn," not as a rewrite to identical text: the evidence is
-    still recorded (so a later successful rewrite can pick up where this one left off) but no
-    ``BeliefUpdateEvent`` is logged and the belief is left untouched. Without this, a caller whose
-    generation call fails would otherwise get ``_default_generator``'s literal
-    ``"[revised] <statement>"`` placeholder persisted as if it were real — production must always
-    inject a real ``generate_fn``; the default exists only so this module runs standalone/offline.
+    Immutable beliefs never update. Returns ``True`` if the belief was rewritten. When
+    ``generate_fn`` returns nothing new, the evidence is still recorded, so a later turn can pick up
+    where this one left off.
     """
     if belief.is_immutable:
         return False
 
-    now = now or datetime.utcnow()
-    if prior_against_strength is None:
-        prior_against_strength = sum(e.strength for e in belief.evidence_against)
-    total_evidence = prior_against_strength + contradiction.strength
+    total_evidence = sum(e.strength for e in belief.evidence_against) + contradiction.strength
     threshold = belief.update_threshold or update_threshold(belief.centrality)
     evidence_entry = IdentityEvidence(
         summary=contradiction.evidence_summary, strength=contradiction.strength,
@@ -94,57 +76,32 @@ def apply_identity_update(
     return True
 
 
+_CONTRADICTION_SYSTEM = """Nova is an AI companion who holds the beliefs about herself listed below. Read the user's message and decide whether it gives Nova real reason to reconsider any of them: the user says she behaved in a way that contradicts one, or asks her to be different.
+
+Return JSON: {"contradictions": [{"id": "B1", "score": 0 to 1, "reason": short string}]}. Most messages contradict nothing: return {"contradictions": []}. Never include a belief the message is merely about."""
+
+
 def detect_identity_contradictions(
-    client, message: str, beliefs: list[IdentityMemory], session_id: UUID,
+    read_fn: Callable[[str, list, str], str], message: str, beliefs: list[IdentityMemory], session_id: UUID,
 ) -> list[IdentityContradiction]:
-    """SC-4 contradiction detection (§6.4): one combined LLM call over every non-immutable belief.
-
-    Deliberately not per-belief and not embedding-pre-filtered: this is a single-user app with a
-    small belief set (dozens, not hundreds), so one call giving the LLM the full belief list is
-    both cheaper and more accurate than a cheap similarity pre-filter that risks discarding a real
-    contradiction phrased in unrelated-looking words (see docs/layer-2-architecture.md §24).
-    Best-effort: any failure yields no contradictions, never blocks the turn.
-    """
-    candidates = [b for b in beliefs if not b.is_immutable]
-    if client is None or not message or not candidates:
+    """SC-4 contradiction detection (§6.4): one call over every belief that may change.
+    ``read_fn(system, history, prompt)`` returns JSON text."""
+    open_beliefs = [b for b in beliefs if not b.is_immutable]
+    if not open_beliefs:
         return []
+    by_id = {f"B{n}": b for n, b in enumerate(open_beliefs, 1)}
+    listing = "\n".join(f"{key}: {b.statement}" for key, b in by_id.items())
+    data = json.loads(read_fn(_CONTRADICTION_SYSTEM, [], f"{listing}\n\nThe user said: {message[:2000]}\n\nJSON:"))
 
-    listing = "\n".join(f"- [{b.belief_id}] {b.statement}" for b in candidates)
-    prompt = (
-        "Nova is an AI companion with the self-beliefs listed below. Read the user's message and "
-        "decide whether it gives Nova genuine reason to reconsider any of them -- e.g. the user "
-        "explicitly disagrees with a stated opinion, asks for something that conflicts with a "
-        "stated policy or trait, or reacts in a way that contradicts it. Return ONLY a JSON list "
-        "of objects: {\"belief_id\": <exact id in brackets below>, \"contradiction_score\": 0-1, "
-        "\"reason\": short string}. Only include a belief if there's a genuine, clear "
-        "contradiction -- omit anything uncertain, unrelated, or where the message merely doesn't "
-        "come up. If nothing contradicts, return [].\n\nBeliefs:\n" + listing +
-        "\n\nUser message:\n" + message[:2000]
-    )
-    try:
-        from infra.llm.json_extract import extract_json
-        data = json.loads(extract_json(client.complete(prompt)))
-        if not isinstance(data, list):
-            return []
-    except Exception:
-        return []
-
-    by_id = {str(b.belief_id): b for b in candidates}
-    out: list[IdentityContradiction] = []
-    for entry in data:
-        if not isinstance(entry, dict):
-            continue
-        belief = by_id.get(str(entry.get("belief_id", "")))
-        if belief is None:
-            continue
+    found = []
+    for entry in (data.get("contradictions") or []) if isinstance(data, dict) else []:
+        belief = by_id.get(str(entry.get("id"))) if isinstance(entry, dict) else None
         try:
-            score = float(entry.get("contradiction_score", 0.0))
+            score = min(1.0, float(entry.get("score", 0.0))) if belief else 0.0
         except (TypeError, ValueError):
             continue
-        if score < _CONTRADICTION_FLOOR:
-            continue
-        out.append(IdentityContradiction(
-            belief_id=belief.belief_id, evidence_summary=str(entry.get("reason", ""))[:500],
-            contradiction_score=score, session_id=session_id, strength=score,
-        ))
-    return out
+        if score >= _CONTRADICTION_FLOOR:
+            found.append(IdentityContradiction(
+                belief_id=belief.belief_id, evidence_summary=str(entry.get("reason", ""))[:500],
+                contradiction_score=score, session_id=session_id, strength=score))
+    return found
