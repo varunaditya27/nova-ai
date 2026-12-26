@@ -124,10 +124,21 @@ def test_a_note_says_what_is_open_only_when_they_did(say, model, nova):
     _talk(say, 1, "s2", 4, about="graphs")
     model.still_open = "They haven't told their brother yet"
     sittings.run(nova, now=NOON + timedelta(days=1, hours=1))
-    assert "The entry before this one" in model.asked("log")[-1][2]
+    assert "The entry before this one" not in model.asked("log")[-1][2], "graphs have nothing to do with the flat"
     second, first = nova.sittings.noted()
     assert first.note == "They were looking for a flat. Still open: Whether the flat hunt ends by June."
     assert second.note == "They were looking for a flat."
+
+
+def test_what_happened_last_time_did_not_happen_again(say, model, nova):
+    say("my grandfather is in hospital, I'm on the bus to Hassan", session="s1")
+    model.written = "Their grandfather was in hospital."
+    sittings.run(nova, now=NOON + timedelta(hours=1))
+    say("he passed away on friday, I was with him", days=8, session="s2")
+    model.written = "Their grandfather was in hospital. He passed away on Friday."
+    sittings.run(nova, now=NOON + timedelta(days=8, hours=1))
+    assert "to know who is meant: Their grandfather" in model.asked("log")[-1][2]
+    assert nova.sittings.noted()[0].note == "He passed away on Friday."
 
 
 def test_an_old_note_is_written_again_after_forgetting(say, model, nova, client):

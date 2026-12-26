@@ -9,7 +9,7 @@ routes, one permanent conversation and a set of lenses over the same data. Which
 Needs Node 20.9+ and the backend (see the [root README](../README.md#development)).
 
 ```bash
-npm install
+npm ci
 npm run dev          # http://localhost:3000
 ```
 

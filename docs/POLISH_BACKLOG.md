@@ -99,6 +99,10 @@ real turn. If not, it went.
 - Suggestions ("How about eggs?") were taken for questions and dropped after two of those.
 - After a few months most memories had faded, and a faded one had to be asked for almost by name.
 - "How was my September?" was answered with whatever had been said just before it.
+- Before she knew their name, notes read "Meghana and them broke up".
+- On a slow computer she asked for a name she had been given a minute before: the notes were still being written.
+- The log of a conversation repeated the one before it, so an app started in July was "developed in September". The check for "he" and "she"
+  read its own label, "Them:", and always said yes.
 - On the welcome page the name of the chapter stood on top of the text on ordinary laptops. On Memory, a group with nothing in it was a bare heading.
 - The page of errands showed the oldest first, and listed looking at a list as something done.
 

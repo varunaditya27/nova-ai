@@ -127,7 +127,7 @@ keepsakes, memory, people, goals, errands, how we talk, care, privacy, upkeep). 
 that Nova **keeps** things, and it looks and sounds like it.
 
 - **A journal, not a gadget.** The mark is a bookplate stamp with a dog-eared corner. Corners fold on buttons,
-  cards and fields; meters are marks on a ruler; the cursor is an ink pen. No pills, sparkles or orbs. The
+  cards and fields; meters are marks on a ruler; the cursor is a folded corner. No pills, sparkles or orbs. The
   palette (maroon, teal and green on warm paper) comes in four lights, dawn, day, dusk and night, that follow your
   real hour.
 - **A character.** Nova speaks in the first person from one voice file, and its stamp has moods: it breathes,
@@ -190,7 +190,7 @@ the international directory anywhere else. The Care page lists the Indian ones; 
 python3 -m venv .venv && .venv/bin/pip install -r requirements.lock -e ".[dev]"
 docker compose -f docker/docker-compose.yml up -d      # database, vector store, voice
 bash scripts/run_local.sh                              # the backend, on :8000, reloading
-cd frontend && npm install && npm run dev              # the web app, on http://localhost:3000
+cd frontend && npm ci && npm run dev                   # the web app, on http://localhost:3000
 ```
 
 ```bash

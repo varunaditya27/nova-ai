@@ -1,6 +1,8 @@
 """What Nova keeps, how it changes, and how it comes back."""
 from datetime import datetime, timedelta
 
+import pytest
+
 import infra.db.models as m
 from api import sittings
 from background import consolidation_job
@@ -131,6 +133,24 @@ def test_what_they_name_their_app_is_not_their_name(say, nova):
     assert nova.their_name() == "Kabir"
     say("everyone calls me Kabi btw, call me Kabi", minutes=2, notes={"name": "Kabi"})
     assert nova.their_name() == "Kabi"
+
+
+@pytest.mark.parametrize(("noted", "kept"), [
+    ("Meghana and the user broke up", "Meghana and they broke up"),
+    ("The diet was for Meghana, and the user has resumed eating chicken",
+     "The diet was for Meghana, and they have resumed eating chicken"),
+    ("The user was rejected by Cisco", "They were rejected by Cisco"),
+    ("A child wrote a letter to the user", "A child wrote a letter to them"),
+    ("The user's sister called the user", "Their sister called them")])
+def test_somebody_without_a_name_is_they(say, nova, noted, kept):
+    say("quite a day, let me tell you about it", notes={"moment": {"summary": noted}})
+    assert [m.summary for m in moments(nova)] == [kept]
+
+
+def test_a_name_just_given_is_not_asked_for_before_it_is_noted(say, model):
+    say("hey, I'm Kabir")                                   # the notes on it are not there yet
+    say("my sister got into college today", minutes=1)
+    assert "What should I call you" not in str(model.asked("reply")[-1])
 
 
 def test_a_bare_name_counts_when_she_asked_for_it(say, nova):

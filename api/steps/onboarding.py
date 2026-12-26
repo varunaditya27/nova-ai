@@ -22,7 +22,9 @@ def _known(app, ctx) -> set[str]:
     uwm = app.memories.load_uwm(ctx.user_id)
     facts = " ".join(f.statement for f in app.memories.active_semantic(ctx.user_id))
     known = set()
-    if introduces_themself(ctx.message) or (uwm and uwm.profile.preferred_name):
+    # On a slow computer the notes on the message before this one may still be on their way.
+    before = [r["content"] for r in app.messages.history(limit=2) if r["role"] == "user"]
+    if any(map(introduces_themself, [ctx.message, *before])) or (uwm and uwm.profile.preferred_name):
         known.add("name")
     if _WHAT_THEY_DO.search(facts):
         known.add("life")

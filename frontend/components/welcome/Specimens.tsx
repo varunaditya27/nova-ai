@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 const small = "text-[length:var(--text-small)] text-ink-soft";
 const fakeButton = "inline-flex min-h-11 items-center fold-sm px-6 font-medium";
 
-/** Runs `step(n)` every `ms` while the picture is on screen; stays on the final state for reduced motion. */
+/** Runs `step(n)` every `ms` while the picture is on screen; rests on the first state for reduced motion. */
 function useLoop(
   ms: number,
   steps: number,
@@ -231,7 +231,7 @@ export function PeopleSpecimen() {
 
 export function ErrandSpecimen() {
   const [ref, n] = useLoop(1700, 3);
-  const done = n === 2;
+  const done = n !== 1;
   return (
     <Frame frame={ref}>
       <p className={small}>You · just now</p>
@@ -240,23 +240,16 @@ export function ErrandSpecimen() {
       </p>
       <p className={small}>
         {done
-          ? "Done. I’ll say it here on Friday at 4 pm. You can undo this."
+          ? "Done. I’ll say it here on Friday at 4 pm."
           : "Nova is writing it down…"}
       </p>
-      <div className="flex gap-3">
-        <motion.span
-          animate={{
-            scale: n === 1 ? 0.93 : 1,
-            backgroundColor: done ? "var(--earned)" : "var(--accent)",
-            color: done ? "var(--accent-ink)" : "var(--accent-ink)",
-          }}
-          transition={{ duration: 0.2 }}
-          className={fakeButton}
-        >
-          {done ? "Done" : "Go ahead"}
-        </motion.span>
-        <span className={cn(fakeButton, "bg-sunk")}>Not now</span>
-      </div>
+      <motion.span
+        animate={{ opacity: done ? 1 : 0, y: done ? 0 : 6 }}
+        transition={{ duration: 0.3 }}
+        className={cn(fakeButton, "w-fit bg-sunk")}
+      >
+        Undo
+      </motion.span>
     </Frame>
   );
 }

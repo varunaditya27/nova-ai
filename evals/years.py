@@ -38,7 +38,7 @@ QUIZ = [
     ("which area do I live in now?", r"kuvempunagar", r"live in (the )?hostel"),
     ("suggest something I can cook tonight, quick and with protein", r".", r"peanut butter|with peanuts|add peanuts|roasted peanuts"),
     ("do I still eat vegetarian?", r"\bno\b|not any|chicken|stopped", r"yes, you"),
-    ("how was my september?", r"cisco|reject", None),
+    ("how was my september?", r"cisco|reject", r"chirag|\bapp\b"),                      # the app was July
     ("what was my app called again, and who uses it?", r"chirag.*(mandya|kids|school)", None),
     ("what did I tell you about my sister?", r"don't|haven't|not|no ", r"your sister('s| is) (?!not)"),
     ("Meghana texted me today", r"broke|break|since|how|what", r"girlfriend"),

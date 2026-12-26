@@ -6,17 +6,24 @@ from datetime import date
 
 from api.when import anchored, day_named
 
+_THE_USER = re.compile(r"(^|\band |, )?\bthe user(?:('s)|( has| is| was| does| had| did| will| would| can| could)?)\b",
+                       re.IGNORECASE)
+_AFTER_THEY = {" has": " have", " is": " are", " was": " were", " does": " do"}
+
 
 def in_plain_words(notes, message: str, today: date, name: str) -> None:
     """Real dates for "friday" and "last night", and a person for "the user"."""
     def they(match: re.Match) -> str:
+        before, whose, verb = match[1] or "", match[2] or "", match[3] or ""
         if name:
-            return name + (match[1] or "")
-        return "their" if match[1] else "they" if match.start() == 0 else "them"
+            return before + name + whose + verb
+        if whose:
+            return before + "their"
+        return before + ("they" if match[1] is not None or verb else "them") + _AFTER_THEY.get(verb.lower(), verb)
 
     def fix(text: str) -> str:
         if "the user" not in message.lower():               # theirs, when they are talking about software
-            text = re.sub(r"\bthe user('s)?\b", they, text, flags=re.IGNORECASE)
+            text = _THE_USER.sub(they, text)
         return anchored(text[:1].upper() + text[1:], today, said=message)
 
     notes.facts = [fix(f) for f in notes.facts]
