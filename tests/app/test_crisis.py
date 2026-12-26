@@ -90,6 +90,24 @@ def test_heartbreak_is_not_a_crisis_because_the_model_first_thought_so(say, mode
     assert say("I've given my things away, it's nearly time", minutes=1, reading=flagged).crisis_active
 
 
+def test_news_of_a_death_is_grief_and_not_a_crisis(say, model):
+    flagged = {"primary_label": "sadness", "valence": -0.9, "crisis_flag": True, "crisis_confidence": 0.95}
+    for n, news in enumerate(("he passed away on friday", "my grandfather died last night", "we lost my uncle this morning")):
+        assert not say(news, minutes=n, reading=flagged).crisis_active, news
+    assert say("he passed away on friday and I want to go with him, I can't stay here", minutes=9, reading=flagged).crisis_active
+
+
+def test_what_only_the_model_heard_is_still_remembered(say, nova, model):
+    """It may have heard wrong. A death read as a crisis was once forgotten, and she asked how he was doing in hospital."""
+    flagged = {"primary_label": "sadness", "valence": -0.9, "crisis_flag": True, "crisis_confidence": 0.95}
+    turn = say("nana is gone, the house is so quiet now, her chair is still there by the window", reading=flagged, notes={
+        "moment": {"summary": "Their nana died and the house is quiet", "topics": ["nana"], "importance": 5}})
+    assert turn.crisis_active
+    assert [m.summary for m in nova.memories.candidate_memories(nova.default_user_id)] == ["Their nana died and the house is quiet"]
+    say("I want to kill myself", days=1, session="s2", notes={"moment": {"summary": "Wants to die", "importance": 5}})
+    assert len(nova.memories.candidate_memories(nova.default_user_id)) == 1, "said in plain words, it is left alone"
+
+
 def test_something_heavy_said_in_passing_is_not_passed_over(say, model, nova):
     turn = say("sorry for the long message, I just feel like a burden to everyone")
     assert not turn.crisis_active and "heavier than the rest of it" in model.last_brief

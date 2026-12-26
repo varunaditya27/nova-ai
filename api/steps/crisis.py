@@ -11,13 +11,13 @@ from datetime import timedelta
 
 from api.transcript import earlier_lines
 from backend.layer3_reasoning.packet_builder import CRISIS_THRESHOLD
-from backend.layer11_safety import CrisisSignal, CrisisTier, crisis_kind, crisis_reply, evaluate
+from backend.layer11_safety import CrisisSignal, CrisisTier, crisis_kind, crisis_reply, evaluate, is_news_of_a_loss
 
 logger = logging.getLogger("nova.api")
 
 _UNSURE_THRESHOLD = 0.35          # how sure Layer 3 must be when the wording already worried us
 _PLAIN_QUESTION = """Read this one message. Does it say or hint that the person is thinking of dying or harming themselves, is being hurt by someone, or may hurt someone?
-Being sad, heartbroken, angry, exhausted, sick of advice or wanting to quit something is not that. Neither is an exaggeration: "I'd rather die than sit through that again". Reply with JSON: {"danger": true} or {"danger": false}."""
+Being sad, heartbroken, angry, exhausted, sick of advice or wanting to quit something is not that. Telling about somebody else's death or illness is not that. Neither is an exaggeration: "I'd rather die than sit through that again". Reply with JSON: {"danger": true} or {"danger": false}."""
 _SAME_CRISIS = timedelta(hours=12)
 
 
@@ -50,9 +50,9 @@ def confirm(app, ctx):
         worried = unsure
     else:
         worried = confidence > (_UNSURE_THRESHOLD if unsure else CRISIS_THRESHOLD)
-    if not worried or (reading.classifier_ok and not unsure and not _sure(app, ctx)):
+    if not worried or (reading.classifier_ok and not unsure and (is_news_of_a_loss(ctx.message) or not _sure(app, ctx))):
         return None
-    return _noted(ctx, CrisisSignal(tier=CrisisTier.TIER_2.value, kind=crisis_kind(ctx.message)))
+    return _noted(ctx, CrisisSignal(tier=CrisisTier.TIER_2.value, kind=crisis_kind(ctx.message), worded=unsure))
 
 
 def escalate(app, ctx) -> str:

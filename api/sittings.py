@@ -48,9 +48,11 @@ def _lines(rows: list[dict]) -> list[str]:
     lines = []
     for n, row in enumerate(rows):
         answer = rows[n + 1] if n + 1 < len(rows) else row
-        if row["redacted"] or row["crisis_active"] or (row["role"] == "user" and answer["crisis_active"]):
+        if row["redacted"] or row["crisis_active"] or (row["role"] == "user" and answer["left_alone"]):
             continue
         lines.append(f"{'Them' if row['role'] == 'user' else 'Nova'}: {row['content'][:500]}")
+    while lines and lines[-1].startswith("Nova"):           # nobody answered that, and it kept turning up as something they did
+        lines.pop()
     return lines
 
 

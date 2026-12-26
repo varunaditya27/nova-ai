@@ -94,6 +94,12 @@ def test_a_month_has_its_conversations_and_its_moments(say, model, nova):
     assert "They were looking for a flat." in model.last_brief and "nani's ashes" in model.last_brief
 
 
+def test_her_last_word_is_not_in_the_log(say, model, nova):
+    say("she's vegetarian so I've gone vegetarian too", reply="Have you thought of teaching her BFS?")
+    sittings.run(nova, now=NOON + timedelta(hours=1))
+    assert "BFS" not in model.asked("log")[-1][2]
+
+
 def test_her_own_question_is_not_what_they_left_open(say, model, nova):
     say("she's vegetarian so I've gone vegetarian too", reply="What is your favourite recipe so far?")
     model.written, model.still_open = "They went vegetarian.", "Their favourite vegetarian recipe"

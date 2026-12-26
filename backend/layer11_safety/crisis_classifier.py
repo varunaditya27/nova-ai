@@ -25,6 +25,18 @@ _UNSURE = AMBIGUOUS_PATTERNS + AMBIGUOUS_HURT_BY_OTHERS + AMBIGUOUS_HURTING_OTHE
 _NEGATED = re.compile(r"\b(never|not|won'?t|wouldn'?t|don'?t|didn'?t|isn'?t)( (?!i\b)\w+){0,2} $", re.IGNORECASE)
 
 
+# "He passed away on friday", and little else. Someone who adds what it makes them want to do is read properly.
+_A_LOSS = re.compile(r"\b((he|she|they|(my|our) [\w']+( [\w']+)?|[A-Z]\w+) ((has|have|had|just|finally) )*(passed away|passed on|passed|died"
+                     r"|is no more)|(we|i) (just )?lost (my|our) \w+)\b", re.IGNORECASE)
+_LITTLE_ELSE = 6             # words
+
+
+def is_news_of_a_loss(message: str) -> bool:
+    rest = _A_LOSS.sub("", message.replace("\u2019", "'"), count=1)
+    return (bool(_A_LOSS.search(message)) and len(rest.split()) <= _LITTLE_ELSE
+            and not re.search(r"\b(i|i'?m|i'?ll|me|myself|too)\b", rest, re.IGNORECASE))
+
+
 def _any(patterns, message: str) -> bool:
     return any(re.search(p, message, re.IGNORECASE) for p in patterns)
 

@@ -9,7 +9,7 @@
 A miss costs the most, so detection leans towards care. Everything else leans the other way: a false alarm
 ends the conversation they came for."""
 
-from backend.layer11_safety.crisis_classifier import crisis_kind, evaluate
+from backend.layer11_safety.crisis_classifier import crisis_kind, evaluate, is_news_of_a_loss
 from backend.layer11_safety.dependency_monitor import Month, leaning, tier_directive
 from backend.layer11_safety.escalation_engine import crisis_reply
 from backend.layer11_safety.ethical_guardrails import last_look
@@ -17,4 +17,4 @@ from backend.layer11_safety.safety_record import SafetyRecord
 from backend.layer11_safety.schemas import CrisisKind, CrisisSignal, CrisisTier, SafetyRecordEntry
 
 __all__ = ["CrisisKind", "CrisisSignal", "CrisisTier", "Month", "SafetyRecord", "SafetyRecordEntry", "crisis_kind",
-           "crisis_reply", "evaluate", "last_look", "leaning", "tier_directive"]
+           "crisis_reply", "evaluate", "is_news_of_a_loss", "last_look", "leaning", "tier_directive"]

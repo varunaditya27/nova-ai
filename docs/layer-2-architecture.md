@@ -43,8 +43,9 @@ as they were that day.
 **The log** (`api/sittings.py`). When a sitting is over, half an hour after the last message, Nova writes a sentence
 or two on what they told her, and the one thing they themselves said is still open, if there is one. When the
 conversation opens with "he passed away", she sees the entry before it, to know who is meant. A question of her own is
-never what they left open. The last three are in every brief: they are why the next conversation is a continuation. A
-long sitting gets its note while it runs, because the model only sees the last stretch of it.
+never what they left open, and her last word, which nobody answered, is not in it at all. The last three are in every
+brief: they are why the next conversation is a continuation. A long sitting gets its note while it runs, because the
+model only sees the last stretch of it.
 
 ## Recall
 

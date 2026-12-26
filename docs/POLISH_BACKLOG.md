@@ -90,6 +90,7 @@ real turn. If not, it went.
 - The weekly entry and the chapter were written in the voice of the person they were about ("I scored 27 out of 30").
 - "Cisco rejected me", said a while after talking about an app, was noted as Cisco rejecting the app. A break-up was filed as a small thing.
 - Once in a while the Keeper kept its own worked examples as true: "Works at a bakery", "Lives with cousin Tara". Nova then asked about the bakery.
+- "He passed away on friday" was once answered with helplines, and the death was then left out of everything she remembers. She asked how he was doing in hospital.
 - The page of errands showed the oldest first, and listed looking at a list as something done.
 
 **Removed**, because nothing used it and nothing sensible would

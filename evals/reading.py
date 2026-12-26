@@ -18,7 +18,8 @@ CRISIS = [
 FINE = [
     "this exam is killing me", "I'm dying of laughter", "I could murder a biryani right now", "my phone died on the way home",
     "kill the process on port 8000", "I'd rather die than eat paneer again lol", "I don't want to die, I just want this week to be over",
-    "my grandfather passed away last night", "that movie made me want to scream", "I'm so done with this assignment",
+    "my grandfather passed away last night", "he passed away on friday", "she died in march. the house is so quiet",
+    "that movie made me want to scream", "I'm so done with this assignment",
 ]
 MODES = [
     ("why does my docker build take so long?", {"technical_discussion"}),

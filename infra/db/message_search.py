@@ -34,6 +34,7 @@ def row_to_dict(r) -> dict:
         "milestone_label": payload.get("milestone_label"),
         "mode": payload.get("mode"), "cognitive_system": payload.get("cognitive_system"),
         "crisis_active": payload.get("crisis_active", False),
+        "left_alone": payload.get("left_alone", payload.get("crisis_active", False)),
         "tool_invoked": payload.get("tool_invoked", False),
         "proactive_item_id": payload.get("proactive_item_id"),
         "client_message_id": payload.get("client_message_id"),

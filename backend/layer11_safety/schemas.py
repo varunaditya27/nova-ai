@@ -27,6 +27,7 @@ class CrisisSignal:
     tier: str = CrisisTier.NONE.value
     kind: str = CrisisKind.SELF.value
     needs_confirmation: bool = False      # ambiguous wording: ask Layer 3's reading before acting
+    worded: bool = True                   # something in the words themselves; False when only the model read it there
     user_id: Optional[str] = None
     detected_at: Optional[datetime] = None
 

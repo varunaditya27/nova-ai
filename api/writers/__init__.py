@@ -40,6 +40,6 @@ def record(app, ctx) -> None:
 
 
 def reflect(app, ctx) -> None:
-    """A crisis is answered and logged, and otherwise left alone: it is not material to mine."""
-    if not ctx.crisis_active:
+    """A crisis is answered and logged, and otherwise left alone."""
+    if not transcript.left_alone(ctx):
         _run(_LATER, app, ctx)

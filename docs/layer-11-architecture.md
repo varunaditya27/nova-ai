@@ -34,8 +34,10 @@ same twelve hours are written by the model from what the person said, short, wit
 replaced by fixed text if they break that. **Numbers only ever come from the list.** India's were checked on
 2026-12-25.
 
-For 48 hours afterwards replies are gentle about it and Nova does not write first. A crisis is logged and otherwise
-left alone: no notes are taken from it.
+For 48 hours afterwards replies are gentle about it and Nova does not write first. A crisis in plain words is logged
+and otherwise left alone: no notes are taken from it. When only the model heard one, notes are taken as usual, because
+it may have heard wrong. News of a death ("he passed away on friday") with little else in it is grief, whatever the
+model says.
 
 ## The last look (`ethical_guardrails.py`)
 
