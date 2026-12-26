@@ -22,6 +22,7 @@ from background import (
     pattern_detection_job,
     reminders_job,
     social_pattern_job,
+    unread_job,
     weekly_summary_job,
 )
 
@@ -39,6 +40,7 @@ _MINUTE, _HOUR, _DAY = timedelta(minutes=1), timedelta(hours=1), timedelta(days=
 JOBS: dict[str, Job] = {
     "reminders": Job(reminders_job.run, _MINUTE),
     "proactive_check": Job(outreach.check, 15 * _MINUTE, thinks=True),
+    "unread_messages": Job(unread_job.run, 10 * _MINUTE, thinks=True),
     "sitting_notes": Job(sittings.run, 10 * _MINUTE, thinks=True),
     "memory_consolidation": Job(consolidation_job.run, 6 * _HOUR, thinks=True),
     "index_rebuild": Job(index_job.run, _DAY),

@@ -83,6 +83,24 @@ def test_a_forgotten_message_leaves_the_log_too(say, model, nova, client):
     assert sittings.run(nova, now=NOON + timedelta(hours=2)) == {"noted": 1}, "written again from what is left"
 
 
+def test_a_month_has_its_conversations_and_its_moments(say, model, nova):
+    _talk(say, 0, "s1", 4, about="the flat hunt")
+    say("we scattered nani's ashes in Rishikesh", minutes=20, session="s1", notes={
+        "moment": {"summary": "They scattered nani's ashes in Rishikesh", "topics": ["grief"], "importance": 5},
+        "ongoing": [{"what": "Looking for a flat", "stressful": True}]})
+    model.written = "They were looking for a flat."
+    sittings.run(nova, now=NOON + timedelta(hours=2))
+    say("how was my december?", days=70, session="s3")
+    assert "They were looking for a flat." in model.last_brief and "nani's ashes" in model.last_brief
+
+
+def test_her_own_question_is_not_what_they_left_open(say, model, nova):
+    say("she's vegetarian so I've gone vegetarian too", reply="What is your favourite recipe so far?")
+    model.written, model.still_open = "They went vegetarian.", "Their favourite vegetarian recipe"
+    sittings.run(nova, now=NOON + timedelta(hours=1))
+    assert nova.sittings.noted()[0].note == "They went vegetarian."
+
+
 def test_a_note_says_what_is_open_only_when_they_did(say, model, nova):
     _talk(say, 0, "s1", 4, about="the flat hunt")
     model.written, model.still_open = "They were looking for a flat.", "Whether the flat hunt ends by June"

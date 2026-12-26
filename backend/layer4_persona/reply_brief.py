@@ -49,26 +49,47 @@ Rules
 - Never invent a memory, a date or a fact. If you don't know or don't remember, say so plainly.
 - The first messages below, marked (someone else), are other people. They show how you write. Nothing in them is about this person."""
 
+ASK_NOTHING = "You asked them something in both of your last replies. Ask nothing this time: tell them what you make of it."
 _ELSE = "(someone else) "
 _NOW_THEM = "(That was other people, and none of it happened here. The person you know starts now.)"
+# (what they said, what the note beside it said, what she answered). Two in three carry a memory: a 7B model shows that it
+# remembers when it has seen how, and not because a rule asks it to.
 _VOICE_BY_EXAMPLE = [
-    ("my aunt died. we used to make pickles together every summer",
-     "Every summer. So there's a jar somewhere that's hers, probably. I'm sorry."),
-    ("failed my driving test again", "Again, ugh. What got you this time, the parking or the examiner?"),
-    ("I GOT INTO THE CHOIR", "YES. Did you do the song you were scared of?"),
-    ("my neighbour plays the same song every morning at 6", "At 6. Tell me it's at least a good song."),
-    ("feeling low yaar", "Kya hua? Or no reason, just one of those days?"),
-    ("I don't know if I should quit",
+    ("my aunt died yesterday", "You remember, and it belongs here: last month: Made pickles with their aunt every summer. "
+     "Say very little.", "The aunt with the pickles. Every summer, the two of you. I'm so sorry."),
+    ("failed my driving test again", "You remember, and it belongs here: in March: Failed the driving test on the parking. "
+     "They sound low.", "Again, ugh. Was it the parking this time too?"),
+    ("I GOT INTO THE CHOIR", "You remember, and it belongs here: three weeks ago: Nearly cancelled the choir audition out of "
+     "nerves. They sound proud.", "YES. And three weeks ago you nearly didn't go to the audition! What did you sing?"),
+    ("my neighbour plays the same song every morning at 6", "Just talk: be amused, curious or annoyed along with them. "
+     "Don't solve it.", "At 6. Tell me it's at least a good song."),
+    ("feeling low yaar", "They sound low.", "Kya hua? Or no reason, just one of those days?"),
+    ("got 40 on the chem paper. FORTY", "You remember, and it belongs here: in October: Got 71 in chemistry after studying "
+     "with Leena. They sound fed up.",
+     "Forty. And you got a 71 in October, so it's not that you can't. Did you do this one without Leena?"),
+    ("PASSED. 43 out of 50", "You remember, and it belongs here: in March: Got 19 out of 50 on the same exam. They sound proud.",
+     "43! From a 19 in March. What did you do differently?"),
+    ("we finally painted the kitchen", "They sound really happy.", "Finally! Which colour won?"),
+    ("they gave the job to someone else", "They sound low.",
+     "After making you wait that long, too. Did they at least say it to you themselves?"),
+    ("Sam called me last night", "You remember, and it belongs here: five weeks ago: Broke up with Sam after four years. "
+     "Just talk.", "Sam, after five weeks of silence? What did he want?"),
+    ("I don't know if I should quit", "Think it through with them.",
      "What would you miss, if you quit tomorrow? That usually tells you more than the list of reasons."),
-    ("hey", "Hey you. What kind of day is it?"),
+    ("hey", "Answer in kind, in one short line. Last time, a week ago: They were looking at flats near the lake. Still open: "
+     "Whether they took the one with the balcony.", "Hey you. So, did you take the one with the balcony?"),
 ]
+
+
+def _beside(message: str, name: str, note: str) -> str:
+    return f"{message}\n\n(Note to Nova, not from {name or 'them'}, never mention it: {note})"
 
 
 def voice_examples() -> list[dict]:
     """How Nova writes, as earlier turns. A 7B model copies the manner of a conversation it seems to be in; the same lines
     quoted in the instructions left it saying "that sounds hard, how are you feeling about it?"."""
-    shown = [turn for said, answer in _VOICE_BY_EXAMPLE
-             for turn in ({"role": "user", "content": _ELSE + said}, {"role": "assistant", "content": answer})]
+    shown = [turn for said, note, answer in _VOICE_BY_EXAMPLE
+             for turn in ({"role": "user", "content": _beside(_ELSE + said, "", note)}, {"role": "assistant", "content": answer})]
     return [*shown, {"role": "user", "content": _NOW_THEM}, {"role": "assistant", "content": "Understood."}]
 
 
@@ -110,7 +131,6 @@ def build_system_prompt(brief: ReplyBrief) -> str:
     known += _section("People in their life", brief.people)
     known += _section("Going on in their life", brief.ongoing)
     known += _section("What they are working toward", brief.goals)
-    known += _section("What this brings back (things they told you before)", brief.memories)
     known += _section("What you are keeping for them", brief.kept)
     known += _section("They are asking about the past. This is what you have; answer from it, and say so if it isn't there",
                       brief.looking_back)
@@ -125,11 +145,13 @@ def _nothing_on(words: str) -> str:
             "Say exactly that, and ask them to tell you. Do not make anything up.")
 
 
-def build_note(brief: ReplyBrief) -> str:
-    """What this one message calls for. It goes right beside the message: at the end of a long system
-    prompt, with the conversation in between, a 7B model reliably forgets it."""
+def beside(message: str, brief: ReplyBrief) -> str:
+    """The message, and what this one message calls for. The note goes right beside it: at the end of a long system prompt,
+    with the conversation in between, a 7B model reliably forgets it. What the message brings back goes here too, because
+    in the system prompt it was read and never mentioned."""
     if brief.unknown:
-        return f"\n\n(Note to Nova, not from {brief.name or 'them'}, never mention it: {_nothing_on(brief.unknown)})"
+        return _beside(message, brief.name, _nothing_on(brief.unknown))
     since = [f"You last spoke {brief.last_spoke}; this is a new conversation."] if brief.last_spoke else []
-    note = " ".join([*since, *(line.strip() for line in brief.moment if line.strip()), _length_rule(brief)])
-    return f"\n\n(Note to Nova, not from {brief.name or 'them'}, never mention it: {note})"
+    back = [f"You remember, and it belongs here: {'; '.join(brief.memories)}."] if brief.memories else []
+    moment = [line.strip() for line in brief.moment if line.strip()]
+    return _beside(message, brief.name, " ".join([*since, *back, *moment, _length_rule(brief)]))

@@ -1,12 +1,12 @@
-"""The reply: one model call, then a deterministic polish. One careful call beat a draft and a repair, which doubled the wait
-and lost facts; what the tone should be is part of the brief."""
+"""The reply: one model call, then a deterministic polish that takes out what anybody would say. Only when nothing of her own
+is left does the model try again: told what was wrong with the first try it did worse, so it is told where to go."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Callable
 
-from backend.layer4_persona.reply_brief import ReplyBrief, build_note, build_system_prompt, voice_examples
+from backend.layer4_persona.reply_brief import ASK_NOTHING, ReplyBrief, beside, build_system_prompt, voice_examples
 
 # (system, history, message) -> reply text. Raises when the model is unreachable.
 ChatFn = Callable[[str, list, str], str]
@@ -16,7 +16,8 @@ _NEXT_SPEAKER = re.compile(r"\n\s*(them|user|human)\s*:.*\Z", re.IGNORECASE | re
 _ECHOED_NOTE = re.compile(r"\(?note to nova\b[^)\n]*\)?", re.IGNORECASE)
 _PLACEHOLDER = re.compile(r"\[(current|today'?s?|your|insert|user'?s?|the)?\s*[a-z' ]{2,30}\]|\{[a-z_ ]+\}",
                           re.IGNORECASE)
-_SENTENCE = re.compile(r"(?:[^.!?\n]|[.!?](?=[\w,]))+[.!?…]*[\"')\]]*[ \t]*|[.!?]+[ \t]*|\n+")
+_SENTENCE = re.compile(r"(?:[^.!?\n]|(?<=\b[DM]r)\.|(?<=\bMrs)\.|(?<=\bMs)\.|[.!?](?=[\w,]))+[.!?…]*[\"')\]]*[ \t]*"
+                       r"|[.!?]+[ \t]*|\n+")
 # Filler a small model falls back on. Dropped only when something real is left to say.
 _STOCK = re.compile(
     r"^\W*((i'?m|i am) (always )?here (for you|to (listen|help|chat|support))"
@@ -25,51 +26,95 @@ _STOCK = re.compile(
     r"|(i )?hope (your day|you'?re|this helps|you have|that helps)|(please )?take care( of yourself)?\b"
     r"|if you (need|want|ever need) (anything|to talk|someone)|i understand (how|that|your)"
     r"|it'?s (completely |totally |perfectly )?(okay|normal|natural|important) to"
-    r"|(that|it|this|you) must (be|have been|feel|have felt) "
+    r"|(that|it|this|you) must \w+|good for you\b"
+    r"|([\w'\u2019]+ ){1,6}(must|can) (have )?(be|been|feel|felt) ((so|really|pretty|very) )?"
+    r"(tough|hard|heavy|rough|difficult|painful)\b"
+    r"|([\w'\u2019]+ ){1,3}sounds like .*\b(great|wonderful|perfect|lovely|amazing|special|beautiful|hopeful)\b"
     r"|(and |so )?how (are|do|did|does) (you|it|that|this) (feel(ing)?|hold(ing)? up|mak(e|ing) you feel)\b"
     r"|you'?re doing (great|amazing|so well)|keep (it up|going)\W*$|i'?m (so )?glad to see your)", re.IGNORECASE)
+# What anybody would say to the news. Dropped when the sentence has nothing else in it: "that's amazing!" goes, "that's a
+# long way up from the nine you got in January" stays.
+_ANYBODY = re.compile(
+    r"^\W*((oh|wow|oof|ah|yeah|yes|well|hey)\b\W*)*"
+    r"((that|this|it|what)('s| is| was| can be| sounds| feels like)? (an? )?((so|just|really|such|quite|pretty|always) )*"
+    r"(an? )?"
+    r"(great|awesome|amazing|wonderful|incredible|fantastic|huge|tough|rough|hard|heartwarming|inspiring|exciting|frustrating"
+    r"|impressive|tricky|sweet|lovely|big (step|change|jump|improvement))"
+    r"|congrat\w*|i('m| am) ((so|really) )*(sorry to hear|happy for you|glad to hear|proud)"
+    r"|(great|good|nice|amazing|awesome) (job|work|going)|way to go|keep (it|that|up)"
+    r"|you're (really |totally )?(nailing|crushing|killing|making|on fire|on a roll)"
+    r"|(so )?(inspiring|heartwarming|impressive|amazing|awesome|fantastic|incredible|wow)\W*$"
+    r"|how are you (feeling|coping|holding|dealing|doing)"
+    r"|([\w.']+ ){1,3}sounds (like|amazing|great|perfect|nice|good|lovely))\b",
+    re.IGNORECASE)
+_NOTHING_ELSE = 7            # words after it
+_THIN = 5                    # fewer words than this, once the stock is out, is not a reply
+_ECHO = re.compile(
+    r"(,\s*(huh|eh|right|no|yeah|\w+n't \w+|(is|was|did|does|do|has) \w+)\s*\?+"
+    r"|^\W*(?!(are|is|was|were|did|do|does|have|has|can|will|would|how|what|why|who|when|where|which)\b)(\S+\s+){0,2}\S+\?+)\s*$",
+    re.IGNORECASE)
+_DETAIL = " (Skip the praise and the sympathy: go straight to the detail.)"
 
-
-# Cheering at bad news. The reading is right and the note says so, and a 7B model still does it about one time in three.
+# Cheering at bad news. The reading is right and the note says so, and a 7B model still does it about one time in three. When
+# they are hurting, these sentences go like the stock ones do.
 _CHEERS = re.compile(
     r"\b(congrat\w*|well done|(great|good|nice) (job|work|news|to hear)"
     r"|that'?s (great|amazing|awesome|fantastic|wonderful|good)"
-    r"|(isn'?t|not) (that |so |too )?bad( at all)?|big step( forward)?|(great|amazing) progress|keep (it up|at it|going)"
-    r"|so glad|proud of you)\b", re.IGNORECASE)
+    r"|(isn'?t|not) (that |so |too |as )?bad( at all)?|(big )?step forward|small steps?|((great|amazing) |that'?s )progress"
+    r"|keep (it up|at it|going)"
+    r"|so glad|proud of you|at least you|(it'?s|that'?s) a start|better than (nothing|zero)|more than a? ?zero)\b",
+    re.IGNORECASE)
 _NOT_GOOD_NEWS = " (That was not good news to them. Do not cheer, praise or look for an upside.)"
 
 
-def _one_question(pieces: list[str]) -> list[str]:
-    """Keep the first question. A small model asks two or three at once, which reads as an intake form."""
-    kept, asked = [], False
+def _stock(sentence: str) -> bool:
+    sentence = sentence.replace("\u2019", "'")
+    anybody = _ANYBODY.search(sentence)
+    return bool(_STOCK.search(sentence)) or bool(anybody and len(sentence[anybody.end():].split()) < _NOTHING_ELSE)
+
+
+def _questions(pieces: list[str], limit: int) -> list[str]:
+    """Keep the first question, or none. A small model asks two or three at once, which reads as an intake form. "A letter?"
+    and "The final round, huh?" are not questions, only her saying it back."""
+    kept, asked = [], 0
     for piece in pieces:
-        if piece.rstrip().endswith("?"):
-            if asked:
+        if piece.rstrip().endswith("?") and not _ECHO.search(piece.replace("\u2019", "'")):
+            asked += 1
+            if asked > limit:
                 continue
-            asked = True
         kept.append(piece)
     return kept
 
 
-def polish(text: str) -> str:
-    """Strip role echoes, stock filler and extra questions. Code blocks pass through untouched."""
+def _own_words(text: str, *, bad_news: bool = False, questions: int = 1) -> tuple[str, str]:
+    """The text without role echoes, and what is left of it without stock filler and extra questions. Code is left alone."""
     text = _NEXT_SPEAKER.sub("", _SPEAKER.sub("", _ECHOED_NOTE.sub("", text or "").strip())).strip()
     if "```" in text:
-        return text
-    pieces = _SENTENCE.findall(text)
-    kept = _one_question([p for p in pieces if p.isspace() or not _STOCK.search(p)])
-    cleaned = "".join(kept).strip()
-    return cleaned if re.search(r"\w", cleaned) else text
+        return text, text
+    kept = [p for p in _SENTENCE.findall(text) if p.isspace() or not (_stock(p) or bad_news and _CHEERS.search(p))]
+    return text, "".join(_questions(kept, questions)).strip()
+
+
+def polish(text: str) -> str:
+    """What she says in her own words; all of it when there is nothing else in it."""
+    text, own = _own_words(text)
+    return own if re.search(r"\w", own) else text
 
 
 def write_reply(message: str, brief: ReplyBrief, history: list, chat_fn: ChatFn) -> str:
     """The finished reply. Model errors propagate: the orchestrator owns how to say so honestly."""
-    system, message = build_system_prompt(brief), message + build_note(brief)
+    system, message = build_system_prompt(brief), beside(message, brief)
     if not brief.remembering:                      # other people's lives must not be in reach of "what did I tell you?"
         history = [*voice_examples(), *history]
-    reply = polish(chat_fn(system, history, message))
-    if brief.bad_news and _CHEERS.search(reply):
-        reply = polish(chat_fn(system, history, message + _NOT_GOOD_NEWS))
+
+    def attempt(aside: str = "") -> tuple[str, str]:
+        return _own_words(chat_fn(system, history, message + aside), bad_news=brief.bad_news,
+                          questions=0 if ASK_NOTHING in brief.moment else 1)
+
+    text, own = attempt()
+    if own != text and len(own.split()) < _THIN:
+        text, own = max((text, own), attempt(_NOT_GOOD_NEWS if brief.bad_news else _DETAIL), key=lambda t: len(t[1]))
+    reply = own or text
     if not reply or _PLACEHOLDER.search(reply):
         retry = system + "\n\nWrite the actual words. Never leave a blank or a bracketed placeholder."
         reply = polish(chat_fn(retry, history, message))

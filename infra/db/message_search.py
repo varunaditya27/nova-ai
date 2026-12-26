@@ -38,6 +38,7 @@ def row_to_dict(r) -> dict:
         "proactive_item_id": payload.get("proactive_item_id"),
         "client_message_id": payload.get("client_message_id"),
         "redacted": payload.get("redacted", False),
+        "emotion": payload.get("emotion"),
     }
 
 

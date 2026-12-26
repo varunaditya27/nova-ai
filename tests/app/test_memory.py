@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta
 
 import infra.db.models as m
+from api import sittings
 from background import consolidation_job
 from tests.app.conftest import NOON
 
@@ -19,6 +20,12 @@ def test_a_fact_changes_instead_of_piling_up(say, nova):
     assert facts(nova) == ["Works at Infosys"]
     say("I quit, I'm at Razorpay now", days=30, notes={"changed": [{"id": "F1", "now": "Works at Razorpay"}]})
     assert facts(nova) == ["Works at Razorpay"]
+
+
+def test_there_is_one_place_to_live_however_it_is_worded(say, nova):
+    say("living in the hostel", notes={"facts": ["Living in the hostel"]})
+    say("got a flat in Kuvempunagar", days=90, notes={"facts": ["Lives in a flat in Kuvempunagar"]})
+    assert facts(nova) == ["Lives in a flat in Kuvempunagar"]
 
 
 def test_saying_it_twice_is_one_fact(say, nova):
@@ -52,6 +59,28 @@ def test_a_moment_comes_back_when_it_fits_and_not_otherwise(say, model):
     assert turn.recalled_memories == []
 
 
+def test_what_comes_back_is_put_beside_the_message(say, model):
+    ashes = {"moment": {"summary": "They scattered nani's ashes in Rishikesh", "topics": ["grief"], "importance": 3}}
+    say("we scattered nani's ashes in Rishikesh", notes=ashes)
+    turn = say("I keep thinking of nani's ashes in Rishikesh", minutes=2)
+    assert turn.recalled_memories == [], "it is still in the conversation"
+    say("I keep thinking of nani's ashes in Rishikesh", days=40, session="s2")
+    system, _, beside = model.asked("reply")[-1]
+    assert "You remember, and it belongs here" in beside and "scattered nani's ashes" in beside
+    assert "scattered nani's ashes" not in system
+
+
+def test_a_hello_after_a_while_has_the_last_time_beside_it(say, nova, model):
+    say("we looked at the flat with the balcony", session="s1")
+    say("still deciding", minutes=2, session="s1")
+    model.written, model.still_open = "They looked at a flat with a balcony", "Whether they took it"
+    sittings.run(nova, NOON + timedelta(hours=3))
+    say("hey", days=7, session="s2")
+    assert "They looked at a flat with a balcony" in model.asked("reply")[-1][2]
+    say("ok", days=7, minutes=1, session="s2")
+    assert "They looked at a flat with a balcony" not in model.asked("reply")[-1][2]
+
+
 def test_consolidation_and_time_never_lose_an_important_moment(say, nova, monkeypatch):
     say("dad's surgery went fine", notes={"moment": {
         "summary": "Their dad's surgery went fine and they cried with relief", "topics": ["family"], "importance": 5}})
@@ -61,6 +90,36 @@ def test_consolidation_and_time_never_lose_an_important_moment(say, nova, monkey
         consolidation_job.run(nova)
     turn = say("dad's surgery, remember the relief? I cried", days=730, session="s9")
     assert turn.recalled_memories, "two years on it should still be there"
+
+
+def test_friday_is_the_one_that_was_when_it_already_happened(say, nova):
+    say("he passed away on friday", notes={"moment": {"summary": "Their grandfather passed away on Friday"},
+                                           "follow_up": {"about": "The funeral", "date": "2026-12-25"}})      # said on a Monday
+    assert moments(nova)[0].summary == "Their grandfather passed away on 18 December 2026"
+    say("I went to the doctor on friday, results come on wednesday", days=1, session="s2", notes={
+        "moment": {"summary": "Went to the doctor on Friday, results on Wednesday"}})
+    assert "Went to the doctor on 18 December 2026, results on 23 December 2026" in [m.summary for m in moments(nova)]
+    say("I moved here last month", days=2, session="s3", notes={"facts": ["Moved here last month"]})
+    assert facts(nova) == ["Moved here in November 2026"]
+
+
+def test_notes_are_about_them_and_not_about_the_user(say, nova):
+    say("cisco rejected me", notes={"moment": {"summary": "Cisco rejected the user after the final round"}})
+    say("I'm Kabir", minutes=1, notes={"name": "Kabir"})
+    say("my grandfather raised me", days=1, session="s2", notes={"moment": {"summary": "the user's grandfather raised the user"}})
+    say("the user table is corrupted, spent all day on it", days=2, session="s3", notes={
+        "moment": {"summary": "Spent a day on a corrupted the user table"}})
+    assert {m.summary for m in moments(nova)} == {"Cisco rejected them after the final round",
+                                                  "Kabir's grandfather raised Kabir", "Spent a day on a corrupted the user table"}
+
+
+def test_one_thing_told_in_two_messages_is_one_moment(say, nova):
+    say("Meghana and I broke up", notes={"moment": {"summary": "Broke up with girlfriend Meghana", "importance": 5}})
+    say("she texted, we finally broke up", minutes=2, notes={"moment": {"summary": "Broke up with girlfriend Meghana finally"}})
+    assert [m.summary for m in moments(nova)] == ["Broke up with girlfriend Meghana finally"]
+    assert len(moments(nova)[0].source_message_ids) == 2 and moments(nova)[0].importance_score == 1.0
+    say("we broke up", days=300, session="s2", notes={"moment": {"summary": "Broke up with Meghana"}})
+    assert len(moments(nova)) == 2, "another time is another thing"
 
 
 def test_nothing_is_read_into_small_talk(say, model):

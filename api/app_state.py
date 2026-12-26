@@ -80,6 +80,11 @@ class AppState:
     def setting(self, section: str, key: str, default):
         return (self.config.get(section) or {}).get(key, default)
 
+    def their_name(self) -> str:
+        """What they go by; "" until they have said."""
+        uwm = self.memories.load_uwm(self.default_user_id)
+        return (uwm.profile.preferred_name if uwm else None) or ""
+
     def read_json(self, system: str, history: list, prompt: str) -> str:
         """The reading voice of the main model: deterministic, JSON only."""
         return self.llm_clients["system1"].complete(

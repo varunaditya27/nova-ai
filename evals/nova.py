@@ -17,6 +17,7 @@ def fresh():
     logging.disable(logging.WARNING)
     config = load_config("local.yaml", env=_local())
     config["system"].update(post_turn_background=False, data_dir=tempfile.mkdtemp())
+    config["llm"]["ollama"]["timeout_seconds"] = 900              # a slow computer is slow, not wrong
     engine = sa.create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
     init_db(engine)
     return build_app_state(config, engine=engine)

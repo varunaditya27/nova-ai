@@ -41,6 +41,7 @@ class TurnContext:
     surfaced: list = field(default_factory=list)             # callables run once the reply is delivered
     user_message_id: Optional[str] = None
     nova_message_id: Optional[str] = None
+    until_row: Optional[int] = None                          # a turn read again later: the conversation up to here
     layers_run: list = field(default_factory=list)
 
 

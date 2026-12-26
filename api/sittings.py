@@ -21,6 +21,7 @@ _LOOK_BACK = timedelta(days=4)       # the computer may have been off
 _CHARS = 7000
 _LONGEST = 600
 _HER_QUESTION = re.compile(r"(how|what|why) they\b", re.IGNORECASE)
+_ABOUT_WHOM = re.compile(r"\b(he|she|him|her|his|hers|it|they|them|that|this)\b", re.IGNORECASE)
 _SYSTEM = """You keep a private log of the conversations between Nova (an AI companion) and one person. Return JSON only:
 {"about": one or two plain sentences in the past tense: what they told Nova, with the names and specifics, and what they decided or felt,
  "open": the one thing they themselves said is undecided, unfinished or still to come, or null; a question Nova asked is not that}
@@ -58,11 +59,16 @@ def _said_something(rows: list[dict]) -> bool:
     return sum(map(len, theirs)) >= _WORTH_A_NOTE
 
 
-def _entry(data, theirs: str) -> str:
+def _theirs(still: str, theirs: str, hers: str) -> bool:
+    words = telling_words(still)
+    return any(w in theirs for w in words) and not any(w in hers and w not in theirs for w in words)
+
+
+def _entry(data, theirs: str, hers: str) -> str:
     """What is still open is only believed when it is about something they said, and not Nova's own question to them ("how they
-    are coping") handed back."""
+    are coping", "their favourite recipe") handed back."""
     about, still = (str(data.get(k) or "").strip() for k in ("about", "open")) if isinstance(data, dict) else ("", "")
-    if still and not _HER_QUESTION.match(still) and any(word in theirs.lower() for word in telling_words(still)):
+    if still and not _HER_QUESTION.match(still) and _theirs(still, theirs.lower(), hers.lower()):
         about = f"{about.rstrip('.')}. Still open: {still.rstrip('.')}."
     return about[:_LONGEST]
 
@@ -71,17 +77,19 @@ def write_note(app, sitting, rows: list[dict]) -> bool:
     lines = _lines(rows)
     if not lines:
         return False
-    last = app.sittings.noted(end=sitting.began, but=sitting.key, limit=1)
+    opening = next((line for line in lines if line.startswith("Them")), "")
+    last = app.sittings.noted(end=sitting.began, but=sitting.key, limit=1) if _ABOUT_WHOM.search(opening) else []
     before = (f"The entry for this conversation so far: {sitting.note}\nWrite it again to cover this as well.\n\n" if sitting.note
               else f"The entry before this one, to know who is meant: {last[0].note}\n\n" if last else "")
     shown = [turn for said, entry in _EXAMPLES for turn in (
         {"role": "user", "content": said}, {"role": "assistant", "content": json.dumps(entry)})]
     theirs = "\n".join([sitting.note, *(line for line in lines if line.startswith("Them"))])
+    hers = "\n".join(line for line in lines if line.startswith("Nova"))
     try:
         entry = json.loads(app.read_json(_SYSTEM, shown, before + "\n".join(lines)[-_CHARS:]))
     except ValueError:                                      # not JSON this time; the next run asks again
         return False
-    app.sittings.write(sitting.key, _entry(entry, theirs), rows[-1]["row_id"])
+    app.sittings.write(sitting.key, _entry(entry, theirs, hers), rows[-1]["row_id"])
     return True
 
 

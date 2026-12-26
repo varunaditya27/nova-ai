@@ -39,16 +39,19 @@ _SURE_OF_THE_GAP = 0.6
 # Concrete, because "acknowledge their feelings" gets a 7B model to say "that must be tough", which is what people
 # say when they are not listening.
 _INSTRUCTIONS = {
-    _HOLD: "This is hard on them. Agree that it is, in your own words, using a detail from their message. "
-           "Then stop, or ask one small question about that detail.",
+    _HOLD: "This is hard on them. They know that, so don't tell them. Take one detail of what they said, and say something "
+           "true about it or ask one small thing.",
     _SOLVE: "A few words about what is bothering them, using a detail from their message, "
             "then real help: what you would do first, and why.",
-    ResponsePosture.CELEBRATE: "This is good news. Be glad with them, in their energy, about the exact thing they did.",
+    ResponsePosture.CELEBRATE:
+        "This is good news. Be glad with them, in their energy, without praising them: say what is good about it, or ask "
+        "the first thing you'd want to know.",
     _THINK: "Think it through with them. Say how it looks to you and what you would want to know; the choice is theirs.",
     _INFORM: "Answer what they asked, correctly and plainly.",
     ResponsePosture.GENTLE_REDIRECT: "They would like to think about something else for a while. Go along with it.",
     ResponsePosture.LISTEN_ONLY:
-        "Say very little: one true sentence about what they told you, and room for more. No advice.",
+        "Say very little: one plain sentence with something you know about who or what this is, and room for more. "
+        "No advice, no questions.",
 }
 _OPENINGS = {
     Opening.LEAVE_ROOM.value: " Leave a small opening without probing directly.",

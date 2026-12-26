@@ -6,6 +6,7 @@ has still lived in Pune. A fact that ends with nothing in its place is kept with
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from datetime import datetime
 from typing import Optional
@@ -20,17 +21,22 @@ _SAID_ONCE = 0.7
 _CHANGES_KEPT = 5
 _RELATED = 0.6               # close enough to be worth asking whether both can be true
 # A person has one of each of these at a time, so a new one replaces the old one.
-_ONE_AT_A_TIME = ("lives in ", "lives with ", "works at ", "works as ", "studies at ", "goes by ")
+_ONE_AT_A_TIME = re.compile(r"(?:is )?(?:(liv)(?:es|ing) (in|with)|(work)(?:s|ing) (at|as)|(stud)(?:ies|ying) (at)"
+                            r"|(goe)s (by))\b", re.IGNORECASE)
+
+
+def _slot(statement: str) -> str:
+    """"Lives in", "Living in" and "Is living in" are one place to live."""
+    found = _ONE_AT_A_TIME.match(statement)
+    return " ".join(filter(None, found.groups())).lower() if found else ""
 
 
 def same_subject(existing: list[SemanticMemory], text: str, embedding: list[float]) -> Optional[SemanticMemory]:
     """The fact a new sentence restates or replaces, if there is one."""
-    low = text.lower()
-    for prefix in _ONE_AT_A_TIME:
-        if low.startswith(prefix):
-            for fact in existing:
-                if fact.statement.lower().startswith(prefix):
-                    return fact
+    if slot := _slot(text):
+        for fact in existing:
+            if _slot(fact.statement) == slot:
+                return fact
     scored = [(cosine_similarity(f.embedding, embedding), f) for f in existing if f.embedding]
     best = max(scored, key=lambda pair: pair[0], default=(0.0, None))
     return best[1] if best[0] >= SAME_SUBJECT else None

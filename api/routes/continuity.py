@@ -10,7 +10,6 @@ from api.clock import iso
 from api.dependencies import get_state
 from api.outreach import waiting
 from api.schemas import CalendarOut, HomeOut, MuseumEntryOut, MuseumOut
-from api.steps.replying import display_name
 from backend.layer7_goals import GoalStatus
 
 router = APIRouter(tags=["continuity"])
@@ -30,7 +29,7 @@ def home(state=Depends(get_state)):
         relationship_stage=state.relationship.load().stage, last_interaction_at=iso(last),
         top_proactive=said_first[1]["content"][:200] if said_first else None,
         cold_start_active=state.onboarding.state()["cold_start_active"], message_count=state.messages.count(),
-        name=display_name(state) or None)
+        name=state.their_name() or None)
 
 
 @router.get("/calendar", response_model=CalendarOut)

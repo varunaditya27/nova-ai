@@ -51,6 +51,13 @@ export const CHORES: Chore[] = [
       ),
   },
   {
+    name: "unread_messages",
+    title: "Go back to what I missed",
+    what: "If I answered you but was cut off before I could take it in, I read it again so nothing gets lost.",
+    tell: (r) =>
+      n(r.read) > 0 ? `Went back to ${count(n(r.read), "message", "messages")}.` : "I haven’t missed anything.",
+  },
+  {
     name: "sitting_notes",
     title: "Note our conversations",
     what: "When a conversation is over I write down what it was about, so the next one can pick up from there.",

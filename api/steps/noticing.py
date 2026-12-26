@@ -8,10 +8,11 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
+from api.transcript import recent_history
 from api.writers.goals import ABOUT_IT
 from backend.layer1_input import ThreadStatus, due_threads
 from backend.layer2_memory.keeper import worth_reading
-from backend.layer4_persona import identity_directives
+from backend.layer4_persona import ASK_NOTHING, identity_directives
 from backend.layer5_relationship import something_noticed
 from backend.layer7_goals import OPEN, by_relevance, closeness, heard_about, say_about, signal
 from backend.layer11_safety import CrisisTier, tier_directive
@@ -29,10 +30,19 @@ _THREAD_REST = timedelta(days=3)
 _THREAD_LIFETIME = timedelta(days=21)
 
 
-def _posture(ctx) -> list[str]:
+def _hello(app, ctx) -> list[str]:
+    """"hey" has no mood; asked for one, the model finds one. What it does have, after a while apart, is a last time."""
+    latest, last = app.messages.history(limit=1), app.sittings.noted(but=ctx.session_id, limit=1)
+    line = "Answer in kind, in one short line."
+    if not last or (latest and latest[0]["session_key"] == ctx.session_id):
+        return [line]
+    return [f"{line} Last time, {app.clock.ago(last[0].ended, ctx.now)}: {last[0].note}"]
+
+
+def _posture(app, ctx) -> list[str]:
     ei = ctx.emotion_intent
-    if not worth_reading(ctx.message):             # "hey" has no mood; asked for one, the model finds one
-        return ["Answer in kind, in one short line. If it is a hello, you could ask how the last thing you two talked about went."]
+    if not worth_reading(ctx.message):
+        return _hello(app, ctx)
     mood = ei.primary_emotion
     # Said outright: a small model otherwise takes "nine out of thirty" for a triumph.
     word = SOUNDS.get(mood.primary_label) if abs(mood.valence) >= FELT else None
@@ -40,7 +50,7 @@ def _posture(ctx) -> list[str]:
     if ctx.conversation_mode != "casual" or abs(mood.valence) >= 0.4:
         lines = [sounds + ei.response_instruction]
     elif "?" not in ctx.message:
-        lines = [sounds + "Just talk: react to it the way a friend would. No tips, they didn't ask for any."]
+        lines = [sounds + "Just talk: be amused, curious or annoyed along with them. Don't solve it."]
     else:
         lines = [sounds.strip()] if sounds else []
     if ei.intent.needs_advice:
@@ -139,10 +149,17 @@ def _onboarding(_app, ctx) -> list[str]:
     return [f'If it fits naturally, ask this in your own words: "{question}"'] if question else []
 
 
+def _asked_enough(app, ctx) -> bool:
+    """Three questions in a row is an interview, however good each of them is."""
+    hers = [t["content"] for t in recent_history(app, ctx) if t["role"] == "assistant"][-2:]
+    return len(hers) == 2 and all("?" in said for said in hers)
+
+
 def moment_lines(app, ctx) -> list[str]:
-    lines = [*_after_crisis(app, ctx), *_heavier(app, ctx), *identity_directives(ctx.message), *_posture(ctx)]
+    lines = [*_after_crisis(app, ctx), *_heavier(app, ctx), *identity_directives(ctx.message), *_posture(app, ctx)]
     sources = [_when_and_how, _dependency] if ctx.conversation_mode in _TENDER_MODES else \
         [_when_and_how, _open_thread, _goal, _long_view, _their_people, _dependency, _onboarding]
+    called_for = len(lines)
     for source in sources:
         if len(lines) >= _MAX_LINES:
             break
@@ -150,4 +167,6 @@ def moment_lines(app, ctx) -> list[str]:
             lines += source(app, ctx)
         except Exception:                  # one unavailable source must not cost them the reply
             logger.exception("%s unavailable for this reply", source.__name__)
+    if len(lines) == called_for and worth_reading(ctx.message) and _asked_enough(app, ctx):
+        lines.append(ASK_NOTHING)
     return lines[:_MAX_LINES]

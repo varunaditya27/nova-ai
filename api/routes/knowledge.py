@@ -20,7 +20,6 @@ from api.schemas import (
     SensitivityOut,
     SituationOut,
 )
-from api.steps.replying import display_name
 from backend.layer2_memory import current_situations, end_situation, new_fact
 from backend.layer2_memory.schemas import UserWorldModel
 
@@ -68,7 +67,7 @@ def everything_known(state=Depends(get_state)):
         key=lambda f: f.created_at.isoformat() if f.created_at else "",
     )
     return KnowledgeOut(
-        name=display_name(state) or None,
+        name=state.their_name() or None,
         facts=[fact_out(f) for f in facts],
         ongoing=[
             SituationOut(

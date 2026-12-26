@@ -16,7 +16,7 @@ _SITTING = timedelta(hours=3)
 def recent_history(app, ctx) -> list[dict]:
     """The latest exchanges, oldest first, as chat turns. Fewer of them once a sitting is over: the
     model treats history as the present, and yesterday's jokes are not the present."""
-    rows = [r for r in app.messages.history(limit=VISIBLE_TURNS) if r["content"] and not r["redacted"]]
+    rows = [r for r in app.messages.history(VISIBLE_TURNS, ctx.until_row) if r["content"] and not r["redacted"]]
     if rows and ctx.now - as_utc(rows[0]["created_at"]) > _SITTING:
         rows = rows[:_OLD_TURNS]
     history, used = [], 0

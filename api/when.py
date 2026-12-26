@@ -19,6 +19,11 @@ _CLOCK = re.compile(r"\b(?:at |by |around )?(\d{1,2})(?::(\d{2}))? ?(am|pm|a\.m\
                     r"|\b(\d{1,2}):(\d{2})\b", re.IGNORECASE)
 _ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _ORDINAL = re.compile(r"\b(?:on )?the (\d{1,2})(?:st|nd|rd|th)\b", re.IGNORECASE)
+# "he passed away on friday" was last Friday; "I have an exam on friday" is the next one.
+_HAPPENED = re.compile(r"\b(\w{2,}ed|was|were|went|had|did|lost|came|left|broke|met|saw|said|told|made|took|gave|found|won"
+                       r"|quit|bought|fell|felt|slept|ran|wrote|sent|spoke|fought)\b", re.IGNORECASE)
+_AHEAD = re.compile(r"\b(will|going to|gonna|is|are|am|need|must|should|ha(ve|s) to)\b|'(ll|m|re)\b"
+                    r"|\b(next|coming|to|for|by|till|until)\s*$", re.IGNORECASE)
 
 
 def _relative(low: str, now: datetime) -> Optional[datetime]:
@@ -70,8 +75,22 @@ def _hour(low: str, now: datetime, day: Optional[datetime]) -> Optional[tuple[in
     return next(((hour, 0) for word, hour in _PART.items() if re.search(rf"\b{word}\b", low)), None)
 
 
+def _weekday(text: str, n: int, today: date) -> Optional[date]:
+    """The date of the ``n``th day of the week as this sentence uses it, or None if it does not name it."""
+    found = re.search(rf"\b{_DAYS[n]}\b", text, re.IGNORECASE)
+    if not found:
+        return None
+    clause = re.split(r"[.,;!?]|\b(?:and|but|so)\b", text[:found.start()])[-1]
+    if re.search(r"\blast\s*$", clause, re.IGNORECASE) or _HAPPENED.search(clause) and not _AHEAD.search(clause):
+        return today - timedelta(days=((today.weekday() - n - 1) % 7) + 1)
+    return today + timedelta(days=((n - today.weekday() - 1) % 7) + 1)
+
+
 def day_named(text: str, today: date) -> Optional[date]:
     """The day ("on wednesday", "the 30th", "tomorrow") a sentence names, if it names one."""
+    past = next((day for n in range(7) if (day := _weekday(text or "", n, today)) and day < today), None)
+    if past:
+        return past
     found = _day((text or "").lower(), datetime(today.year, today.month, today.day))
     return found.date() if found else None
 
@@ -93,13 +112,16 @@ def anchored(text: str, today: date, said: str = "") -> str:
     for pattern, day in swaps:
         text = re.sub(rf"\b(on )?{pattern}\b", f"on {_words(day)}", text, flags=re.IGNORECASE)
     for n, name in enumerate(_DAYS):
-        day = today + timedelta(days=((n - today.weekday() - 1) % 7) + 1)
-        text = re.sub(rf"\b(on |next |this |coming )*{name}\b(?! ?\d)", f"on {_words(day)}", text, flags=re.IGNORECASE)
+        day = _weekday(said, n, today) or _weekday(text, n, today) or today
+        text = re.sub(rf"\b(on |last |next |this |coming )*{name}\b(?! ?\d)", f"on {_words(day)}", text, flags=re.IGNORECASE)
     monday = today + timedelta(days=7 - today.weekday())
     text = re.sub(r"\bnext week\b", f"in the week of {_words(monday)}", text, flags=re.IGNORECASE)
     after = date(today.year + today.month // 12, today.month % 12 + 1, 1)
     text = re.sub(r"\bnext month\b", f"in {after:%B %Y}", text, flags=re.IGNORECASE)
-    text = re.sub(r"\b(last|this) (week|month)\b", f"in {today:%B %Y}", text, flags=re.IGNORECASE)
+    text = re.sub(r"\blast week\b", f"in the week of {_words(monday - timedelta(days=14))}", text, flags=re.IGNORECASE)
+    text = re.sub(r"\blast month\b", f"in {today.replace(day=1) - timedelta(days=1):%B %Y}", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bthis (week|month)\b", f"in {today:%B %Y}", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(to|for|by|till|until|since|from) on\b", r"\1", text)
     return re.sub(r"\b(on|in) (on|in)\b", r"\2", text)
 
 

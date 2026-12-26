@@ -64,6 +64,18 @@ class PostgresMessageStore(MessageSignals, MessageSearch):
                    if (r.payload or {}).get("proactive_item_id") == item_id]
         return self.redact(ids, text) if ids else 0
 
+    def unread(self, since: datetime) -> list[dict]:
+        """What they said that the Keeper has not been through yet, oldest first."""
+        with session_scope(self._sf) as s:
+            rows = (s.query(m.ConversationMessage).filter_by(user_id=self._uid, role="user")
+                    .filter(m.ConversationMessage.created_at >= since).order_by(m.ConversationMessage.id))
+            return [row_to_dict(r) for r in rows if (r.payload or {}).get("unread")]
+
+    def mark_read(self, message_id: str) -> None:
+        with session_scope(self._sf) as s:
+            row = s.query(m.ConversationMessage).filter_by(user_id=self._uid, message_id=message_id).one()
+            row.payload = {k: v for k, v in (row.payload or {}).items() if k != "unread"}
+
     def _reply_to(self, s, row) -> Optional[m.ConversationMessage]:
         nxt = (s.query(m.ConversationMessage).filter_by(user_id=self._uid)
                .filter(m.ConversationMessage.id > row.id).order_by(m.ConversationMessage.id).first())

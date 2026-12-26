@@ -2,15 +2,16 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
+from datetime import timedelta
 from uuid import uuid4
 
 from api.indexing import index_episode
 from api.transcript import earlier_lines
-from api.when import anchored, day_named
 from api.writers.people import note_people
+from api.writers.wording import coming_up, in_plain_words
 from backend.layer1_input import NarrativeThread, ThreadStatus
 from backend.layer2_memory import (
+    SAME_SUBJECT,
     cosine_similarity,
     current_situations,
     decay_rate,
@@ -54,33 +55,6 @@ def _known(app, ctx, facts, situations, threads) -> tuple[dict[str, str], dict[s
     return text, items
 
 
-def _in_plain_dates(notes, message: str, today: date) -> None:
-    """Every note is written to still make sense in a year."""
-    def fix(text: str) -> str:
-        return anchored(text, today, said=message)
-
-    notes.facts = [fix(f) for f in notes.facts]
-    notes.changed = [(i, fix(now) if now else None) for i, now in notes.changed]
-    for person in notes.people:
-        person["note"] = fix(person["note"])
-    for situation in notes.ongoing:
-        situation["what"] = fix(situation["what"])
-    if notes.moment:
-        notes.moment["summary"] = fix(notes.moment["summary"])
-
-
-def _coming_up(notes, message: str, today: date) -> dict | None:
-    """The one dated thing ahead to ask about later. The day is read from their words, not the model's."""
-    day = day_named(message, today)
-    if notes.follow_up:
-        about, when = notes.follow_up["about"], day or notes.follow_up["date"]
-    elif notes.ongoing and day:
-        about, when = notes.ongoing[0]["what"], day
-    else:
-        return None
-    return {"about": anchored(about, today, said=message), "date": when} if when >= today else None
-
-
 def _audit(app, ctx, kind: AuditEventType, memory_id, reason: str) -> None:
     app.audit.append(AuditEvent(user_id=ctx.user_id, timestamp=ctx.now, event_type=kind,
                                 memory_id=memory_id, session_id=ctx.session_id, reason=reason,
@@ -114,11 +88,30 @@ def _keep_facts(app, ctx, notes, facts, items) -> None:
         app.memories.save_semantic(fact)
 
 
+def _more_of_the_same(app, ctx, moment: dict, vector: list[float]) -> bool:
+    """"we broke up", then "she's why I went vegetarian, and we broke up": one thing that happened, told in two messages."""
+    told = next((m for m in app.memories.active_episodic(ctx.user_id) if m.session_id == ctx.session_id
+                 and cosine_similarity(m.embedding, vector) >= SAME_SUBJECT), None)
+    if told is None:
+        return False
+    if len(moment["summary"]) > len(told.summary):
+        told.summary, told.embedding = moment["summary"], vector
+    told.importance_score = max(told.importance_score, moment["importance"])
+    told.source_message_ids.append(ctx.user_message_id)
+    app.memories.save_episodic(told)
+    index_episode(app, told)
+    _audit(app, ctx, AuditEventType.MEMORY_UPDATED, told.memory_id, "They said more about it")
+    return True
+
+
 def _keep_moment(app, ctx, moment: dict) -> None:
+    vector = app.embedder.embed(moment["summary"])
+    if _more_of_the_same(app, ctx, moment, vector):
+        return
     emotion = ctx.emotion_intent.primary_emotion
     episode = EpisodicMemory(
         user_id=ctx.user_id, session_id=ctx.session_id, summary=moment["summary"],
-        topic_tags=moment["topics"], embedding=app.embedder.embed(moment["summary"]), created_at=ctx.now,
+        topic_tags=moment["topics"], embedding=vector, created_at=ctx.now,
         emotion_vector=EmotionVector(emotion.valence, emotion.arousal, emotion.primary_label),
         importance_score=moment["importance"], S_current=1.0, decay_rate=decay_rate(moment["importance"]),
         source_message_ids=[ctx.user_message_id])
@@ -161,12 +154,17 @@ def keep(app, ctx) -> None:
     situations = current_situations(app.memories.load_uwm(ctx.user_id), ctx.now)
     threads = app.threads.get_all(ThreadStatus.UNRESOLVED)
     known, items = _known(app, ctx, facts, situations, threads)
-    notes = read_turn(ctx.message, known=known, calendar=app.clock.calendar(ctx.now),
-                      before=earlier_lines(app, ctx, 6), complete_fn=app.read_json)
+    try:
+        notes = read_turn(ctx.message, known=known, calendar=app.clock.calendar(ctx.now),
+                          before=earlier_lines(app, ctx, 6), complete_fn=app.read_json)
+    except ValueError:                                           # not JSON: asked again it would say the same
+        app.messages.mark_read(ctx.user_message_id)
+        raise
+    app.messages.mark_read(ctx.user_message_id)
     if app.messages.get(ctx.user_message_id)["redacted"]:        # forgotten while it was being read
         return
-    ahead = _coming_up(notes, ctx.message, app.clock.today(ctx.now))
-    _in_plain_dates(notes, ctx.message, app.clock.today(ctx.now))
+    ahead = coming_up(notes, ctx.message, app.clock.today(ctx.now))
+    in_plain_words(notes, ctx.message, app.clock.today(ctx.now), app.their_name())
     _keep_facts(app, ctx, notes, facts, items)
     if notes.moment:
         _keep_moment(app, ctx, notes.moment)

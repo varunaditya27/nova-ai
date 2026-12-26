@@ -117,7 +117,8 @@ What works on a 7B model, learned by testing against one:
 
 - Two or three instructions, not ten. The rest is ignored at random.
 - An instruction beside the user's message is followed. The same line at the end of a long system prompt often is not.
-- One careful call beats a draft and a refinement.
+- One careful call beats a draft and a refinement, and beats thinking first. Cut the stock sentences from what comes back.
+- A memory it should show belongs beside the message, with examples of showing one.
 - Worked examples as earlier turns, not as text in the instructions, both for JSON and for how Nova writes.
 - "Don't" plants the idea. Say what to do.
 - `context_tokens` must be set. Ollama's default window silently drops the start of the prompt, which is who Nova is.
@@ -134,6 +135,7 @@ tried again within the hour.
 |---|---|---|
 | `reminders` | minute | Says a reminder at its time |
 | `proactive_check` | 15 min | Perhaps writes first |
+| `unread_messages` | 10 min | Reads a message whose notes were never taken: the model stopped, or the app was closed |
 | `sitting_notes` | 10 min | Writes down what a finished sitting was about |
 | `memory_consolidation` | 6 h | Lets moments fade, turns repeated ones into a fact, merges and retires facts |
 | `index_rebuild` | day | Makes Chroma match Postgres |

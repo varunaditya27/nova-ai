@@ -25,11 +25,19 @@ changed one, and it can say that something has ended. A bare "ok" or "haha" is n
 
 Every note names the message it came from. That is what makes forgetting possible (Layer 12).
 
+Notes are worded to be read in a year (`api/writers/wording.py`): "on friday" becomes a date, the Friday before when
+it is something that happened and the one ahead when it is not. One event told in two messages of a sitting is one
+moment. There is one place someone lives and one place they work, however it is worded.
+
+**Nothing is missed for good.** A message is marked unread until the Keeper has been through it. If the model stopped,
+or the app was closed in between, `background/unread_job.py` goes back to it, with the calendar and the conversation
+as they were that day.
+
 **The log** (`api/sittings.py`). When a sitting is over, half an hour after the last message, Nova writes a sentence
-or two on what they told her, and the one thing they themselves said is still open, if there is one. She sees the
-entry before it, so that "he passed away" is about the right person. The last three are in every brief: they are why
-the next conversation is a continuation. A long sitting gets its note while it runs, because the model only sees the
-last stretch of it.
+or two on what they told her, and the one thing they themselves said is still open, if there is one. When the
+conversation opens with "he passed away", she sees the entry before it, to know who is meant. A question of her own is
+never what they left open. The last three are in every brief: they are why the next conversation is a continuation. A
+long sitting gets its note while it runs, because the model only sees the last stretch of it.
 
 ## Recall
 
@@ -41,6 +49,7 @@ last stretch of it.
   faded). Mood (up to 0.06), strength and weight (0.03 each) only settle near-ties, and a moment that scores 0.12 less
   than the best one is left out. They used to be 60% of the score; ordered by meaning, the right memory of a year
   comes first for 28 cues of 30 instead of 16.
+- **What is still in view does not count.** Nobody remembers a thing back to you in the same breath.
 - **At most three**, five when they ask her to remember. More feels like being watched.
 - **Short messages** ("it went badly") are read together with what Nova had just asked.
 - **"How was my October?"** is about no topic, so the log and the moments of that month are fetched by date

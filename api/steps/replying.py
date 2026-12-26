@@ -40,11 +40,6 @@ _FAMILIARITY = {
 }
 
 
-def display_name(app) -> str:
-    uwm = app.memories.load_uwm(app.default_user_id)
-    return (uwm.profile.preferred_name if uwm else None) or ""
-
-
 def _self_beliefs(app) -> list:
     """Nova's strongest beliefs about herself. The immutable ones are safety policy, enforced by
     Layer 11 rather than by reminding the model."""
@@ -127,7 +122,7 @@ def build_brief(app, ctx) -> ReplyBrief:
     last_times, earlier = _log(app, ctx)
     asked = PostgresFormatProfileStore(app.session_factory, ctx.user_id).load().asked_length
     return ReplyBrief(
-        name=display_name(app),
+        name=app.their_name(),
         now=app.clock.in_words(ctx.now),
         last_spoke=_last_spoke(app, ctx),
         familiarity=_familiarity(relationship, said),

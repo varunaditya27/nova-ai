@@ -16,6 +16,7 @@ describe("upkeep copy", () => {
     expect(outcome(chore("memory_consolidation"), {})).toBe("Everything was already in order.");
     expect(outcome(chore("proactive_check"), { sent: 0, reason: "late_night_block" })).toContain("not at this hour");
     expect(outcome(chore("proactive_check"), { sent: 1, reason: "sent" })).toContain("I wrote to you");
+    expect(outcome(chore("unread_messages"), { read: 1 })).toBe("Went back to 1 message.");
     expect(outcome(chore("integrity_check"), { status: "TAMPER_DETECTED" })).toContain("doesn’t add up");
   });
   it("says how often", () => {

@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from background import life_calendar_job, narrative_arc_job, pattern_detection_job, weekly_summary_job
+from background import life_calendar_job, narrative_arc_job, pattern_detection_job, unread_job, weekly_summary_job
 from background.jobs import JOBS, is_due, run_job
 from background.scheduler import run_due
 from tests.app.conftest import NOON
@@ -129,6 +129,28 @@ def test_what_keeps_coming_round_is_noticed_and_shown(friends, say, nova, client
     noticed = client.get("/knowledge").json()["noticed"]
     assert set(noticed) == {"Mondays tend to be harder for them than other days.", "Work keeps weighing on them.",
                             "They light up when they talk about pottery."}
+
+
+def test_what_was_missed_is_read_later_as_it_was_then(nova, say, model, monkeypatch):
+    def stops(system, history, prompt):
+        if "memory notes" in system:
+            raise ConnectionError("the model stopped")
+        return reads(system, history, prompt)
+
+    reads = nova.read_json
+    monkeypatch.setattr(nova, "read_json", stops)
+    say("we lost dadi last night", reading={"valence": -0.8, "primary_label": "sadness", "arousal": 0.4})
+    monkeypatch.setattr(nova, "read_json", reads)
+    assert nova.memories.active_episodic(nova.default_user_id) == []
+    say("lunch was ok", days=3, session="s2")
+    at(monkeypatch, unread_job, NOON + timedelta(days=3, hours=1))
+    model.notes = {"moment": {"summary": "Dadi died last night", "topics": ["dadi"], "importance": 5}}
+    assert unread_job.run(nova) == {"read": 1}
+    kept = nova.memories.active_episodic(nova.default_user_id)[0]
+    assert kept.summary == "Dadi died on 20 December 2026" and kept.emotion_vector.dominant_label == "sadness"
+    _, _, prompt = model.asked("notes")[-1]
+    assert "Today is Monday 2026-12-21" in prompt and "lunch was ok" not in prompt
+    assert unread_job.run(nova) == {"read": 0}
 
 
 def test_the_page_shows_when_each_last_ran(client):

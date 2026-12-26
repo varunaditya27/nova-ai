@@ -49,13 +49,21 @@ def _candidates(app, ctx, cue: list[float]) -> list:
     return app.memories.candidate_memories(ctx.user_id)
 
 
+def _out_of_view(app, ctx, memories: list) -> list:
+    """Without what they said a moment ago: it is in the conversation, and nobody remembers a thing back to you in the same
+    breath."""
+    said = {r["message_id"] for r in app.messages.history(limit=VISIBLE_TURNS) if r["session_key"] == ctx.session_id}
+    return [m for m in memories if not said.intersection(m.source_message_ids)]
+
+
 def _that_time(app, ctx) -> list[str]:
     """What Nova has on the stretch of time they named, in the order it happened."""
     when = period(ctx.message, app.clock.today(ctx.now))
     if when is None:
         return []
     start, end = app.clock.at(when.start, 0), app.clock.at(when.end + timedelta(days=1), 0)
-    dated = [(s.began, s.note) for s in app.sittings.noted(start=start, end=end, but=ctx.session_id, limit=_SITTINGS)]
+    dated = [(as_utc(s.began), s.note)
+             for s in app.sittings.noted(start=start, end=end, but=ctx.session_id, limit=_SITTINGS)]
     moments = [m for m in app.memories.candidate_memories(ctx.user_id) if start <= as_utc(m.created_at) < end]
     moments.sort(key=lambda m: m.importance_score, reverse=True)
     dated += [(as_utc(m.created_at), m.summary) for m in moments[:_MOMENTS]]
@@ -103,7 +111,8 @@ def recall(app, ctx) -> list:
         ctx.kept = _asked_to_keep(app, ctx, cue)
         ctx.looking_back = [*_that_time(app, ctx), *([*_no_longer(app, ctx, cue), *_their_words(app, ctx)] if asked else [])]
         return recall_memories(
-            _candidates(app, ctx, cue), cue, EmotionVector(valence=emotion.valence, arousal=emotion.arousal),
+            _out_of_view(app, ctx, _candidates(app, ctx, cue)), cue,
+            EmotionVector(valence=emotion.valence, arousal=emotion.arousal),
             min_semantic=app.setting("memory", "recall_min_semantic", 0.55), cap=_ASKED_CAP if asked else 3,
             label=lambda then: app.clock.ago(then, ctx.now))
     except Exception:              # a reply without memories is worse than one with, better than none

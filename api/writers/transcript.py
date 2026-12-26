@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from api.echoes import project_echoes
+from backend.layer2_memory.keeper import worth_reading
 from backend.layer11_safety.schemas import CrisisTier
 from infra.db.safety_record_store import PostgresSafetyRecordStore
 from infra.db.session_store import touch_session
@@ -13,7 +14,8 @@ def write_messages(app, ctx) -> None:
     ctx.user_message_id = app.messages.append(
         "user", ctx.message, session_key=ctx.session_id, created_at=ctx.now,
         emotion={"valence": felt.valence, "arousal": felt.arousal, "dominant_label": felt.primary_label} if felt else None,
-        client_message_id=ctx.client_metadata.get("client_message_id"))
+        client_message_id=ctx.client_metadata.get("client_message_id"),
+        unread=worth_reading(ctx.message) and not ctx.crisis_active or None)
     ctx.nova_message_id = app.messages.append(
         "nova", ctx.response_text, session_key=ctx.session_id, created_at=ctx.now,
         echoes=project_echoes(ctx.recalled_memories), mode=ctx.conversation_mode,

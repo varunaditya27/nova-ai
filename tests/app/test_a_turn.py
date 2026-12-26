@@ -171,7 +171,43 @@ def test_a_stock_question_goes_when_something_real_was_said(say):
 
 
 def test_bad_news_is_not_cheered(say, model):
-    replies = iter(["Nine isn't bad at all! Keep it up!", "Nine. Ouch.", "That's great news!"])
+    replies = iter(["Nine isn't bad at all! Keep it up!", "Nine. Ouch."])
     turn = say("nine out of thirty", reading={"primary_label": "sadness", "valence": -0.6}, reply=lambda _: next(replies))
     assert turn.response_text == "Nine. Ouch."
-    assert say("passed!!", minutes=1, reading={"primary_label": "joy", "valence": 0.8}).response_text == "That's great news!"
+
+
+def test_saying_it_back_is_not_the_one_question(say):
+    turn = say("cisco said no after the final round", reply="The final round, huh? Did they say why? Did you ask?")
+    assert turn.response_text == "The final round, huh? Did they say why?"
+
+
+def test_a_title_does_not_end_a_sentence(say):
+    reply = "Dr. Shenoy sounds great. Is the knee holding up?"
+    assert say("Dr. Shenoy fixed my knee", reply=reply).response_text == "Is the knee holding up?", "and not \"Dr. Is the knee\""
+
+
+def test_after_two_questions_she_says_something_instead(say, model):
+    say("got a flat in Kuvempunagar", reply="More space. Is there a balcony?")
+    say("yeah, a tiny one", minutes=1, reply="Tiny counts. What goes on it first?")
+    turn = say("two chairs and a plant", minutes=2, reply="Two chairs means you expect company, I like that. Who gets the second one?")
+    assert "Ask nothing this time" in model.asked("reply")[-1][2]
+    assert turn.response_text == "Two chairs means you expect company, I like that."
+    say("Arjun, obviously", minutes=3)
+    assert "Ask nothing this time" not in model.asked("reply")[-1][2]
+
+
+def test_what_anybody_would_say_is_taken_out(say, model):
+    joy = {"primary_label": "joy", "valence": 0.8}
+    turn = say("her name is Meghana", reading=joy, reply="That’s amazing! She sounds great. What does she photograph?")
+    assert turn.response_text == "What does she photograph?"
+    kept = "That's a long way up from the nine you got in January."
+    assert say("27 this time!!", minutes=1, reply=kept).response_text == kept, "the detail in it is hers"
+
+
+def test_a_reply_with_nothing_of_her_own_gets_one_more_try(say, model):
+    replies = iter(["Wow, that's amazing! You're crushing it.", "5k, and not one stop. Since when?"])
+    turn = say("did 5k without stopping!!", reading={"primary_label": "pride", "valence": 0.8}, reply=lambda _: next(replies))
+    assert turn.response_text == "5k, and not one stop. Since when?"
+    asked = len(model.asked("reply"))
+    assert say("passed!!", minutes=1, reply="That's great news!").response_text == "That's great news!", "still an answer"
+    assert len(model.asked("reply")) == asked + 2, "one more, not more than that"

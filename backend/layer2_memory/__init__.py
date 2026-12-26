@@ -16,7 +16,7 @@ Everything here is pure. Persistence is ``infra/db/memory_store.py``; wiring is 
 from .arbiter import recall_memories
 from .audit import AuditEvent, AuditEventType, compute_event_hash
 from .embedding import DeterministicEmbedder, Embedder, cosine_similarity
-from .facts import end, facts_for, in_words, new_fact, remember_before, reword, same_subject, worth_comparing
+from .facts import SAME_SUBJECT, end, facts_for, in_words, new_fact, remember_before, reword, same_subject, worth_comparing
 from .forgetting_engine import (
     cluster_detection,
     decay_sweep,
@@ -37,7 +37,7 @@ from .world_model import (
 )
 
 __all__ = [
-    "AuditEvent", "AuditEventType", "DeterministicEmbedder", "Embedder", "KeeperNotes",
+    "AuditEvent", "AuditEventType", "DeterministicEmbedder", "Embedder", "KeeperNotes", "SAME_SUBJECT",
     "apply_identity_update", "cluster_detection", "compute_event_hash",
     "cosine_similarity", "current_situations", "current_stressors", "decay_rate", "decay_sweep",
     "decayed_strength", "default_identity_beliefs", "detect_identity_contradictions",

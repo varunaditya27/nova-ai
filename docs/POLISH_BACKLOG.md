@@ -80,6 +80,11 @@ real turn. If not, it went.
   a father. They are now read, not written: only what was said, and nothing open unless they said so.
 - An old conversation whose note was taken back by forgetting was never written up again.
 - On a phone, the tabs of Our story pushed the page wider than the screen.
+- Nova remembered and did not let it show: memories sat in the system prompt, and most replies opened with "That's amazing!" or "That must be hard".
+- "He passed away on friday" was dated to the coming Friday, and "last month" to this one. Every past weekday was a week off, anniversaries included.
+- A message the model could not read behind the reply, because it stopped or the app was closed, was never read again. Whatever it said was lost.
+- "Living in the hostel" and "Lives in Kuvempunagar" were both true at once.
+- Nova's own questions ended up in the log as things they had left open.
 - The page of errands showed the oldest first, and listed looking at a list as something done.
 
 **Removed**, because nothing used it and nothing sensible would
