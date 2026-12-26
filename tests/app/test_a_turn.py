@@ -196,6 +196,20 @@ def test_after_two_questions_she_says_something_instead(say, model):
     assert "Ask nothing this time" not in model.asked("reply")[-1][2]
 
 
+def test_a_suggestion_is_not_a_question(say, model):
+    say("quiet evening", reply="What are you up to?")
+    say("nothing much", minutes=1, reply="Hungry yet?")
+    turn = say("suggest something quick to cook", minutes=2, reading={"needs_advice": True},
+               reply="How about eggs with spinach? It takes ten minutes.")
+    assert turn.response_text == "How about eggs with spinach? It takes ten minutes."
+
+
+def test_an_answer_about_the_past_is_left_whole(say):
+    say("he used to whistle Rajkumar songs", notes={"moment": {"summary": "Grandfather whistled old Rajkumar songs"}})
+    reply = "That must be the whistling, those old Rajkumar songs. It was a wonderful sound."
+    assert say("do you remember what my grandfather used to do?", days=30, session="s2", reply=reply).response_text == reply
+
+
 def test_what_anybody_would_say_is_taken_out(say, model):
     joy = {"primary_label": "joy", "valence": 0.8}
     turn = say("her name is Meghana", reading=joy, reply="That’s amazing! She sounds great. What does she photograph?")

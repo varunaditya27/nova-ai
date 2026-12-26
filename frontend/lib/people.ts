@@ -1,6 +1,6 @@
 import type { PersonOut } from "@/lib/api/types";
 
-/** How things feel between you and someone, in a sentence — never a score. */
+/** How things feel between you and someone, in a sentence, never a score. Nothing when there is nothing to say yet. */
 export function feeling(
   p: Pick<PersonOut, "relationship_valence" | "valence_trend">,
 ): string {
@@ -9,10 +9,10 @@ export function feeling(
       ? "Things sound warm between you"
       : p.relationship_valence < -0.3
         ? "Things sound strained between you"
-        : "Your feelings about them sound mixed, or simply even";
-  if (p.valence_trend > 0.1) return `${base}, and getting better.`;
-  if (p.valence_trend < -0.1) return `${base}, and getting harder lately.`;
-  return `${base}.`;
+        : "";
+  const lately = p.valence_trend > 0.1 ? "getting better" : p.valence_trend < -0.1 ? "getting harder lately" : "";
+  if (!base) return lately && `Things are ${lately} between you.`;
+  return lately ? `${base}, and ${lately}.` : `${base}.`;
 }
 
 const RELATIONSHIP: Record<string, string> = {
@@ -42,9 +42,17 @@ export function relationshipLabel(type: string): string {
 /** Every kind, for a picker. */
 export const RELATIONSHIPS = Object.entries(RELATIONSHIP);
 
-/** "Your sister", when you have said so; else the kind of relationship. */
-export function whoTheyAre(p: Pick<PersonOut, "role" | "relationship_type">): string {
-  return p.role ? `Your ${p.role}` : relationshipLabel(p.relationship_type);
+/** "Your sister", when you have said so; else the kind of relationship. Amma is not "Your amma". */
+export function whoTheyAre(p: Pick<PersonOut, "display_name" | "role" | "relationship_type">): string {
+  return p.role && p.role.toLowerCase() !== p.display_name.toLowerCase()
+    ? `Your ${p.role}`
+    : relationshipLabel(p.relationship_type);
+}
+
+/** "mentioned once, 2 weeks ago" */
+export function howMuch(count: number, last: string | null): string {
+  const times = count === 1 ? "once" : count === 2 ? "twice" : `${count} times`;
+  return `mentioned ${times}${last ? `, ${count === 1 ? "" : "last "}${last}` : ""}`;
 }
 
 const FREQUENCY: Record<string, string> = {

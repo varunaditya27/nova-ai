@@ -12,8 +12,9 @@ import { Thread } from "@/components/talk/Thread";
 import { PendingCard } from "@/components/errands/PendingCard";
 import { messageId, type Outgoing } from "@/lib/api/client";
 import { useCommandMenu } from "@/components/shell/CommandMenu";
-import { Skeleton } from "@/components/ui/States";
+import { Skeleton, Trouble } from "@/components/ui/States";
 import { TypingTracker } from "@/lib/chat/typingSignals";
+import { useDraft } from "@/lib/hooks/useDraft";
 import { useChatStream } from "@/lib/hooks/useChatStream";
 import { useHome } from "@/lib/hooks/useHome";
 import { useMessages } from "@/lib/hooks/useMessages";
@@ -38,6 +39,8 @@ function Talk() {
   const {
     messages,
     isLoading,
+    isError,
+    refetch,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
@@ -47,7 +50,7 @@ function Talk() {
   const errands = usePendingTools().data ?? [];
 
   const typing = useRef(new TypingTracker());
-  const [value, setValue] = useState("");
+  const [value, setValue] = useDraft();
   const [pending, setPending] = useState<Outgoing | null>(null);
   const [sessionId, setSessionId] = useState<string | undefined>();
   const [readAloud, setReadAloud] = useState(false);
@@ -123,7 +126,7 @@ function Talk() {
   };
 
   const onTakeBack = () => {
-    if (pending) setValue((v) => (v ? `${pending.message}\n${v}` : pending.message));
+    if (pending) setValue(value ? `${pending.message}\n${value}` : pending.message);
     setPending(null);
     stream.reset();
   };
@@ -177,8 +180,11 @@ function Talk() {
     jump(target).then(() => router.replace("/", { scroll: false }));
   }, [target, messages.length, jump, router]);
 
+  // Not being able to read the conversation must never look like there being none.
+  const unread = isError && messages.length === 0;
   const empty =
     !isLoading &&
+    !unread &&
     messages.length === 0 &&
     !pending &&
     stream.state.phase === "idle";
@@ -197,6 +203,11 @@ function Talk() {
         {!empty && <h1 className="sr-only">Your conversation with Nova</h1>}
         {isLoading ? (
           <Skeleton lines={4} className="pl-14" />
+        ) : unread && !pending ? (
+          <Trouble
+            what="Our conversation couldn’t be opened just now."
+            onRetry={() => refetch()}
+          />
         ) : empty ? (
           <div className="flex min-h-[48vh] flex-col justify-center gap-6">
             <span className="flex items-end gap-4">

@@ -22,7 +22,7 @@ import {
   streakWords,
 } from "@/lib/goals";
 import { countdown, longDate, relativeTime } from "@/lib/time";
-import { toYou } from "@/lib/voice";
+import { useToYou } from "@/lib/hooks/useToYou";
 import { cn } from "@/lib/cn";
 
 /** One goal in full: how far along, the steps on the way, the habits that help, and your say over it. */
@@ -30,6 +30,7 @@ export default function GoalDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const q = useGoal(id);
+  const toYou = useToYou();
   const update = useUpdateGoal();
   const del = useDeleteGoal();
   const reach = useReachMilestone();

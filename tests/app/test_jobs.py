@@ -131,6 +131,18 @@ def test_what_keeps_coming_round_is_noticed_and_shown(friends, say, nova, client
                             "They light up when they talk about pottery."}
 
 
+def test_the_day_after_is_not_an_anniversary(nova, say, friends, client, monkeypatch):
+    say("we lost dadi last night", notes={"life_event": {"title": "Lost dadi", "kind": "major_loss"}})
+    at(monkeypatch, life_calendar_job, NOON + timedelta(days=3))
+    life_calendar_job.run(nova)
+    assert nova.longitudinal.look_backs() == [], "a look back at three days ago, headed 0 years since"
+    assert not [i for i in nova.queue.load() if "since" in i.content_basis]
+    at(monkeypatch, life_calendar_job, NOON + timedelta(days=366))
+    life_calendar_job.run(nova)
+    assert nova.longitudinal.look_backs() == [], "nothing is written down from then, so there is nothing to look back at"
+    assert [i.content_basis for i in nova.queue.load() if "since" in i.content_basis] == ["1 year since: Lost dadi"]
+
+
 def test_what_was_missed_is_read_later_as_it_was_then(nova, say, model, monkeypatch):
     def stops(system, history, prompt):
         if "memory notes" in system:

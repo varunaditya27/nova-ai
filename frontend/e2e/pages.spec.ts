@@ -28,3 +28,15 @@ test("no page is wider than a phone", async ({ page }) => {
   }
   expect(wide).toEqual([]);
 });
+
+test("a day in our story begins at your own midnight", async ({ page }) => {
+  await page.goto("/story");
+  await page.getByRole("tab", { name: "Days" }).click();
+  const asked = page.waitForRequest((r) => r.url().includes("/messages/search"));
+  const day = page.getByRole("gridcell", { name: /[1-9]\d* messages?$/ }).last();
+  const said = Number((await day.getAttribute("aria-label"))!.match(/(\d+) messages?$/)![1]);
+  await day.click();
+  const from = new URL((await asked).url()).searchParams.get("start")!;
+  expect(from).toContain("T18:30:00"); // midnight in India
+  await expect(page.getByRole("dialog").locator("ol > li")).toHaveCount(said);
+});

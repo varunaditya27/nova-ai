@@ -110,7 +110,7 @@ export default function Today() {
 
       {h.cold_start_active && (
         <motion.section variants={rise} className="tone max-w-3xl px-7 py-6">
-          <h2 className="rule-top pt-4 text-[length:var(--text-read)]">
+          <h2 className="text-[length:var(--text-read)]">
             I’m still getting to know you
           </h2>
           <p className="mt-2 text-ink-soft">
@@ -155,7 +155,7 @@ export default function Today() {
         >
           <h2
             id="left-off"
-            className="rule-top pt-4 mb-3 text-[length:var(--text-read)] text-ink-soft"
+            className="mb-3 text-[length:var(--text-read)] text-ink-soft"
           >
             Where we are in your story
           </h2>
@@ -189,6 +189,8 @@ export default function Today() {
           </h2>
           {goals.isLoading ? (
             <Skeleton lines={3} />
+          ) : goals.isError ? (
+            <p className="text-ink-soft">I couldn’t look this up just now.</p>
           ) : soon.length === 0 ? (
             <p className="text-ink-soft">
               Nothing due in the next month. Tell me about a deadline or a plan
@@ -224,6 +226,8 @@ export default function Today() {
           </h2>
           {goals.isLoading ? (
             <Skeleton lines={3} />
+          ) : goals.isError ? (
+            <p className="text-ink-soft">Your goals couldn’t be loaded just now.</p>
           ) : active.length === 0 ? (
             <p className="text-ink-soft">
               No goals yet. Mention something you’re working toward and I’ll

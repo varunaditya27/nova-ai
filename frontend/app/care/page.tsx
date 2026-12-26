@@ -23,7 +23,7 @@ export default function Care() {
         <section aria-labelledby="now" className="tone self-start px-7 py-8">
           <h2
             id="now"
-            className="rule-top pt-4 text-[length:var(--text-title)]"
+            className="text-[length:var(--text-title)]"
           >
             If you need someone right now
           </h2>
@@ -42,7 +42,8 @@ export default function Care() {
                   </span>
                   <span>
                     <span className="block font-medium underline-offset-4 group-hover:underline">
-                      {h.name} · {h.phone}
+                      {h.name} ·{" "}
+                      <span className="whitespace-nowrap">{h.phone}</span>
                     </span>
                     <span className="block text-[length:var(--text-small)] text-ink-soft">
                       {h.when}

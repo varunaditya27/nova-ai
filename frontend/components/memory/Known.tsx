@@ -7,7 +7,8 @@ import { Skeleton, Trouble } from "@/components/ui/States";
 import { useCorrections, useKnowledge } from "@/lib/hooks/useKnowledge";
 import { useToast } from "@/lib/hooks/useToast";
 import { relativeTime } from "@/lib/time";
-import { inHerWords, toYou } from "@/lib/voice";
+import { useToYou } from "@/lib/hooks/useToYou";
+import { inHerWords } from "@/lib/voice";
 
 function Group({ id, title, empty, children }: { id: string; title: string; empty?: string; children?: ReactNode }) {
   return (
@@ -39,6 +40,7 @@ function Remove({ what, label, onRemove }: { what: string; label: string; onRemo
 /** Everything Nova holds about you as things she simply knows, and the means to change any of it. */
 export function Known() {
   const q = useKnowledge();
+  const toYou = useToYou();
   const fix = useCorrections();
   const { toast } = useToast();
   const [telling, setTelling] = useState("");
@@ -115,7 +117,7 @@ export function Known() {
             value={telling}
             maxLength={300}
             onChange={(e) => setTelling(e.target.value)}
-            placeholder="Something I should know, e.g. “I’m vegetarian”"
+            placeholder="Like “I’m vegetarian”"
             className={`${FIELD} flex-1 basis-72`}
           />
           <Button type="submit" disabled={!telling.trim() || fix.add.isPending}>
@@ -136,7 +138,7 @@ export function Known() {
                 className="flex flex-wrap items-baseline justify-between gap-x-6 border-b border-[var(--rule)] py-3"
               >
                 <p className="read flex-1 basis-72">
-                  {f.statement}
+                  {toYou(f.statement)}
                   <span className="block text-[length:var(--text-small)] text-mute">
                     Until {relativeTime(f.until)}
                   </span>

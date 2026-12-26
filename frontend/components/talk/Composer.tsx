@@ -131,7 +131,12 @@ export function Composer({
             ? "Listening… let go when you’re done."
             : dictation.transcribing
               ? "Writing down what you said…"
-              : (dictation.error ?? "Enter sends · Shift+Enter for a new line")}
+              : (dictation.error ?? (
+                  // A phone has no Shift+Enter to tell you about.
+                  <span className="[@media(hover:none)]:hidden">
+                    Enter sends · Shift+Enter for a new line
+                  </span>
+                ))}
         </p>
         <button
           onClick={onToggleReadAloud}

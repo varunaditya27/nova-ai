@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { Mark } from "@/components/ui/Mark";
+import { useToYou } from "@/lib/hooks/useToYou";
 import type { Echo } from "@/lib/api/types";
 
 /**
@@ -12,6 +13,7 @@ import type { Echo } from "@/lib/api/types";
  */
 export function Echoes({ echoes }: { echoes: Echo[] }) {
   const [open, setOpen] = useState(false);
+  const toYou = useToYou();
   if (echoes.length === 0) return null;
   const n = echoes.length;
   return (
@@ -40,10 +42,10 @@ export function Echoes({ echoes }: { echoes: Echo[] }) {
                   href={`/memory?open=${e.memory_id}`}
                   className="italic underline decoration-1 underline-offset-4"
                 >
-                  “{e.summary}”
+                  “{toYou(e.summary)}”
                 </Link>
               ) : (
-                <p className="italic">“{e.summary}”</p>
+                <p className="italic">“{toYou(e.summary)}”</p>
               )}
               {e.when && (
                 <p className="mt-1 text-[length:var(--text-small)] text-mute">

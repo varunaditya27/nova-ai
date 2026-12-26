@@ -16,6 +16,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { CornerDownLeft, Search } from "lucide-react";
 import { searchMemory, searchMessages } from "@/lib/api/client";
 import { ALL_NAV } from "@/lib/nav";
+import { useToYou } from "@/lib/hooks/useToYou";
 import { springs, useReducedMotionSafe } from "@/lib/motion";
 import { humanDay, relativeTime } from "@/lib/time";
 import { cn } from "@/lib/cn";
@@ -47,6 +48,7 @@ function useDebounced<T>(value: T, ms = 250): T {
  */
 export function CommandMenuProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const toYou = useToYou();
   const { t } = useReducedMotionSafe();
   const [isOpen, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -68,8 +70,8 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isOpen) return;
-    input.current?.focus();
     const opener = document.activeElement as HTMLElement | null;
+    input.current?.focus();
     return () => opener?.focus?.();
   }, [isOpen]);
 
@@ -111,21 +113,21 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
         key: `w-${m.message_id}`,
         title: m.content.length > 90 ? `${m.content.slice(0, 90)}…` : m.content,
         hint: `${m.role === "nova" ? "Nova said" : "You said"} · ${humanDay(m.created_at)}`,
-        group: "In your conversation — your exact words",
+        group: "In your conversation, word for word",
         go: () => router.push(`/?m=${m.message_id}`),
       }),
     );
     const felt = (meaning.data ?? []).map(
       (m): Row => ({
         key: `m-${m.memory_id}`,
-        title: m.summary,
+        title: toYou(m.summary),
         hint: `I remember · ${relativeTime(m.created_at)}`,
         group: "In my memory, by meaning",
         go: () => router.push(`/memory?open=${m.memory_id}`),
       }),
     );
     return [...pages, ...said, ...felt];
-  }, [q, words.data, meaning.data, router]);
+  }, [q, words.data, meaning.data, router, toYou]);
 
   const safeCursor = Math.min(cursor, Math.max(rows.length - 1, 0));
   const choose = (r: Row | undefined) => {
@@ -144,6 +146,8 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
     } else if (e.key === "Enter") {
       e.preventDefault();
       choose(rows[safeCursor]);
+    } else if (e.key === "Tab") {
+      e.preventDefault(); // the arrows move through the list; Tab must not wander off behind it
     } else if (e.key === "Escape") {
       close();
     }
@@ -158,7 +162,7 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
           <div className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[12vh]">
             <motion.button
               aria-label="Close"
-              className="absolute inset-0 cursor-default bg-ink/45"
+              className="absolute inset-0 cursor-default bg-black/50"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -221,6 +225,7 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
                       <button
                         id={`${listId}-${i}`}
                         role="option"
+                        tabIndex={-1}
                         aria-selected={i === safeCursor}
                         onMouseEnter={() => setCursor(i)}
                         onClick={() => choose(r)}

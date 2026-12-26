@@ -8,6 +8,7 @@ import { Receipt } from "@/components/ui/Receipt";
 import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton, Trouble } from "@/components/ui/States";
 import { useCorrectMemory, useDeleteMemory, useMemoryDetail } from "@/lib/hooks/useVault";
+import { useToYou } from "@/lib/hooks/useToYou";
 import { useToast } from "@/lib/hooks/useToast";
 import { longDate, relativeTime } from "@/lib/time";
 import type { MemoryOut } from "@/lib/api/types";
@@ -115,6 +116,7 @@ function ForgetLater({ id, onDone }: { id: string; onDone: () => void }) {
 /** One memory in full: read it, put it right, keep it for good, or make Nova forget it. */
 export function MemorySheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   const q = useMemoryDetail(id);
+  const toYou = useToYou();
   const forget = useDeleteMemory();
   const correct = useCorrectMemory();
   const { toast } = useToast();
@@ -146,7 +148,7 @@ export function MemorySheet({ id, onClose }: { id: string | null; onClose: () =>
           {doing === "reword" ? (
             <Reword memory={m} onDone={() => setDoing(null)} />
           ) : (
-            <p className="read whitespace-pre-wrap">{m.summary}</p>
+            <p className="read whitespace-pre-wrap">{toYou(m.summary)}</p>
           )}
           <p className="text-ink-soft">
             From {longDate(m.created_at)} ({relativeTime(m.created_at)}). {standing(m)}

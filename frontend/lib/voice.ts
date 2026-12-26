@@ -141,12 +141,12 @@ export const EMPTY = {
   },
   keepsakesSaved: {
     title: "Nothing saved yet.",
-    body: "When I say something worth keeping, hover over it in our conversation and choose “Save”. File it under any name you like.",
+    body: "When I say something worth keeping, point at it in our conversation, or tap the dots under it, and choose “Save”. File it under any name you like.",
     note: "I’ll try to say something quotable",
   },
   keepsakesMattered: {
     title: "No moments marked yet.",
-    body: "Some things you say change your life. Hover over one in our conversation and choose “This mattered”, and it’s kept here like a photograph.",
+    body: "Some things you say change your life. Point at one in our conversation, or tap the dots under it, and choose “This mattered”. It’s kept here like a photograph.",
     note: "for the days that count",
   },
   errands: {
@@ -186,7 +186,7 @@ export const EMPTY = {
   },
   lookBacks: {
     title: "Nothing to look back on yet.",
-    body: "A month from now, a year from now, on the anniversary of something that mattered, I’ll write down what was going on then and what has changed.",
+    body: "A year on from something that mattered, I’ll write down what was going on then and what has changed.",
     note: "give it time",
   },
   care: {
@@ -228,7 +228,11 @@ const TO_YOU: [RegExp, string][] = [
   [/\bTheir\b/g, "Your"], [/\btheir\b/g, "your"], [/\btheirs\b/g, "yours"], [/\bthem\b/g, "you"],
 ];
 
-/** Notes about you are written as "they"; on screen she is talking to you. */
-export function toYou(note: string): string {
-  return TO_YOU.reduce((text, [from, to]) => text.replace(from, to), note).replace(/'/g, "’");
+/** Notes about you are written as "they", or with your name; on screen she is talking to you. */
+export function toYou(note: string, name = ""): string {
+  const text = name
+    ? note.split(new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u"))
+        .reduce((said, rest) => said + (/^['’]s /.test(rest) ? `${said ? "your" : "Your"}${rest.slice(2)}` : `${said ? "you" : "You"}${rest}`))
+    : note;
+  return TO_YOU.reduce((said, [from, to]) => said.replace(from, to), text).replace(/'/g, "’");
 }

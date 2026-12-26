@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton, Trouble } from "@/components/ui/States";
 import { searchMessages } from "@/lib/api/client";
-import { buildDays, mondayOffset, monthRange, quiltTone } from "@/lib/calendar";
+import { buildDays, dayRange, mondayOffset, monthRange, quiltTone } from "@/lib/calendar";
 import { useCalendar } from "@/lib/hooks/useLife";
 import { cn } from "@/lib/cn";
 
@@ -34,11 +34,7 @@ function DaySheet({
   const q = useQuery({
     queryKey: ["day", date],
     queryFn: () =>
-      searchMessages("", {
-        start: `${date}T00:00:00Z`,
-        end: `${date}T23:59:59Z`,
-        limit: 100,
-      }),
+      searchMessages("", { ...dayRange(date ?? ""), limit: 100 }),
     enabled: Boolean(date),
   });
   const messages = [...(q.data ?? [])].sort((a, b) => a.cursor - b.cursor);
@@ -84,16 +80,16 @@ function DaySheet({
 export function Days() {
   const now = new Date();
   const [cursor, setCursor] = useState({
-    year: now.getUTCFullYear(),
-    month: now.getUTCMonth(),
+    year: now.getFullYear(),
+    month: now.getMonth(),
   });
   const [open, setOpen] = useState<string | null>(null);
   const { start, end } = monthRange(cursor.year, cursor.month);
   const q = useCalendar(start, end);
 
   const days = useMemo(
-    () => (q.data ? buildDays(start, end, q.data.days) : []),
-    [q.data, start, end],
+    () => (q.data ? buildDays(cursor.year, cursor.month, q.data.days) : []),
+    [q.data, cursor],
   );
   const max = Math.max(1, ...days.map((d) => d.count));
   const busiest = days.reduce((a, b) => (b.count > a.count ? b : a), {
@@ -102,7 +98,7 @@ export function Days() {
     dow: 0,
   });
   const isCurrent =
-    cursor.year === now.getUTCFullYear() && cursor.month === now.getUTCMonth();
+    cursor.year === now.getFullYear() && cursor.month === now.getMonth();
   const step = (delta: number) =>
     setCursor((c) => {
       const d = new Date(Date.UTC(c.year, c.month + delta, 1));

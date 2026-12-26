@@ -3,11 +3,12 @@
 import { Empty, Skeleton, Trouble } from "@/components/ui/States";
 import { useChapters } from "@/lib/hooks/useLife";
 import { longDate } from "@/lib/time";
-import { toYou } from "@/lib/voice";
+import { useToYou } from "@/lib/hooks/useToYou";
 
 /** The long view: stretches of your life between the things that changed it, newest first. */
 export function LifeChapters() {
   const q = useChapters();
+  const toYou = useToYou();
   if (q.isLoading) return <Skeleton lines={4} />;
   if (q.isError)
     return <Trouble what="Your chapters couldn’t be loaded just now." onRetry={() => q.refetch()} />;

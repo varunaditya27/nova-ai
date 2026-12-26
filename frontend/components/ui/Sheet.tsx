@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
 import { springs, useReducedMotionSafe } from "@/lib/motion";
 
 /**
- * A side sheet for looking closer at one thing without leaving the page. Esc closes, focus moves in
- * and returns to whatever opened it, and the page behind stops scrolling. It floats, so it may cast
+ * A side sheet for looking closer at one thing without leaving the page. Esc closes, focus moves in,
+ * stays in, and returns to whatever opened it, and the page behind stops scrolling. It floats, so it may cast
  * a shadow — nothing resting on the page does.
  */
 export function Sheet({
@@ -23,13 +24,27 @@ export function Sheet({
 }) {
   const { t } = useReducedMotionSafe();
   const panel = useRef<HTMLDivElement>(null);
+  // Held aside, so that a page drawing itself again behind the sheet does not take the focus out of a field in it.
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;
     panel.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") return close.current();
+      if (e.key !== "Tab" || !panel.current) return;
+      const stops = [
+        ...panel.current.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input, textarea, select"),
+      ];
+      const [from, to] = e.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
+      if (document.activeElement === from || (e.shiftKey && document.activeElement === panel.current)) {
+        e.preventDefault();
+        to?.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -39,15 +54,17 @@ export function Sheet({
       document.body.style.overflow = prev;
       opener?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
-  return (
+  if (typeof document === "undefined") return null;
+  // On the body: inside a page that moves as it arrives, "fixed" means fixed to that page and not to the window.
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <motion.button
             aria-label="Close"
-            className="absolute inset-0 cursor-default bg-ink/40"
+            className="absolute inset-0 cursor-default bg-black/50"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -79,6 +96,7 @@ export function Sheet({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

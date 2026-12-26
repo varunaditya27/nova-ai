@@ -88,3 +88,23 @@ test("turning back to older pages does not throw you to the newest", async ({ pa
   await page.waitForTimeout(600);
   await expect(newest).not.toBeInViewport();
 });
+
+test("a conversation that can't be opened is not a new one", async ({ page }) => {
+  await page.route("**/api/messages**", (r) => r.fulfill({ status: 503, json: { detail: "down" } }));
+  await page.reload();
+  await expect(page.getByText("Our conversation couldn’t be opened just now.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Say the first thing.")).toHaveCount(0);
+  await page.unroute("**/api/messages**");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("article").last()).toBeVisible();
+});
+
+test("what you were writing is still there after a look at another page", async ({ page }) => {
+  const box = page.getByLabel("Say something to Nova");
+  await box.fill("I don't know how to say this yet");
+  await page.getByRole("link", { name: "Memory" }).click();
+  await expect(page.getByRole("heading", { name: "Memory", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Talk", exact: true }).click();
+  await expect(box).toHaveValue("I don't know how to say this yet");
+  await box.fill("");
+});

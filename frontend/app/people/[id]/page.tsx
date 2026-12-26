@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useToYou } from "@/lib/hooks/useToYou";
 import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Page } from "@/components/ui/Page";
@@ -21,6 +22,7 @@ import { humanDay, relativeTime } from "@/lib/time";
 export default function Person() {
   const { id } = useParams<{ id: string }>();
   const q = usePerson(id);
+  const toYou = useToYou();
 
   if (q.isLoading)
     return (
@@ -90,14 +92,14 @@ export default function Person() {
             <ul className="mb-8 flex flex-col gap-2">
               {p.notes.map((n) => (
                 <li key={n} className="read">
-                  {n}
+                  {toYou(n)}
                 </li>
               ))}
             </ul>
           )}
           {events.length === 0 && p.notes.length > 0 ? null : events.length === 0 ? (
             <p className="text-ink-soft">
-              Nothing specific yet — just that you’ve mentioned them.
+              Nothing specific yet, only that you’ve mentioned them.
             </p>
           ) : (
             <ol className="flex flex-col gap-6">
@@ -107,7 +109,7 @@ export default function Person() {
                     {plainEvent(e.event_type)} · {humanDay(e.event_timestamp)}
                     {e.is_resolved ? " · sorted out" : ""}
                   </p>
-                  <p className="read">{e.summary}</p>
+                  <p className="read">{toYou(e.summary)}</p>
                 </li>
               ))}
             </ol>

@@ -71,6 +71,7 @@ export function YourData() {
       await wipeNova(typed);
       try {
         localStorage.clear();
+        sessionStorage.clear();
       } catch {
         /* private mode */
       }

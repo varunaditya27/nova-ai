@@ -74,5 +74,10 @@ describe("leanDegrees", () => {
     );
     expect(toYou("To prove to themself they can stick to something")).toBe("To prove to yourself you can stick to something");
     expect(toYou("Gets home at 9, worn out")).toBe("Gets home at 9, worn out");
+    expect(toYou("Cisco rejected Kabir after the final round", "Kabir")).toBe("Cisco rejected you after the final round");
+    expect(toYou("Kabir's grandfather raised Kabir while their parents were in Dubai", "Kabir")).toBe(
+      "Your grandfather raised you while your parents were in Dubai",
+    );
+    expect(toYou("Annabel met Anna", "Anna")).toBe("Annabel met you");
   });
 });

@@ -172,6 +172,7 @@ def moment_lines(app, ctx) -> list[str]:
             lines += source(app, ctx)
         except Exception:                  # one unavailable source must not cost them the reply
             logger.exception("%s unavailable for this reply", source.__name__)
-    if len(lines) == called_for and worth_reading(ctx.message) and _asked_enough(app, ctx):
+    asking = "?" in ctx.message or ctx.emotion_intent.intent.needs_advice
+    if len(lines) == called_for and worth_reading(ctx.message) and not asking and _asked_enough(app, ctx):
         lines.append(ASK_NOTHING)
     return lines[:_MAX_LINES]

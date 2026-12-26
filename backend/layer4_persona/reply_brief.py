@@ -137,8 +137,6 @@ def build_system_prompt(brief: ReplyBrief) -> str:
     known += _section("Going on in their life", brief.ongoing)
     known += _section("What they are working toward", brief.goals)
     known += _section("What you are keeping for them", brief.kept)
-    known += _section("They are asking about the past. This is what you have; answer from it, and say so if it isn't there",
-                      brief.looking_back)
     known += _section("Your log of the last times you talked", brief.last_times)
     known += _section("Earlier in this same conversation", [brief.earlier])
     prompt += known or f"\n\n{_NOTHING_KNOWN}"
@@ -158,5 +156,7 @@ def beside(message: str, brief: ReplyBrief) -> str:
         return _beside(message, brief.name, _nothing_on(brief.unknown))
     since = [f"You last spoke {brief.last_spoke}; this is a new conversation."] if brief.last_spoke else []
     back = [f"You remember, and it belongs here: {'; '.join(brief.memories)}."] if brief.memories else []
+    past = [f"They are asking about the past. This is what you have: {'; '.join(brief.looking_back)}. Answer from it, and say so "
+            "if it isn't there."] if brief.looking_back else []
     moment = [line.strip() for line in brief.moment if line.strip()]
-    return _beside(message, brief.name, " ".join([*since, *back, *moment, _length_rule(brief)]))
+    return _beside(message, brief.name, " ".join([*since, *back, *past, *moment, _length_rule(brief)]))

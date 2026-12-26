@@ -1,7 +1,7 @@
 const STATUS: Record<string, string> = {
   active: "In progress",
   on_track: "On track",
-  at_risk: "Slipping — could use some attention",
+  at_risk: "Slipping, and could use some attention",
   completed: "Done",
   abandoned: "Set aside",
   paused: "Paused",

@@ -29,13 +29,17 @@ def look_back(
     goals_then: Sequence[str],
     since: Sequence[str],
     narrate_fn: NarrateFn,
-) -> RetrospectivePacket:
-    """``goals_then``: what they were working toward. ``since``: what has become of it, in words."""
+) -> RetrospectivePacket | None:
+    """None when nothing is written down from then.
+
+    ``goals_then``: what they were working toward. ``since``: what has become of it, in words."""
 
     def near(day: date, records):
         return [r for r in records if abs(r.date - day) <= _AROUND]
 
     back_then, lately = weightiest(near(then, episodes), 8), weightiest(near(today, episodes), 5)
+    if not back_then:
+        return None
     changed = compare(average(near(today, moods)), average(near(then, moods)))
     written = narrate(
         narrate_fn,
@@ -47,9 +51,7 @@ def look_back(
             *(f"Now, {line}" for line in dated(lately)),
             *(f"Since then: {s}" for s in since),
             f"They sound {changed} now than they did then." if changed else "",
-        ]
-        if back_then
-        else [],
+        ],
         '{"headline": under 8 words, "narrative": the entry, "questions": [one question worth thinking about]}',
     )
     return RetrospectivePacket(
@@ -58,11 +60,7 @@ def look_back(
         reference_date=then,
         headline=text(written.get("headline")) or f"{occasion}.",
         narrative_reflection=text(written.get("narrative"))
-        or (
-            "Around then you told me: " + "; ".join(e.title.rstrip(".") for e in back_then[:3]) + "."
-            if back_then
-            else "I don't have anything written down from then."
-        ),
+        or "Around then you told me: " + "; ".join(e.title.rstrip(".") for e in back_then[:3]) + ".",
         reflection_questions=texts(written.get("questions"), 2),
         backing_episode_ids=[e.episode_id for e in [*back_then, *lately]],
     )

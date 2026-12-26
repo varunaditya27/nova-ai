@@ -91,6 +91,12 @@ real turn. If not, it went.
 - "Cisco rejected me", said a while after talking about an app, was noted as Cisco rejecting the app. A break-up was filed as a small thing.
 - Once in a while the Keeper kept its own worked examples as true: "Works at a bakery", "Lives with cousin Tara". Nova then asked about the bakery.
 - "He passed away on friday" was once answered with helplines, and the death was then left out of everything she remembers. She asked how he was doing in hospital.
+- The day after anything big, she looked back at it: "0 years since: Got the internship". It could go out as a message too.
+- If the conversation could not be loaded, Talk said "Say the first thing", as if there had never been one.
+- A day in Our story ran from 5:30 in the morning to 5:30 the next in India: it asked for the day in Greenwich.
+- A memory opened inside the page and not over it, cut off at the edges; in the dark the page behind turned white.
+- Half a message was lost on a look at another page. Two replies could be read aloud at once.
+- Suggestions ("How about eggs?") were taken for questions and dropped after two of those.
 - The page of errands showed the oldest first, and listed looking at a list as something done.
 
 **Removed**, because nothing used it and nothing sensible would

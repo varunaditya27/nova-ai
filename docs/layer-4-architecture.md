@@ -29,7 +29,7 @@ these wait.
 news, a second question. "That's a long way up from the nine in January" stays, because the rest of the sentence is
 hers. When next to nothing is left the model tries again, twice at most, and the fuller reply wins. A stray "Nova:",
 an echo of the note and placeholders go too. After two questions in a row she says something instead of asking a
-third.
+third, unless they asked her something. An answer about the past is left as it is.
 
 Asked to remember something that nothing she holds mentions, she is told exactly that, by name, in place of the usual
 note. A 7B model asked about a cat that is nowhere on record will otherwise describe the cat.

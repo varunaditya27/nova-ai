@@ -76,6 +76,9 @@ no smooth scroll, no pinning, no scrubbing, a static opening, content simply sit
   navigates by search / jump / scroll-up, never long scrolling.
 - **Never inject insights into the chat.** Echoes (memories Nova recalled for a reply) are the one
   allowed ambient element; they're small and dismissible.
+- **Not loaded is not empty.** A page that could not read something says so and offers to try again. Only a real blank gets the
+  empty state.
+- **She talks to you, not about you.** Notes say "they" or your name; `useToYou` turns them round on every page.
 - **Empty states are the product.** Day one has nothing to remember; every page is written for empty
   and grows richer with time.
 - **Not built:** pictures and documents (no vision model and nowhere to keep them).

@@ -22,15 +22,8 @@ def _calendar(app, today: date) -> list[CalendarEntry]:
     waiting = {e.associated_id for e in entries if e.associated_id and not e.has_fired}
     for event in app.longitudinal.life_events():
         if event.event_id not in waiting:
-            fired = [e.date.year for e in entries if e.associated_id == event.event_id]
-            entries.append(
-                anniversary(
-                    event,
-                    max([today.year - 1 if today > event.event_date else event.event_date.year, *fired])
-                    + 1
-                    - event.event_date.year,
-                )
-            )
+            next_after = [e.date.year + 1 for e in entries if e.associated_id == event.event_id]
+            entries.append(anniversary(event, max(1, max([today.year, *next_after]) - event.event_date.year)))
     return entries
 
 
@@ -67,10 +60,11 @@ def run(app) -> dict:
                 since=goals_moved(app, then, today),
                 narrate_fn=narrator(app),
             )
-            app.longitudinal.save_retrospective(packet)
-            app.queue.propose(on_look_back(packet.packet_id, packet.headline, packet.narrative_reflection, now))
-            looked_back += 1
-            continue
+            if packet is not None:
+                app.longitudinal.save_retrospective(packet)
+                app.queue.propose(on_look_back(packet.packet_id, packet.headline, packet.narrative_reflection, now))
+                looked_back += 1
+                continue
         app.queue.propose(on_a_day_come_round(entry.entry_id, entry.title, now))
         if entry.entry_type == CalendarEntryType.NOVA_RELATIONSHIP_DAY365.value:
             starts = add_years(entry.date, -1)

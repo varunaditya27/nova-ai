@@ -124,13 +124,12 @@ function Row({
         )}
         {message.tool_invoked && (
           <p className="mt-3 flex items-center gap-2 text-[length:var(--text-small)] text-ink-soft">
-            <HandHelping size={15} aria-hidden /> I handled this as an errand
-            —{" "}
+            <HandHelping size={15} aria-hidden /> I handled this as an errand.{" "}
             <Link
               href="/errands"
               className="text-accent underline underline-offset-4"
             >
-              see Errands
+              See Errands
             </Link>
           </p>
         )}

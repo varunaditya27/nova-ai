@@ -1,5 +1,4 @@
 import type { LongitudinalSummary } from "@/lib/api/types";
-import { toYou } from "@/lib/voice";
 
 type Week = Pick<LongitudinalSummary, "compared" | "new_topics" | "goals_moved">;
 
@@ -9,7 +8,7 @@ const COMPARED: Record<string, string> = {
 };
 
 /** The small print of a week: how it compared, what moved, and what came up for the first time. */
-export function besides(week: Week): string[] {
+export function besides(week: Week, toYou: (note: string) => string): string[] {
   return [
     COMPARED[week.compared],
     ...week.goals_moved.map(toYou),

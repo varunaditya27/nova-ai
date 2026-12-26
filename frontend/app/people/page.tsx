@@ -6,13 +6,15 @@ import { ArrowRight } from "lucide-react";
 import { Page } from "@/components/ui/Page";
 import { Avatar } from "@/components/ui/Bits";
 import { Empty, Skeleton, Trouble } from "@/components/ui/States";
+import { useToYou } from "@/lib/hooks/useToYou";
 import { usePeople } from "@/lib/hooks/usePeople";
-import { feeling, whoTheyAre } from "@/lib/people";
+import { feeling, howMuch, whoTheyAre } from "@/lib/people";
 import { relativeTime } from "@/lib/time";
 
 /** The people in your life, as Nova has come to know them from what you've said. */
 export default function People() {
   const q = usePeople();
+  const toYou = useToYou();
   const people = [...(q.data ?? [])].sort(
     (a, b) => b.mention_count - a.mention_count,
   );
@@ -45,13 +47,18 @@ export default function People() {
                     {p.display_name}
                   </span>
                   <span className="block text-ink-soft">
-                    {whoTheyAre(p)} · mentioned{" "}
-                    {p.mention_count} {p.mention_count === 1 ? "time" : "times"}
-                    {p.last_mentioned
-                      ? `, last ${relativeTime(p.last_mentioned)}`
-                      : ""}
+                    {whoTheyAre(p)} ·{" "}
+                    {howMuch(
+                      p.mention_count,
+                      p.last_mentioned && relativeTime(p.last_mentioned),
+                    )}
                   </span>
-                  <span className="mt-1 block">{feeling(p)}</span>
+                  {p.notes.length > 0 && (
+                    <span className="mt-1 block">{toYou(p.notes.at(-1) ?? "")}</span>
+                  )}
+                  {feeling(p) && (
+                    <span className="mt-1 block text-ink-soft">{feeling(p)}</span>
+                  )}
                   {(p.is_support_source || p.active_conflict) && (
                     <span className="mt-1 block text-[length:var(--text-small)] text-accent">
                       {p.is_support_source ? "Someone who supports you. " : ""}

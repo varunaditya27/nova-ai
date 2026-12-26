@@ -61,7 +61,7 @@ model only sees the last stretch of it.
 - **At most three**, five when they ask her to remember. More feels like being watched.
 - **Short messages** ("it went badly") are read together with what Nova had just asked.
 - **"How was my October?"** is about no topic, so the log and the moments of that month are fetched by date
-  (`api/looking_back.py`), with what was going on then.
+  (`api/looking_back.py`), with what was going on then. It goes beside the question, like a memory does.
 - **"What did I tell you about…"** also brings what used to be so, and their own words from the message log.
 - **Notes and reminders** she keeps for them (Layer 8) come back when the conversation is about them.
 - **Nothing found is an answer.** The brief says so, and when they asked, it names what she has nothing about. This is

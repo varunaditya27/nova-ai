@@ -12,19 +12,21 @@ import { Tabs } from "@/components/ui/Tabs";
 import { Empty, Skeleton, Trouble } from "@/components/ui/States";
 import { searchMemory } from "@/lib/api/client";
 import { useIntegrity, useMemoryAudit } from "@/lib/hooks/useVault";
+import { useToYou } from "@/lib/hooks/useToYou";
 import { relativeTime } from "@/lib/time";
 import type { MemoryOut } from "@/lib/api/types";
 
 type Tab = "known" | "events";
 
 function Entry({ m, onOpen }: { m: MemoryOut; onOpen: (id: string) => void }) {
+  const toYou = useToYou();
   return (
     <li className="rule-top">
       <button
         onClick={() => onOpen(m.memory_id)}
         className="group block w-full px-5 py-4 text-left transition-colors hover:bg-surface"
       >
-        <p className="read">{m.summary}</p>
+        <p className="read">{toYou(m.summary)}</p>
         <p className="mt-1 text-[length:var(--text-small)] text-ink-soft">
           {relativeTime(m.created_at)}
           {m.topic_tags.length > 0
@@ -45,7 +47,7 @@ function Integrity() {
     <p role="status" className="mt-16 max-w-2xl text-ink-soft">
       {ok
         ? "Nothing here has been changed since I wrote it. "
-        : "Something in these records doesn’t add up — it may have been changed outside me. See Privacy for details. "}
+        : "Something in these records doesn’t add up. It may have been changed outside me. See Privacy for details. "}
       <button
         onClick={() => q.refetch()}
         className="text-accent underline underline-offset-4"
@@ -88,12 +90,12 @@ function Ask({ onOpen }: { onOpen: (id: string) => void }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Try “the time I was scared” or “my exam”"
-          className="min-h-11 flex-1 bg-transparent outline-none placeholder:text-mute"
+          className="min-h-11 min-w-0 flex-1 bg-transparent outline-none placeholder:text-mute"
         />
         <button
           type="submit"
           disabled={!text.trim()}
-          className="min-h-11 fold-sm bg-accent px-6 text-accent-ink disabled:opacity-50"
+          className="min-h-11 shrink-0 fold-sm bg-accent px-6 text-accent-ink disabled:opacity-50"
         >
           Ask
         </button>
@@ -109,8 +111,8 @@ function Ask({ onOpen }: { onOpen: (id: string) => void }) {
             />
           ) : (q.data ?? []).length === 0 ? (
             <p className="text-ink-soft">
-              Nothing close to “{asked}”. Try describing it differently — memory
-              is searched by meaning, not exact words.
+              Nothing close to “{asked}”. Try describing it differently: I search
+              by meaning, not exact words.
             </p>
           ) : (
             <ul className="flex flex-col">
