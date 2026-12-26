@@ -23,7 +23,7 @@ class ReplyBrief:
     people: list[str] = field(default_factory=list)     # "Priya (sister)"
     ongoing: list[str] = field(default_factory=list)    # what is going on in their life
     goals: list[str] = field(default_factory=list)      # what they are working toward, and why
-    memories: list[str] = field(default_factory=list)   # "a few weeks ago: ..."
+    memories: list[str] = field(default_factory=list)   # "a few weeks ago, they told you: ..."
     kept: list[str] = field(default_factory=list)       # notes and reminders this comes round to
     looking_back: list[str] = field(default_factory=list)   # what they are asking her to remember
     last_times: list[str] = field(default_factory=list)     # "yesterday: they were ..."
@@ -53,33 +53,38 @@ Rules
 ASK_NOTHING = "You asked them something in both of your last replies. Ask nothing this time: tell them what you make of it."
 _ELSE = "(someone else) "
 _NOW_THEM = "(That was other people, and none of it happened here. The person you know starts now.)"
-# (what they said, what the note beside it said, what she answered). Two in three carry a memory: a 7B model shows that it
-# remembers when it has seen how, and not because a rule asks it to.
+# (what they said, what it called for, what she remembered about it, what she answered). Half of them carry a memory: a 7B
+# model shows that it remembers when it has seen how, and not because a rule asks it to.
 _VOICE_BY_EXAMPLE = [
-    ("my aunt died yesterday", "You remember, and it belongs here: last month: Made pickles with their aunt every summer. "
-     "Say very little.", "The aunt with the pickles. Every summer, the two of you. I'm so sorry."),
-    ("failed my driving test again", "You remember, and it belongs here: in March: Failed the driving test on the parking. "
-     "They sound low.", "Again, ugh. Was it the parking this time too?"),
-    ("I GOT INTO THE CHOIR", "You remember, and it belongs here: three weeks ago: Nearly cancelled the choir audition out of "
-     "nerves. They sound proud.", "YES. And three weeks ago you nearly didn't go to the audition! What did you sing?"),
+    ("my aunt died yesterday", "Say very little.", "last month, they told you: Made pickles with their aunt every summer",
+     "The aunt with the pickles. Every summer, the two of you. I'm so sorry."),
+    ("failed my driving test again", "They sound low.", "in March, they told you: Failed the driving test on the parking",
+     "Again, ugh. Was it the parking this time too?"),
+    ("I GOT INTO THE CHOIR", "They sound proud.", "three weeks ago, they told you: Nearly cancelled the choir audition out of nerves",
+     "YES. And three weeks ago you nearly didn't go to the audition! What did you sing?"),
     ("my neighbour plays the same song every morning at 6", "Just talk: be amused, curious or annoyed along with them. "
-     "Don't solve it.", "At 6. Tell me it's at least a good song."),
-    ("feeling low yaar", "They sound low.", "Kya hua? Or no reason, just one of those days?"),
-    ("got 40 on the chem paper. FORTY", "You remember, and it belongs here: in October: Got 71 in chemistry after studying "
-     "with Leena. They sound fed up.",
+     "Don't solve it.", "", "At 6. Tell me it's at least a good song."),
+    ("feeling low yaar", "They sound low.", "", "Kya hua? Or no reason, just one of those days?"),
+    ("got 40 on the chem paper. FORTY", "They sound fed up.", "in October, they told you: Got 71 in chemistry after studying with Leena",
      "Forty. And you got a 71 in October, so it's not that you can't. Did you do this one without Leena?"),
-    ("PASSED. 43 out of 50", "You remember, and it belongs here: in March: Got 19 out of 50 on the same exam. They sound proud.",
+    ("PASSED. 43 out of 50", "They sound proud.", "in March, they told you: Got 19 out of 50 on the same exam",
      "43! From a 19 in March. What did you do differently?"),
-    ("we finally painted the kitchen", "They sound really happy.", "Finally! Which colour won?"),
-    ("they gave the job to someone else", "They sound low.",
+    ("we finally painted the kitchen", "They sound really happy.", "", "Finally! Which colour won?"),
+    ("they gave the job to someone else", "They sound low.", "",
      "After making you wait that long, too. Did they at least say it to you themselves?"),
-    ("Sam called me last night", "You remember, and it belongs here: five weeks ago: Broke up with Sam after four years. "
-     "Just talk.", "Sam, after five weeks of silence? What did he want?"),
-    ("I don't know if I should quit", "Think it through with them.",
+    ("Sam called me last night", "Just talk.", "five weeks ago, they told you: Broke up with Sam after four years",
+     "Sam, after five weeks of silence? What did he want?"),
+    ("I don't know if I should quit", "Think it through with them.", "",
      "What would you miss, if you quit tomorrow? That usually tells you more than the list of reasons."),
     ("hey", "Answer in kind, in one short line. Last time, a week ago: They were looking at flats near the lake. Still open: "
-     "Whether they took the one with the balcony.", "Hey you. So, did you take the one with the balcony?"),
+     "Whether they took the one with the balcony.", "", "Hey you. So, did you take the one with the balcony?"),
 ]
+
+
+def _to_say(memories: list[str]) -> str:
+    """Last in the note, and meant to be said. Placed first, as something that "belongs here", it was used in 2 replies of 16;
+    here, in 13. In her own words, or a note such as "Is seeing Meghana" is read out to them after the break-up."""
+    return f"What you remember about this, to say to them in your own words: {'; '.join(memories)}." if memories else ""
 
 
 def _beside(message: str, name: str, note: str) -> str:
@@ -95,7 +100,9 @@ def with_other_people(exchanges: Iterable[tuple[str, str]]) -> list[dict]:
 
 
 def voice_examples() -> list[dict]:
-    return with_other_people((_beside(said, "", note), answer) for said, note, answer in _VOICE_BY_EXAMPLE)
+    return with_other_people(
+        (_beside(said, "", f"{note} {_to_say([memory] if memory else [])}".strip()), answer)
+        for said, note, memory, answer in _VOICE_BY_EXAMPLE)
 
 
 _NOTHING_KNOWN = ("You don't know much about them yet. If they ask what you remember and it isn't "
@@ -155,8 +162,8 @@ def beside(message: str, brief: ReplyBrief) -> str:
     if brief.unknown:
         return _beside(message, brief.name, _nothing_on(brief.unknown))
     since = [f"You last spoke {brief.last_spoke}; this is a new conversation."] if brief.last_spoke else []
-    back = [f"You remember, and it belongs here: {'; '.join(brief.memories)}."] if brief.memories else []
     past = [f"They are asking about the past. This is what you have: {'; '.join(brief.looking_back)}. Answer from it, and say so "
             "if it isn't there."] if brief.looking_back else []
     moment = [line.strip() for line in brief.moment if line.strip()]
-    return _beside(message, brief.name, " ".join([*since, *back, *past, *moment, _length_rule(brief)]))
+    note = [*since, *moment, _length_rule(brief), *past, _to_say(brief.memories)]
+    return _beside(message, brief.name, " ".join(filter(None, note)))

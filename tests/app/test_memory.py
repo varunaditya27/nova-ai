@@ -66,7 +66,7 @@ def test_what_comes_back_is_put_beside_the_message(say, model):
     assert turn.recalled_memories == [], "it is still in the conversation"
     say("I keep thinking of nani's ashes in Rishikesh", days=40, session="s2")
     system, _, beside = model.asked("reply")[-1]
-    assert "You remember, and it belongs here" in beside and "scattered nani's ashes" in beside
+    assert "What you remember about this, to say to them in your own words" in beside and "scattered nani's ashes" in beside
     assert "scattered nani's ashes" not in system
 
 

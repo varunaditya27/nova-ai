@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import timedelta
 
 from api.clock import as_utc
@@ -95,6 +96,11 @@ def _felt(mood) -> str:
     return f" (a {'good' if mood.valence > 0 else 'hard'} moment, they were {word})" if word else ""
 
 
+def _no_longer_now(summary: str) -> str:
+    """"Is seeing Meghana" was so when it was written down."""
+    return re.sub(r"^(Is|Has|Was) (?=\w)", "", summary)
+
+
 def _last_spoke(app, ctx) -> str:
     last = as_utc(app.messages.last_from("user"))
     return "" if last is None or ctx.now - last < _STILL_TALKING else app.clock.ago(last, ctx.now)
@@ -135,7 +141,8 @@ def build_brief(app, ctx) -> ReplyBrief:
         ],
         ongoing=[s.description for s in current_situations(uwm, ctx.now)[:_ONGOING]],
         memories=[
-            f"{s.fuzzy_temporal_label}: {s.memory.summary}{_felt(s.memory.emotion_vector)}" for s in ctx.recalled_memories
+            f"{s.fuzzy_temporal_label}, they told you: {_no_longer_now(s.memory.summary)}{_felt(s.memory.emotion_vector)}"
+            for s in ctx.recalled_memories
         ],
         bad_news=ctx.emotion_intent.primary_emotion.valence <= _HARD,
         remembering=asks_to_remember(ctx.message),

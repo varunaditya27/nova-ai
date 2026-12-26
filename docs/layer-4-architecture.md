@@ -11,9 +11,10 @@ One model call writes it, from two pieces of text (`reply_brief.py`):
 - **The system prompt**: who Nova is and how she writes, then what is always true: her own beliefs, the time and when
   they last spoke, how well they know each other, and what she knows about them. Every section is left out when it is
   empty. If she knows nothing yet, it says that.
-- **A note beside the message**: what they said before that this brings back, then what the message calls for, four
-  lines at most, in order of importance. The end of a long system prompt is where a 7B model stops listening; a note
-  next to the message is followed. Memories used to sit in the system prompt, and she read them and never let it show.
+- **A note beside the message**: what the message calls for, four lines at most, in order of importance, and last what
+  they said before that this brings back, as something to say. The end of a long system prompt is where a 7B model
+  stops listening; a note next to the message is followed. Memories used to sit in the system prompt, and she read
+  them and never let it show. At the start of the note she used them in 2 replies of 16, at the end of it in 13.
 
 Twelve short exchanges with other people come first as earlier turns, each with a note like the real ones. They show
 the manner, and what to do with a memory: "43! From a 19 in March." The same lines quoted as instructions left her
