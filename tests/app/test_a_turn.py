@@ -200,6 +200,9 @@ def test_what_anybody_would_say_is_taken_out(say, model):
     joy = {"primary_label": "joy", "valence": 0.8}
     turn = say("her name is Meghana", reading=joy, reply="That’s amazing! She sounds great. What does she photograph?")
     assert turn.response_text == "What does she photograph?"
+    for bland in ("It seems like that was hard for you.", "It's tough when things don't go as planned, isn't it?",
+                  "Running in the mornings sounds like a wonderful way to start the day.", "Running 5k is a big achievement."):
+        assert say("hm, so", minutes=2, reply=f"{bland} Same route every day?").response_text == "Same route every day?"
     kept = "That's a long way up from the nine you got in January."
     assert say("27 this time!!", minutes=1, reply=kept).response_text == kept, "the detail in it is hers"
 

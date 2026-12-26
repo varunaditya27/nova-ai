@@ -91,7 +91,7 @@ def test_a_kept_memory_never_fades(say, client):
 
 
 def test_what_nova_knows_can_be_put_right(say, client, model):
-    say("I live in Pune", notes={"name": "Asha", "facts": ["Lives in Pune"], "helps": ["Being teased out of it"]})
+    say("I'm Asha, I live in Pune", notes={"name": "Asha", "facts": ["Lives in Pune"], "helps": ["Being teased out of it"]})
     known = client.get("/knowledge").json()
     assert known["name"] == "Asha" and known["helps"] == ["Being teased out of it"]
     fact = known["facts"][0]["memory_id"]

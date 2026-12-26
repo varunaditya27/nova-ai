@@ -37,10 +37,11 @@ kind has gone over**: what they do not answer comes up less.
 
 ## The words (`message.py`)
 
-Nova's own prompt writes it, the same one a reply uses, told why she is writing. The tone follows what they felt about
-it: a dreaded interview is not asked about cheerfully. It must be short, ask one thing at most, not assume how
-something went, and pass the guardrails. It gets a second try with the reason the first one failed. After that nothing
-is sent: there is no stock text.
+Nova's own prompt writes it, the same one a reply uses, told why she is writing, with a message of each kind to other
+people as earlier turns. Without those she wrote "we marked another chapter" on the day a grandfather had died. The
+tone follows what they felt about it: a dreaded interview is not asked about cheerfully. It must be short, ask one
+thing at most, not assume how something went, and pass the guardrails. It gets a second try with the reason the first
+one failed. After that nothing is sent: there is no stock text.
 
 It arrives **as a message in the conversation**. She remembers having said it, an answer to it is an answer, and
 `/proactive/stream` tells an open app.

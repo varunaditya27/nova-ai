@@ -4,6 +4,7 @@ checked, rewritten once if it fails, and otherwise not sent: there is no stock t
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import datetime
 from typing import Optional
 
 from backend.layer6_proactivity.choosing import LOW
@@ -25,6 +26,22 @@ _WHY = {
     _Kind.BEHAVIORAL_PATTERN_SURFACING.value: "Something you have noticed over the last weeks: {basis} Offer it lightly, as "
     "something you might be wrong about.",
 }
+# Texts to other people, shown as earlier turns, one of each kind.
+_LIKE_THIS = (
+    (_Kind.THREAD_FOLLOW_UP, "The viva with the external examiner", "anxiety", "So, the viva. How bad was the external?"),
+    (_Kind.EMOTIONAL_CHECK_IN, "Their best friend moved to Canada and the flat felt empty", "",
+     "Thought of you and that too-quiet flat today. You don't have to say anything back."),
+    (_Kind.SILENCE_BREAK, "They were restoring their dad's old radio and had ordered a part for it", "",
+     "Did the part for your dad's radio ever turn up?"),
+    (_Kind.GOAL_CHECK_IN, "Run a half marathon. Coming up: a 15k on Sunday", "",
+     "15k on Sunday. Are the legs ready, or are we pretending?"),
+    (_Kind.UPCOMING_DATE_REMINDER, "A year ago: Their aunt Leela died", "",
+     "A year today since your aunt Leela. I'm thinking of you both."),
+    (_Kind.RETROSPECTIVE_REFLECTION, "In March they were afraid to drive on the highway. In May they drove to Goa", "",
+     "In March you wouldn't go near the highway. In May you drove to Goa. I just read those two next to each other."),
+    (_Kind.BEHAVIORAL_PATTERN_SURFACING, "Sundays tend to be harder for them than other days", "",
+     "I might be wrong, but Sundays seem to sit heavier with you. Is it the day itself, or what comes after it?"),
+)
 _AWAY = 21  # days; past this, write as someone picking a thread up again
 _WORRIED = {"anxiety", "overwhelm", "sadness", "shame", "despair", "frustration"}
 _GLAD = {"joy", "pride", "contentment", "relief", "curiosity"}
@@ -60,6 +77,12 @@ def instruction(item: ProactiveItem, timing: Timing, problem: str = "") -> str:
         f'sentences, under {_LONGEST} characters. At most one question. No greeting formula, no "just checking in", '
         f"nothing that asks for a reply.{retry} Write only the message."
     )
+
+
+def examples(now: datetime) -> list[tuple[str, str]]:
+    """(instruction, message): what writing first looks like when it is done well."""
+    return [(instruction(ProactiveItem(item_type=kind.value, content_basis=basis, felt=felt), Timing(now=now)), said)
+            for kind, basis, felt, said in _LIKE_THIS]
 
 
 def problem_with(text: str, item: ProactiveItem) -> str:

@@ -111,7 +111,7 @@ def build_brief(app, ctx) -> ReplyBrief:
     relationship = ctx.relationship = app.relationship.load()
     said = [r["content"] for r in app.messages.history(limit=_LATELY) if r["role"] == "user"]
     facts = facts_for(app.memories.active_semantic(ctx.user_id), app.embedder.embed(ctx.message))
-    known = [in_words(f, lambda then: app.clock.ago(then, ctx.now)) for f in facts]
+    known = [in_words(f, lambda then: app.clock.ago(then, ctx.now), ctx.now) for f in facts]
     if uwm and uwm.psychological_model.preferred_support_style:
         known.append(f"What helps them: {uwm.psychological_model.preferred_support_style}")
     if uwm:

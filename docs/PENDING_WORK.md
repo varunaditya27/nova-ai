@@ -9,8 +9,8 @@ same change.
   keychain. The second breaks searching inside words, so it needs a decision first.
 - **Crisis wording in Hindi and Kannada.** The word patterns are English. Layer 3's model reads other languages, which is one reader
   where English has two. Needs phrases checked by people who speak them.
-- **Notifications outside the app.** When Nova writes first and the app is closed, it waits there. A browser notification while a tab is open
-  in the background is the smallest useful step.
+- **Notifications outside the app.** When Nova writes first and the app is closed, it waits there. With a tab open in the
+  background the browser already shows a notification; with none open it would take a push service, which means sending something off this computer.
 
 ## Only if there is a reason
 

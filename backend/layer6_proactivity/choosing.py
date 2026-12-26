@@ -22,7 +22,6 @@ _EARLY_DAYS = {_Kind.THREAD_FOLLOW_UP.value, _Kind.UPCOMING_DATE_REMINDER.value}
 _ASLEEP = {"late_night", "early_morning"}
 _RARELY_AROUND = 0.05
 _TALKING_MINUTES = 5
-_MIN_BASIS = 20                # characters; less is too vague to write from
 _MAX_ATTEMPTS = 5
 _FIRST_GAP_HOURS, _LONGEST_GAP_HOURS = 48.0, 21 * 24.0
 
@@ -89,6 +88,6 @@ def why_not_this(item: ProactiveItem, timing: Timing) -> str:
         return "not_in_a_bad_stretch"
     if timing.stage == "acquaintance" and item.item_type not in _EARLY_DAYS:
         return "too_early_for_this"
-    if len(item.content_basis) < _MIN_BASIS or item.send_attempt_count >= _MAX_ATTEMPTS:
+    if not item.content_basis.strip() or item.send_attempt_count >= _MAX_ATTEMPTS:
         return "nothing_good_to_say"
     return ""

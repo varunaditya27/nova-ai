@@ -50,14 +50,14 @@ def a_week(say, friends):
 
 
 def test_the_week_is_written_once_from_what_happened(a_week, nova, model, client, monkeypatch):
-    model.journal = {"summary": "They got the internship, and told their parents.", "standout": "Amma cried."}
+    model.journal = {"summary": "You got the internship, and told your parents.", "standout": "Amma cried."}
     at(monkeypatch, weekly_summary_job, NOON + timedelta(days=8))
     assert weekly_summary_job.run(nova)["written"]
     evidence = model.asked("journal")[-1][2]
     assert "They got the internship at Razorpay" in evidence and "2026-12" not in evidence
     assert not weekly_summary_job.run(nova)["written"]
     [week] = client.get("/longitudinal/summaries").json()
-    assert week["week_narrative"] == "They got the internship, and told their parents."
+    assert week["week_narrative"] == "You got the internship, and told your parents."
 
 
 def test_a_week_says_what_was_new_what_moved_and_how_it_compared(say, friends, nova, model, client, monkeypatch):
@@ -68,16 +68,16 @@ def test_a_week_says_what_was_new_what_moved_and_how_it_compared(say, friends, n
         say("work is grinding me down", days=n, session=f"a{n}", reading=low, notes={
             "moment": {"summary": f"Work ground them down {n}", "topics": ["work"], "importance": 3}})
     at(monkeypatch, weekly_summary_job, NOON + timedelta(days=8))
-    model.journal = {"summary": "A grinding week."}
+    model.journal = {"summary": "You had a grinding week."}
     weekly_summary_job.run(nova)
     for n in range(7, 10):
         say("finished the run 5k plan today", days=n, session=f"b{n}", reading=high, notes={
             "moment": {"summary": f"They went to pottery {n}", "topics": ["pottery"], "importance": 3}})
     at(monkeypatch, weekly_summary_job, NOON + timedelta(days=15))
-    model.journal = {"summary": "Clay.", "standout": "You laughed about the wonky bowl."}
+    model.journal = {"summary": "You made a bowl.", "standout": "You laughed about the wonky bowl."}
     weekly_summary_job.run(nova)
     evidence = model.asked("journal")[-1][2]
-    for line in ("New this week: pottery", "They sounded lighter than the week before", "A grinding week.", "Run 5k"):
+    for line in ('They had never talked about "pottery" before', "They sounded lighter than the week before", "You had a grinding week.", "Run 5k"):
         assert line in evidence, line
     week = client.get("/longitudinal/summaries").json()[0]
     assert week["compared"] == "lighter" and week["new_topics"] == ["pottery"] and "wonky bowl" in week["standout"]
@@ -85,7 +85,7 @@ def test_a_week_says_what_was_new_what_moved_and_how_it_compared(say, friends, n
 
 
 def test_the_chapter_is_written_and_can_be_read(a_week, nova, model, client, monkeypatch):
-    model.journal = {"title": "The internship", "summary": "It began with Razorpay.", "growth": ["Told their parents first"]}
+    model.journal = {"title": "The internship", "summary": "It began when you got Razorpay.", "growth": ["Told their parents first"]}
     monkeypatch.setattr(nova.clock, "today", lambda moment=None: (NOON + timedelta(days=10)).date() if moment is None
                         else type(nova.clock).today(nova.clock, moment))
     narrative_arc_job.run(nova)
@@ -95,7 +95,7 @@ def test_the_chapter_is_written_and_can_be_read(a_week, nova, model, client, mon
 
 
 def test_an_anniversary_becomes_a_look_back(a_week, nova, model, client, monkeypatch):
-    model.journal = {"headline": "A year since Razorpay", "narrative": "A year ago they got the internship.", "questions": []}
+    model.journal = {"headline": "A year since Razorpay", "narrative": "A year ago you got the internship.", "questions": []}
     at(monkeypatch, life_calendar_job, NOON + timedelta(days=1))
     life_calendar_job.run(nova)
     at(monkeypatch, life_calendar_job, NOON + timedelta(days=366))
@@ -110,7 +110,7 @@ def test_a_look_back_knows_both_ends(a_week, say, nova, model, monkeypatch):
     life_calendar_job.run(nova)
     say("we shipped the thing at last", days=364, session="y", notes={
         "moment": {"summary": "They shipped their first big project", "topics": ["work"], "importance": 4}})
-    model.journal = {"headline": "A year", "narrative": "Then and now."}
+    model.journal = {"headline": "A year", "narrative": "You, then and now."}
     at(monkeypatch, life_calendar_job, NOON + timedelta(days=366))
     life_calendar_job.run(nova)
     evidence = next(p for _, _, p in model.asked("journal") if "Look back" in p)
@@ -158,3 +158,12 @@ def test_the_page_shows_when_each_last_ran(client):
     ran = {j["job"]: j["last_run"] for j in client.get("/admin/jobs").json()}
     assert ran["integrity_check"] and ran["narrative_arc"] is None
     assert client.post("/admin/jobs/nope").status_code == 404
+
+
+def test_an_entry_in_their_voice_is_not_hers(friends, a_week, nova, model, monkeypatch):
+    model.journal = {"summary": "I got the internship, and my parents cried."}
+    at(monkeypatch, weekly_summary_job, NOON + timedelta(days=8))
+    weekly_summary_job.run(nova)
+    assert nova.longitudinal.latest(period="weekly").week_narrative.startswith("We talked on 2 days")
+    system, history, _ = model.asked("journal")[-1]
+    assert "uncle Ravi died" in history[-1]["content"], "she has seen how an entry reads"

@@ -25,6 +25,10 @@ changed one, and it can say that something has ended. A bare "ok" or "haha" is n
 
 Every note names the message it came from. That is what makes forgetting possible (Layer 12).
 
+**Who they are is what they said they are.** A name counts when they introduce themselves with it or were asked for
+it; "thinking of calling it Chirag" names an app. A sentence with two facts in it is kept as two, so that one can
+change. A fact not mentioned for half a year says when they told her: "in second year" was true then.
+
 Notes are worded to be read in a year (`api/writers/wording.py`): "on friday" becomes a date, the Friday before when
 it is something that happened and the one ahead when it is not. One event told in two messages of a sitting is one
 moment. There is one place someone lives and one place they work, however it is worded.

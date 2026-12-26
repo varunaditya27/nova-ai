@@ -49,7 +49,7 @@ def write_week(
             [
                 *dated(these),
                 *goals_moved,
-                *(f"New this week: {t}" for t in new),
+                *(f'They had never talked about "{t}" before.' for t in new),
                 f"They sounded {compared} than the week before." if compared and these else "",
                 f"What you wrote the week before: {before.week_narrative}"
                 if before and before.week_narrative and these

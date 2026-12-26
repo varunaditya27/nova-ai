@@ -14,8 +14,8 @@ from api.steps.replying import build_brief
 from api.transcript import recent_history
 from backend.layer3_reasoning.background_state import WINDOW_DAYS, compute_background_state
 from backend.layer3_reasoning.schemas import EmotionIntentPacket
-from backend.layer4_persona import build_system_prompt, polish
-from backend.layer6_proactivity import expire, priority, unanswered_backoff, why_not_now, why_not_this, write_first
+from backend.layer4_persona import build_system_prompt, polish, with_other_people
+from backend.layer6_proactivity import examples, expire, priority, unanswered_backoff, why_not_now, why_not_this, write_first
 from backend.layer6_proactivity.schemas import ItemStatus, ProactiveItem, Timing
 from backend.layer11_safety import last_look
 from backend.pipeline import TurnContext
@@ -48,12 +48,12 @@ def _timing(app, now: datetime, mood: str) -> Timing:
 
 
 def _write_as_nova(app, now: datetime, mood):
-    """The same Nova who answers: her prompt, their facts, the recent conversation."""
+    """The same Nova who answers: her prompt, their facts, the recent conversation, and how she writes first."""
     ctx = TurnContext(user_id=app.default_user_id, message="", now=now,
                       emotion_intent=EmotionIntentPacket(background_state=mood))
     brief = build_brief(app, ctx)
     brief.moment = []
-    system, history = build_system_prompt(brief), recent_history(app, ctx)
+    system, history = build_system_prompt(brief), [*with_other_people(examples(now)), *recent_history(app, ctx)]
     return lambda instruction: polish(
         app.llm_clients["system2"].complete(instruction, system=system, history=history, max_tokens=120))
 

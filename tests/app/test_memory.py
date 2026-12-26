@@ -113,6 +113,29 @@ def test_notes_are_about_them_and_not_about_the_user(say, nova):
                                                   "Kabir's grandfather raised Kabir", "Spent a day on a corrupted the user table"}
 
 
+def test_what_they_name_their_app_is_not_their_name(say, nova):
+    say("hey, I'm Kabir", notes={"name": "Kabir"})
+    say("thinking of calling it Chirag", minutes=1, notes={"name": "Chirag"})
+    assert nova.their_name() == "Kabir"
+    say("everyone calls me Kabi btw, call me Kabi", minutes=2, notes={"name": "Kabi"})
+    assert nova.their_name() == "Kabi"
+
+
+def test_a_bare_name_counts_when_she_asked_for_it(say, nova):
+    say("hey", reply="Hey. What should I call you?")
+    say("Kabir", minutes=1, notes={"name": "Kabir"})
+    assert nova.their_name() == "Kabir"
+
+
+def test_two_facts_in_a_sentence_can_change_one_at_a_time(say, nova, model):
+    say("second year, information science, living in the hostel", notes={
+        "facts": ["Is in second year of information science, lives in the hostel", "Is new to Nova"]})
+    say("got a flat in Kuvempunagar", days=240, session="s2", notes={"facts": ["Lives in Kuvempunagar"]})
+    assert facts(nova) == ["Is in second year of information science", "Lives in Kuvempunagar"]
+    say("hey", days=241, session="s3")
+    assert "Is in second year of information science (told you" in model.last_brief
+
+
 def test_one_thing_told_in_two_messages_is_one_moment(say, nova):
     say("Meghana and I broke up", notes={"moment": {"summary": "Broke up with girlfriend Meghana", "importance": 5}})
     say("she texted, we finally broke up", minutes=2, notes={"moment": {"summary": "Broke up with girlfriend Meghana finally"}})

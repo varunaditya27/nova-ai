@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 
 from .embedding import cosine_similarity
@@ -19,6 +19,7 @@ from .schemas import EarlierFact, SemanticMemory
 SAME_SUBJECT = 0.85
 _SAID_ONCE = 0.7
 _CHANGES_KEPT = 5
+_A_WHILE = timedelta(days=180)
 _RELATED = 0.6               # close enough to be worth asking whether both can be true
 # A person has one of each of these at a time, so a new one replaces the old one.
 _ONE_AT_A_TIME = re.compile(r"(?:is )?(?:(liv)(?:es|ing) (in|with)|(work)(?:s|ing) (at|as)|(stud)(?:ies|ying) (at)"
@@ -71,10 +72,11 @@ def end(fact: SemanticMemory, now: datetime) -> None:
     fact.is_deprecated, fact.ended_at = True, now
 
 
-def in_words(fact: SemanticMemory, ago: Callable[[datetime], str]) -> str:
-    """The fact as the reply brief says it, with what it was before."""
+def in_words(fact: SemanticMemory, ago: Callable[[datetime], str], now: datetime) -> str:
+    """The fact as the reply brief says it, with what it was before. "In second year" was true when they said it."""
     if not fact.earlier:
-        return fact.statement
+        told = fact.last_confirmed_at or fact.created_at
+        return f"{fact.statement} (told you {ago(told)})" if told and now - told > _A_WHILE else fact.statement
     last = fact.earlier[-1]
     return f"{fact.statement} (so since {ago(last.until)}; before that: {last.statement})"
 

@@ -44,7 +44,7 @@ def test_what_stops_this_one():
     assert why_not_this(item("goal_check_in"), low) == "not_in_a_bad_stretch" and why_not_this(item(), low) == ""
     assert why_not_this(item("goal_check_in"), new) == "too_early_for_this" and why_not_this(item(), new) == ""
     early, vague = item(), item()
-    early.earliest_send_time, vague.content_basis = NOW + timedelta(days=1), "stuff"
+    early.earliest_send_time, vague.content_basis = NOW + timedelta(days=1), " "
     assert why_not_this(early, Timing(NOW)) == "before_earliest_send_time" and why_not_this(vague, Timing(NOW)) == "nothing_good_to_say"
 
 

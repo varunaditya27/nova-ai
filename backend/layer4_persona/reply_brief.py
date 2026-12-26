@@ -7,6 +7,7 @@ it is already words.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 
@@ -85,12 +86,16 @@ def _beside(message: str, name: str, note: str) -> str:
     return f"{message}\n\n(Note to Nova, not from {name or 'them'}, never mention it: {note})"
 
 
-def voice_examples() -> list[dict]:
+def with_other_people(exchanges: Iterable[tuple[str, str]]) -> list[dict]:
     """How Nova writes, as earlier turns. A 7B model copies the manner of a conversation it seems to be in; the same lines
     quoted in the instructions left it saying "that sounds hard, how are you feeling about it?"."""
-    shown = [turn for said, note, answer in _VOICE_BY_EXAMPLE
-             for turn in ({"role": "user", "content": _beside(_ELSE + said, "", note)}, {"role": "assistant", "content": answer})]
+    shown = [turn for said, answer in exchanges
+             for turn in ({"role": "user", "content": _ELSE + said}, {"role": "assistant", "content": answer})]
     return [*shown, {"role": "user", "content": _NOW_THEM}, {"role": "assistant", "content": "Understood."}]
+
+
+def voice_examples() -> list[dict]:
+    return with_other_people((_beside(said, "", note), answer) for said, note, answer in _VOICE_BY_EXAMPLE)
 
 
 _NOTHING_KNOWN = ("You don't know much about them yet. If they ask what you remember and it isn't "

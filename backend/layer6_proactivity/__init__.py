@@ -12,8 +12,8 @@ from backend.layer6_proactivity.intake import (
     on_quiet_after_a_hard_talk,
     on_thread_due,
 )
-from backend.layer6_proactivity.message import write_first
+from backend.layer6_proactivity.message import examples, write_first
 
-__all__ = ["expire", "on_a_day_come_round", "on_goal_date", "on_long_silence", "on_look_back", "on_pattern",
+__all__ = ["examples", "expire", "on_a_day_come_round", "on_goal_date", "on_long_silence", "on_look_back", "on_pattern",
            "on_quiet_after_a_hard_talk", "on_thread_due", "priority", "unanswered_backoff", "why_not_now", "why_not_this",
            "write_first"]

@@ -61,8 +61,8 @@ def goals_moved(app, start: date, end: date) -> list[str]:
 
 def narrator(app):
     """Layer 10's writing voice: warm enough to read, constrained to JSON so it can be stored."""
-    return lambda system, prompt: app.llm_clients["system2"].complete(
-        prompt, system=system, temperature=0.4, max_tokens=450, json_mode=True
+    return lambda system, history, prompt: app.llm_clients["system2"].complete(
+        prompt, system=system, history=history, temperature=0.4, max_tokens=450, json_mode=True
     )
 
 

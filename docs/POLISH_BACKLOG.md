@@ -85,6 +85,9 @@ real turn. If not, it went.
 - A message the model could not read behind the reply, because it stopped or the app was closed, was never read again. Whatever it said was lost.
 - "Living in the hostel" and "Lives in Kuvempunagar" were both true at once.
 - Nova's own questions ended up in the log as things they had left open.
+- "Thinking of calling it Chirag" renamed the person: every note after it said Chirag.
+- An exam was never asked about afterwards: "The OS exam" was too short to count as something to say.
+- The weekly entry and the chapter were written in the voice of the person they were about ("I scored 27 out of 30").
 - The page of errands showed the oldest first, and listed looking at a list as something done.
 
 **Removed**, because nothing used it and nothing sensible would

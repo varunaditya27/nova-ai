@@ -32,10 +32,16 @@ def test_she_asks_how_it_went_and_it_is_in_the_conversation(known, nova, model, 
     assert outreach.check(nova, at(days=6))["sent"] == 0, "asked once, answered, done"
 
 
+def test_an_exam_is_enough_to_ask_about(friends, nova, say):
+    say("OS exam tomorrow, dying", notes={"follow_up": {"about": "The OS exam", "date": "2026-12-22"}})
+    assert outreach.check(nova, at(days=2))["sent"] == 1
+
+
 def test_she_writes_as_herself(known, nova, model):
     outreach.check(nova, at(days=3))
     system, _, prompt = model.asked("reply")[-1]
     assert system.startswith("You are Nova, ") and "Their interview at Razorpay" in prompt
+    assert model.shown_examples, "a 7B model writes first the way it has seen it done"
 
 
 @pytest.mark.parametrize("when", [dict(days=2, hours=13), dict(days=2, hours=17)])      # 1 am, 5 am in India

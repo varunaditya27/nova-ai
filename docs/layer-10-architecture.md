@@ -36,8 +36,9 @@ and offered once in conversation.
 ## Only from evidence (`narration.py`)
 
 Every entry is written from a list of dated lines, and stores which moments it was written from. With nothing to go on
-there is a plain, true line and no model call. **Forgetting a moment unwrites every entry made from it**, and the jobs
-write them again from what is left.
+there is a plain, true line and no model call. Three entries for other people come first as earlier turns, and an
+entry that comes out as "I scored 27" or "they moved" instead of "you" is tried once more, then replaced by the plain
+line. **Forgetting a moment unwrites every entry made from it**, and the jobs write them again from what is left.
 
 ## Decisions
 

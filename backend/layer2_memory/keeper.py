@@ -52,6 +52,18 @@ def introduces_themself(message: str) -> bool:
     return bool(_NAME.search(message.replace("’", "'")))
 
 
+def _own_name(name: str, message: str, before: str) -> str:
+    """The name, if they said it is theirs. "Thinking of calling it Chirag" is not that, and once believed it named them
+    in every note."""
+    first = re.escape(name.split()[0]) if name.split() else ""
+    said = rf"\b(i'?m|i am|this is|call me|(my )?name('?s| is)?|naam( hai)?) (just |actually )?{first}\b|\b{first} here\b"
+    asked = re.search(r"\b(call you|your name)\b[^\n]*\Z", before.rsplit("\nThem:", 1)[0], re.IGNORECASE)
+    if first and (re.search(said, message.replace("\u2019", "'"), re.IGNORECASE)
+                  or asked and re.search(rf"\b{first}\b", message, re.IGNORECASE)):
+        return name
+    return ""
+
+
 def worth_reading(message: str) -> bool:
     return bool(message.strip()) and not _NOTHING.match(message)
 
@@ -99,6 +111,9 @@ def _unit(value, scale: float, default: float) -> float:
 
 _SMALL = 2                   # of 5: worth finding again, not worth bringing up
 _A_REQUEST = re.compile(r"(the user )?(asked|asks|wants? to know|requested|requests|wondered|is asking|said (hi|hello|thanks))\b", re.IGNORECASE)
+_ABOUT_NOVA = re.compile(r"\b(new to|using|trying|talking to) (nova|the app)\b", re.IGNORECASE)
+# "Studies in Mysuru, lives in the hostel": as one sentence, moving out of the hostel would change neither or both.
+_TWO_FACTS = re.compile(r"(?:,(?: and)?| and|;) (?=(?:lives?|living|works?|working|stud(?:ies|ying)|is allergic)\b)", re.IGNORECASE)
 _HYPOTHETICAL = re.compile(r"\bif (i|we)('?d| ever| win| won| were| had| become| became)\b", re.IGNORECASE)
 
 
@@ -134,6 +149,7 @@ def parse_notes(data: dict, known: dict[str, str], message: str, before: str = "
                for c in _dicts(data.get("changed"), "id") if really_changed(c)]
     said_again = [i for i, text in known.items() if i.startswith("F") and i not in dict(changed) and _stems(message) & _stems(text)
                   and any(_stems(f) and _stems(f) <= _stems(text) for f in _texts(data.get("facts")))]
+    facts = [part for f in _texts(data.get("facts")) if not _ABOUT_NOVA.search(f) for part in _TWO_FACTS.split(f)]
     follow = _dicts(data.get("follow_up"), "about", 1)
     follow_date = _iso_date(follow[0].get("date")) if follow else None
     moment = _dicts(data.get("moment"), "summary", 1)
@@ -142,9 +158,9 @@ def parse_notes(data: dict, known: dict[str, str], message: str, before: str = "
     if not moment and unfiled(news):
         moment = [{"summary": news, "importance": _SMALL}]
     return KeeperNotes(
-        facts=[f for f in _texts(data.get("facts")) if is_new(f) and not _HYPOTHETICAL.search(message)],
+        facts=[f for f in facts if is_new(f) and not _HYPOTHETICAL.search(message)],
         changed=changed, confirmed=said_again,
-        name=str(data.get("name") or "").strip()[:60],
+        name=_own_name(str(data.get("name") or "").strip()[:60], message, before),
         people=[{"name": str(p["name"]).strip()[:60], "note": str(p.get("note") or "").strip()[:200],
                  "relationship": rel if (rel := str(p.get("relationship") or "").lower()) in RELATIONSHIPS
                  else ""} for p in _dicts(data.get("people"), "name") if mentioned(p["name"])],

@@ -29,7 +29,11 @@ _STOCK = re.compile(
     r"|(that|it|this|you) must \w+|good for you\b"
     r"|([\w'\u2019]+ ){1,6}(must|can) (have )?(be|been|feel|felt) ((so|really|pretty|very) )?"
     r"(tough|hard|heavy|rough|difficult|painful)\b"
-    r"|([\w'\u2019]+ ){1,3}sounds like .*\b(great|wonderful|perfect|lovely|amazing|special|beautiful|hopeful)\b"
+    r"|(so,? )?(it|that) (just )?(seems|sounds) (like|as)"
+    r"|it'?s (so |really |always )?(tough|hard|frustrating|never easy) when\b"
+    r"|([\w'\u2019]+ ){1,8}(is|was|are) ((so|really|pretty|always) )?(tough|hard|rough|never easy)\W*$"
+    r"|([\w'\u2019]+ ){1,8}(sounds like|is|was) (a|an|such a) ((really|pretty|very) )?(great|wonderful|perfect|lovely"
+    r"|amazing|beautiful|(big|huge|great|real|major) (achievement|accomplishment|milestone|step|win))\b"
     r"|(and |so )?how (are|do|did|does) (you|it|that|this) (feel(ing)?|hold(ing)? up|mak(e|ing) you feel)\b"
     r"|you'?re doing (great|amazing|so well)|keep (it up|going)\W*$|i'?m (so )?glad to see your)", re.IGNORECASE)
 # What anybody would say to the news. Dropped when the sentence has nothing else in it: "that's amazing!" goes, "that's a
@@ -49,11 +53,10 @@ _ANYBODY = re.compile(
     re.IGNORECASE)
 _NOTHING_ELSE = 7            # words after it
 _THIN = 5                    # fewer words than this, once the stock is out, is not a reply
-_ECHO = re.compile(
-    r"(,\s*(huh|eh|right|no|yeah|\w+n't \w+|(is|was|did|does|do|has) \w+)\s*\?+"
-    r"|^\W*(?!(are|is|was|were|did|do|does|have|has|can|will|would|how|what|why|who|when|where|which)\b)(\S+\s+){0,2}\S+\?+)\s*$",
-    re.IGNORECASE)
+_ASKS = re.compile(r"\W*((so|and|but|hey|oh|wait|well)\b\W*)*(who|what|when|where|which|why|how|are|is|was|were|did|do|does"
+                   r"|have|has|had|can|could|will|would|should|any)\b", re.IGNORECASE)
 _DETAIL = " (Skip the praise and the sympathy: go straight to the detail.)"
+_REMEMBER = " (Bring in what you remember.)"
 
 # Cheering at bad news. The reading is right and the note says so, and a 7B model still does it about one time in three. When
 # they are hurting, these sentences go like the stock ones do.
@@ -74,16 +77,11 @@ def _stock(sentence: str) -> bool:
 
 
 def _questions(pieces: list[str], limit: int) -> list[str]:
-    """Keep the first question, or none. A small model asks two or three at once, which reads as an intake form. "A letter?"
-    and "The final round, huh?" are not questions, only her saying it back."""
-    kept, asked = [], 0
-    for piece in pieces:
-        if piece.rstrip().endswith("?") and not _ECHO.search(piece.replace("\u2019", "'")):
-            asked += 1
-            if asked > limit:
-                continue
-        kept.append(piece)
-    return kept
+    """Keep the first question, or none. A small model asks two or three at once, which reads as an intake form. Next to a
+    real one, "A letter?" and "The final round, huh?" are only her saying it back."""
+    questions = [n for n, p in enumerate(pieces) if p.rstrip().endswith("?")]
+    real = [n for n in questions if _ASKS.match(pieces[n])] or questions
+    return [p for n, p in enumerate(pieces) if n not in real[limit:]]
 
 
 def _own_words(text: str, *, bad_news: bool = False, questions: int = 1) -> tuple[str, str]:
@@ -92,7 +90,8 @@ def _own_words(text: str, *, bad_news: bool = False, questions: int = 1) -> tupl
     if "```" in text:
         return text, text
     kept = [p for p in _SENTENCE.findall(text) if p.isspace() or not (_stock(p) or bad_news and _CHEERS.search(p))]
-    return text, "".join(_questions(kept, questions)).strip()
+    own = "".join(_questions(kept, questions)).strip() or "".join(_questions(kept, 1)).strip()
+    return text, own
 
 
 def polish(text: str) -> str:
@@ -113,7 +112,8 @@ def write_reply(message: str, brief: ReplyBrief, history: list, chat_fn: ChatFn)
 
     text, own = attempt()
     if own != text and len(own.split()) < _THIN:
-        text, own = max((text, own), attempt(_NOT_GOOD_NEWS if brief.bad_news else _DETAIL), key=lambda t: len(t[1]))
+        aside = (_NOT_GOOD_NEWS if brief.bad_news else _DETAIL) + (_REMEMBER if brief.memories else "")
+        text, own = max((text, own), attempt(aside), key=lambda t: len(t[1]))
     reply = own or text
     if not reply or _PLACEHOLDER.search(reply):
         retry = system + "\n\nWrite the actual words. Never leave a blank or a bracketed placeholder."
