@@ -37,7 +37,7 @@ def test_a_memory_says_how_it_was_for_them(say, model):
     say("I got the internship at Razorpay!!", reading={"primary_label": "pride", "valence": 0.9, "arousal": 0.7}, notes={
         "moment": {"summary": "They got the internship at Razorpay", "topics": ["career"], "importance": 5}})
     say("thinking about the internship at Razorpay today", days=60, session="s2", reading={})
-    assert "They got the internship at Razorpay (they were proud)" in model.last_brief
+    assert "They got the internship at Razorpay (a good moment, they were proud)" in model.last_brief
 
 
 def test_a_stretch_of_time_includes_what_was_going_on(say, model):

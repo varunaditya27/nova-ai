@@ -111,6 +111,8 @@ def _unit(value, scale: float, default: float) -> float:
 
 _SMALL = 2                   # of 5: worth finding again, not worth bringing up
 _A_REQUEST = re.compile(r"(the user )?(asked|asks|wants? to know|requested|requests|wondered|is asking|said (hi|hello|thanks))\b", re.IGNORECASE)
+# "Is 7B enough for a chatbot?" asks about the world. It is not an interest in chatbots.
+_ABOUT_THEM = re.compile(r"\b(i|i'?m|i'?ve|i'?d|me|my|mine|we|our|us|mera|meri|main|mujhe)\b", re.IGNORECASE)
 _ABOUT_NOVA = re.compile(r"\b(new to|using|trying|talking to) (nova|the app)\b", re.IGNORECASE)
 # "Studies in Mysuru, lives in the hostel": as one sentence, moving out of the hostel would change neither or both.
 _TWO_FACTS = re.compile(r"(?:,(?: and)?| and|;) (?=(?:lives?|living|works?|working|stud(?:ies|ying)|is allergic)\b)", re.IGNORECASE)
@@ -149,7 +151,8 @@ def parse_notes(data: dict, known: dict[str, str], message: str, before: str = "
                for c in _dicts(data.get("changed"), "id") if really_changed(c)]
     said_again = [i for i, text in known.items() if i.startswith("F") and i not in dict(changed) and _stems(message) & _stems(text)
                   and any(_stems(f) and _stems(f) <= _stems(text) for f in _texts(data.get("facts")))]
-    facts = [part for f in _texts(data.get("facts")) if not _ABOUT_NOVA.search(f) for part in _TWO_FACTS.split(f)]
+    only_asking = message.rstrip().endswith("?") and not _ABOUT_THEM.search(message)
+    facts = [] if only_asking else [part for f in _texts(data.get("facts")) if not _ABOUT_NOVA.search(f) for part in _TWO_FACTS.split(f)]
     follow = _dicts(data.get("follow_up"), "about", 1)
     follow_date = _iso_date(follow[0].get("date")) if follow else None
     moment = _dicts(data.get("moment"), "summary", 1)

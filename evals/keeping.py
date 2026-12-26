@@ -34,7 +34,7 @@ def _notes(app) -> str:
     lines += [t.summary for t in app.threads.get_all()]
     if uwm:
         lines += [uwm.profile.preferred_name or "", *(s.description for s in uwm.life_context.active_situations),
-                  *uwm.psychological_model.preferred_support_style,
+                  uwm.psychological_model.preferred_support_style or "",
                   *(t.description for t in uwm.psychological_model.known_triggers)]
     if graph:
         lines += [f"{p.display_name} ({p.relationship_subtype or p.relationship_type}): "

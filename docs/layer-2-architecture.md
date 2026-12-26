@@ -95,8 +95,8 @@ corrects all of it.
 - **One Keeper instead of five extractors.** Separately, none could tell a new fact from an old one, and nothing ever
   ended.
 - **What changed is kept.** Someone who moved to Delhi has still lived in Pune.
-- **The feeling is part of the memory.** Recall says "(they were proud)"; how it was for them is half of what there is
-  to remember.
+- **The feeling is part of the memory.** Recall says "(a good moment, they were proud)"; how it was for them is half
+  of what there is to remember.
 
 `python -m evals recall`, `keeping` and `years` measure this layer against the real model
 ([`evals/README.md`](../evals/README.md)).

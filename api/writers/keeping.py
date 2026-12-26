@@ -106,6 +106,8 @@ def _more_of_the_same(app, ctx, moment: dict, vector: list[float]) -> bool:
 
 def _keep_moment(app, ctx, moment: dict) -> None:
     vector = app.embedder.embed(moment["summary"])
+    # What it did to them counts too: the model files "broke up with Meghana" as a small thing about one time in two.
+    moment["importance"] = max(moment["importance"], ctx.emotion_intent.primary_emotion.intensity)
     if _more_of_the_same(app, ctx, moment, vector):
         return
     emotion = ctx.emotion_intent.primary_emotion

@@ -75,7 +75,7 @@ Ollama.
 | 1 | `layer1_input/` | `steps/listening.py` | When and how a message was written, against this person's own rhythm |
 | 2 | `layer2_memory/` | `steps/remembering.py`, `writers/keeping.py` | One Keeper call per turn takes every kind of note. Facts are always in the prompt; only moments are recalled |
 | 3 | `layer3_reasoning/` | `steps/listening.py` | The model decides, rules are the fallback. Mode names here are the ones used everywhere |
-| 4 | `layer4_persona/` | `steps/replying.py`, `noticing.py` | One call, a second only when nothing but stock phrases came back. The system prompt is stable; what the message brings back and calls for goes in a note beside it |
+| 4 | `layer4_persona/` | `steps/replying.py`, `noticing.py` | One call, more only when nothing but stock phrases came back. The system prompt is stable; what the message brings back and calls for goes in a note beside it |
 | 5 | `layer5_relationship/` | `writers/people.py` | People and events name their source message |
 | 6 | `layer6_proactivity/` | `api/outreach.py` | What Nova sends is a message in the conversation; kinds they don't answer come up less |
 | 7 | `layer7_goals/` | `writers/goals.py` | One model call hears a goal and its story. Quiet goals pause; only the user drops one |

@@ -27,9 +27,9 @@ these wait.
 
 `reply_writer.py` then takes out what anybody would say: "that's amazing!", "I'm sorry to hear that", cheering at bad
 news, a second question. "That's a long way up from the nine in January" stays, because the rest of the sentence is
-hers. When next to nothing is left, about one time in six, the model gets one more try and the fuller reply wins. A
-stray "Nova:", an echo of the note and placeholders go too. After two questions in a row she says something instead of
-asking a third.
+hers. When next to nothing is left the model tries again, twice at most, and the fuller reply wins. A stray "Nova:",
+an echo of the note and placeholders go too. After two questions in a row she says something instead of asking a
+third.
 
 Asked to remember something that nothing she holds mentions, she is told exactly that, by name, in place of the usual
 note. A 7B model asked about a cat that is nowhere on record will otherwise describe the cat.

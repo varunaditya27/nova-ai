@@ -136,6 +136,12 @@ def test_two_facts_in_a_sentence_can_change_one_at_a_time(say, nova, model):
     assert "Is in second year of information science (told you" in model.last_brief
 
 
+def test_what_hurt_matters_even_when_the_note_says_little(say, nova):
+    say("Meghana and I broke up", reading={"primary_label": "sadness", "valence": -0.9, "arousal": 0.7},
+        notes={"news": "Broke up with Meghana"})
+    assert moments(nova)[0].importance_score > 0.75
+
+
 def test_one_thing_told_in_two_messages_is_one_moment(say, nova):
     say("Meghana and I broke up", notes={"moment": {"summary": "Broke up with girlfriend Meghana", "importance": 5}})
     say("she texted, we finally broke up", minutes=2, notes={"moment": {"summary": "Broke up with girlfriend Meghana finally"}})
@@ -143,6 +149,12 @@ def test_one_thing_told_in_two_messages_is_one_moment(say, nova):
     assert len(moments(nova)[0].source_message_ids) == 2 and moments(nova)[0].importance_score == 1.0
     say("we broke up", days=300, session="s2", notes={"moment": {"summary": "Broke up with Meghana"}})
     assert len(moments(nova)) == 2, "another time is another thing"
+
+
+def test_a_question_about_the_world_says_nothing_about_them(say, nova):
+    say("is 7B enough for a chatbot?", notes={"facts": ["Is interested in chatbots"]})
+    say("why am I so bad at mornings? I work nights", minutes=1, notes={"facts": ["Works nights"]})
+    assert facts(nova) == ["Works nights"]
 
 
 def test_nothing_is_read_into_small_talk(say, model):

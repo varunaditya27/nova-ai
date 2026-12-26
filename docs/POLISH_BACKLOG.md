@@ -88,6 +88,7 @@ real turn. If not, it went.
 - "Thinking of calling it Chirag" renamed the person: every note after it said Chirag.
 - An exam was never asked about afterwards: "The OS exam" was too short to count as something to say.
 - The weekly entry and the chapter were written in the voice of the person they were about ("I scored 27 out of 30").
+- "Cisco rejected me", said a while after talking about an app, was noted as Cisco rejecting the app. A break-up was filed as a small thing.
 - The page of errands showed the oldest first, and listed looking at a list as something done.
 
 **Removed**, because nothing used it and nothing sensible would

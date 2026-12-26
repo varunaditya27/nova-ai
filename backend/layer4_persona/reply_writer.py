@@ -1,5 +1,5 @@
 """The reply: one model call, then a deterministic polish that takes out what anybody would say. Only when nothing of her own
-is left does the model try again: told what was wrong with the first try it did worse, so it is told where to go."""
+is left does the model try again, twice at most. Told what was wrong it did worse, so it is told where to go instead."""
 
 from __future__ import annotations
 
@@ -28,10 +28,10 @@ _STOCK = re.compile(
     r"|it'?s (completely |totally |perfectly )?(okay|normal|natural|important) to"
     r"|(that|it|this|you) must \w+|good for you\b"
     r"|([\w'\u2019]+ ){1,6}(must|can) (have )?(be|been|feel|felt) ((so|really|pretty|very) )?"
-    r"(tough|hard|heavy|rough|difficult|painful)\b"
+    r"(tough|hard|heavy|rough|difficult|painful|overwhelming|exhausting|a lot)\b"
     r"|(so,? )?(it|that) (just )?(seems|sounds) (like|as)"
     r"|it'?s (so |really |always )?(tough|hard|frustrating|never easy) when\b"
-    r"|([\w'\u2019]+ ){1,8}(is|was|are) ((so|really|pretty|always) )?(tough|hard|rough|never easy)\W*$"
+    r"|([\w'\u2019]+ ){1,10}(is|was|are|sounds|feels|seems) ((so|really|pretty|always) )?(tough|hard|rough|never easy)\W*$"
     r"|([\w'\u2019]+ ){1,8}(sounds like|is|was) (a|an|such a) ((really|pretty|very) )?(great|wonderful|perfect|lovely"
     r"|amazing|beautiful|(big|huge|great|real|major) (achievement|accomplishment|milestone|step|win))\b"
     r"|(and |so )?how (are|do|did|does) (you|it|that|this) (feel(ing)?|hold(ing)? up|mak(e|ing) you feel)\b"
@@ -52,6 +52,7 @@ _ANYBODY = re.compile(
     r"|([\w.']+ ){1,3}sounds (like|amazing|great|perfect|nice|good|lovely))\b",
     re.IGNORECASE)
 _NOTHING_ELSE = 7            # words after it
+_TRIES = 3
 _THIN = 5                    # fewer words than this, once the stock is out, is not a reply
 _ASKS = re.compile(r"\W*((so|and|but|hey|oh|wait|well)\b\W*)*(who|what|when|where|which|why|how|are|is|was|were|did|do|does"
                    r"|have|has|had|can|could|will|would|should|any)\b", re.IGNORECASE)
@@ -111,10 +112,12 @@ def write_reply(message: str, brief: ReplyBrief, history: list, chat_fn: ChatFn)
                           questions=0 if ASK_NOTHING in brief.moment else 1)
 
     text, own = attempt()
-    if own != text and len(own.split()) < _THIN:
-        aside = (_NOT_GOOD_NEWS if brief.bad_news else _DETAIL) + (_REMEMBER if brief.memories else "")
+    aside = (_NOT_GOOD_NEWS if brief.bad_news else _DETAIL) + (_REMEMBER if brief.memories else "")
+    for _ in range(_TRIES - 1):
+        if own == text or len(own.split()) >= _THIN:
+            break
         text, own = max((text, own), attempt(aside), key=lambda t: len(t[1]))
-    reply = own or text
+    reply = own or _SENTENCE.findall(text or " ")[0].strip()       # nothing but stock, three times: one line of it will do
     if not reply or _PLACEHOLDER.search(reply):
         retry = system + "\n\nWrite the actual words. Never leave a blank or a bracketed placeholder."
         reply = polish(chat_fn(retry, history, message))

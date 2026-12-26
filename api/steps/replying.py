@@ -89,9 +89,10 @@ def _people_lines(app, ctx) -> list[str]:
 
 
 def _felt(mood) -> str:
-    """(they were proud): how it was for them then is half of what there is to remember."""
+    """(a hard moment, they were low): how it was for them then is half of what there is to remember. Good or hard is said
+    outright, because a 7B model remembered nine out of thirty as acing the test."""
     word = SOUNDS.get(mood.dominant_label) if abs(mood.valence) >= FELT else None
-    return f" (they were {word})" if word else ""
+    return f" (a {'good' if mood.valence > 0 else 'hard'} moment, they were {word})" if word else ""
 
 
 def _last_spoke(app, ctx) -> str:

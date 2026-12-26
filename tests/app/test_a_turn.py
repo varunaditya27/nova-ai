@@ -213,4 +213,4 @@ def test_a_reply_with_nothing_of_her_own_gets_one_more_try(say, model):
     assert turn.response_text == "5k, and not one stop. Since when?"
     asked = len(model.asked("reply"))
     assert say("passed!!", minutes=1, reply="That's great news!").response_text == "That's great news!", "still an answer"
-    assert len(model.asked("reply")) == asked + 2, "one more, not more than that"
+    assert len(model.asked("reply")) == asked + 3, "and then one line of it will do"
