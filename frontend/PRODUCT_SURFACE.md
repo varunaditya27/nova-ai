@@ -66,7 +66,7 @@ transitions only at hand-offs, desktop choreography simplifies on small screens)
 | How it connects | Section opens from a card to full width; edges draw; points react to touch. |
 | What it does | **Pinned, horizontal reel** of six moving pictures of real screens. Stacked on phones. |
 | Privacy | Opens like the section above; try-it tamper chain. |
-| Chapter rail | Right edge, wide screens: a marker rides a ruler as you scroll and shows the chapter you are in; it doubles as a contents list. |
+| Chapter rail | Right edge, wide screens: a marker rides a ruler as you scroll and shows the chapter you are in (its name stays up where there is a margin for it); it doubles as a contents list. |
 
 Tooling: GSAP (ScrollTrigger, SplitText), Lenis smooth scroll (off for reduced motion), `motion/react`, Remotion (the Growth frames only). `prefers-reduced-motion`:
 no smooth scroll, no pinning, no scrubbing, a static opening, content simply sits in its final state.

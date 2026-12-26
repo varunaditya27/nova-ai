@@ -1,6 +1,6 @@
 """The real backend with a scripted model and a few weeks of history, for the browser tests.
 
-    python -m tests.app.server            # http://127.0.0.1:8000, in-memory database
+    python -m tests.app.server            # http://127.0.0.1:8000, a throwaway database
 
 Everything but the model is the app itself. ``frontend/playwright.config.ts`` starts it."""
 from __future__ import annotations
@@ -10,13 +10,15 @@ import sys
 import tempfile
 from datetime import UTC, datetime, timedelta
 
+import sqlalchemy as sa
 import uvicorn
 
 from api import main, sittings
 from api.state import build_app_state
 from background import consolidation_job, life_calendar_job, narrative_arc_job, social_pattern_job, weekly_summary_job
 from config import load_config
-from tests.app.conftest import ScriptedModel, _engine
+from infra.db import init_db
+from tests.app.conftest import ScriptedModel
 
 CODE = """Two ways to think about it:
 
@@ -107,7 +109,10 @@ def build(empty: bool = False):
     config["system"].update(post_turn_background=False, chroma_host="127.0.0.1", chroma_port=1)
     config["scheduler"]["enabled"] = False
     config["memory"].update(recall_min_semantic=0.3, reinforcement_similarity=0.3)
-    nova = build_app_state(config, llm_clients={"system1": model, "system2": model, "embed": model}, engine=_engine())
+    # A file, unlike the tests' own database: a browser asks for several things at once, and one connection cannot answer them.
+    engine = sa.create_engine(f"sqlite+pysqlite:///{tempfile.mkdtemp()}/nova.db", connect_args={"timeout": 30})
+    init_db(engine)
+    nova = build_app_state(config, llm_clients={"system1": model, "system2": model, "embed": model}, engine=engine)
     if not empty:
         live_in(nova, model)
     model.reply = answer

@@ -16,7 +16,7 @@ function Group({ id, title, empty, children }: { id: string; title: string; empt
       <h2 id={id} className="rule-top mb-4 pt-4 text-[length:var(--text-read)] text-ink-soft">
         {title}
       </h2>
-      {children ?? <p className="text-ink-soft">{empty}</p>}
+      {children || <p className="text-ink-soft">{empty}</p>}
     </section>
   );
 }

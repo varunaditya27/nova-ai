@@ -106,24 +106,31 @@ export function ChapterRail() {
       />
       <ul className="relative flex h-full flex-col justify-between">
         {CHAPTERS.map((c) => (
-          <li key={c.id} className="group flex items-center justify-end gap-3">
+          <li key={c.id}>
+            {/* The name of a chapter stands in the margin. Where there is no margin it would stand on the page, so it waits
+                for the pointer, and only the stop itself can be pointed at. */}
             <a
               href={`#${c.id}`}
               aria-current={active === c.id ? "true" : undefined}
-              className={cn(
-                "fold-sm bg-raised px-3 py-1 text-[length:var(--text-small)] opacity-0 transition-opacity duration-300 group-hover:opacity-100 focus-visible:opacity-100",
-                active === c.id && "opacity-100",
-              )}
+              className="group pointer-events-none flex items-center justify-end gap-1"
             >
-              {c.label}
+              <span
+                className={cn(
+                  "fold-sm bg-raised px-3 py-1 text-[length:var(--text-small)] opacity-0 transition-opacity duration-300 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-visible:opacity-100",
+                  active === c.id && "2xl:opacity-100",
+                )}
+              >
+                {c.label}
+              </span>
+              <span aria-hidden className="pointer-events-auto -mr-[5px] p-2">
+                <span
+                  className={cn(
+                    "relative z-10 block size-[7px] transition-all duration-300",
+                    active === c.id ? "scale-150 bg-accent" : "bg-mute",
+                  )}
+                />
+              </span>
             </a>
-            <span
-              aria-hidden
-              className={cn(
-                "relative z-10 mr-[3px] size-[7px] transition-all duration-300",
-                active === c.id ? "scale-150 bg-accent" : "bg-mute",
-              )}
-            />
           </li>
         ))}
       </ul>
