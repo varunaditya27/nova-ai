@@ -53,10 +53,10 @@ model only sees the last stretch of it.
 
 *Figure: from a message to what Nova has in mind when she answers.*
 
-- **What the message is about decides** (`arbiter.py`). A moment needs a similarity of at least 0.55 (0.60 once it has
-  faded). Mood (up to 0.06), strength and weight (0.03 each) only settle near-ties, and a moment that scores 0.12 less
-  than the best one is left out. They used to be 60% of the score; ordered by meaning, the right memory of a year
-  comes first for 28 cues of 30 instead of 16.
+- **What the message is about decides** (`arbiter.py`). A moment needs a similarity of at least 0.55. Mood (up to
+  0.06), strength and weight (0.03 each) only settle near-ties, and a moment that scores 0.12 less than the best one
+  is left out. They used to be 60% of the score; ordered by meaning, the right memory of a year comes first for 28
+  cues of 30 instead of 16.
 - **What is still in view does not count.** Nobody remembers a thing back to you in the same breath.
 - **At most three**, five when they ask her to remember. More feels like being watched.
 - **Short messages** ("it went badly") are read together with what Nova had just asked.
@@ -73,7 +73,9 @@ With Chroma running, the 24 nearest moments are fetched from it. Without it, eve
 
 Every six hours `consolidation_job` lets strength decay by `0.02 × (1 − importance)` a day: an ordinary moment fades
 in about six months, an important one in a year and a half. A reply that used a memory makes it stronger. **Faded
-means it needs a plainer cue, not that it is deleted.** Only the user deletes, or picks a day for it.
+means a fresher one comes first when both fit, not that it is out of reach.** It once took a plainer cue, and after a
+year that kept out most of what there was to remember: "I failed another test" found neither of the two before it.
+Only the user deletes, or picks a day for it.
 
 After 50 new moments, or two weeks, it also looks for:
 

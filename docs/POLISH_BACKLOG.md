@@ -97,6 +97,8 @@ real turn. If not, it went.
 - A memory opened inside the page and not over it, cut off at the edges; in the dark the page behind turned white.
 - Half a message was lost on a look at another page. Two replies could be read aloud at once.
 - Suggestions ("How about eggs?") were taken for questions and dropped after two of those.
+- After a few months most memories had faded, and a faded one had to be asked for almost by name.
+- "How was my September?" was answered with whatever had been said just before it.
 - The page of errands showed the oldest first, and listed looking at a list as something done.
 
 **Removed**, because nothing used it and nothing sensible would

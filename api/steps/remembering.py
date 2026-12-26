@@ -109,7 +109,10 @@ def recall(app, ctx) -> list:
     try:
         cue = app.embedder.embed(_cue(app, ctx))
         ctx.kept = _asked_to_keep(app, ctx, cue)
-        ctx.looking_back = [*_that_time(app, ctx), *([*_no_longer(app, ctx, cue), *_their_words(app, ctx)] if asked else [])]
+        then = _that_time(app, ctx)
+        ctx.looking_back = [*then, *([*_no_longer(app, ctx, cue), *_their_words(app, ctx)] if asked else [])]
+        if then:                   # "how was my September?" is about September, and not about whatever was said just before
+            return []
         return recall_memories(
             _out_of_view(app, ctx, _candidates(app, ctx, cue)), cue,
             EmotionVector(valence=emotion.valence, arousal=emotion.arousal),

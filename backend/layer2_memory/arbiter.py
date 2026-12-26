@@ -19,7 +19,6 @@ from .schemas import EmotionVector, EpisodicMemory, ScoredMemory
 
 MAX_RECALL = 3               # more than this feels like being watched
 _MARGIN = 0.12               # a memory this much further off than the best one is about something else
-_FADED = 0.05                # what has faded needs a slightly plainer cue
 _MOOD, _STRENGTH, _WEIGHT = 0.06, 0.03, 0.03
 _CALM = 0.2                  # below this there is no mood to match
 
@@ -36,7 +35,7 @@ def recall_memories(candidates: list[EpisodicMemory], cue: list[float], emotion:
     found = []
     for memory in candidates:
         about = cosine_similarity(memory.embedding, cue)
-        if about < min_semantic + (_FADED if memory.is_archived else 0.0):
+        if about < min_semantic:
             continue
         score = (about + _MOOD * same_mood(memory.emotion_vector, emotion)
                  + _STRENGTH * min(1.0, memory.S_current) + _WEIGHT * memory.importance_score)

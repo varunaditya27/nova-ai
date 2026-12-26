@@ -33,7 +33,7 @@ class EpisodicMemory:
     S_current: float = 0.0                         # strength: fades with time, grows when it proves useful
     decay_rate: float = 0.0
     last_decay_computed_at: Optional[datetime] = None
-    is_archived: bool = False                      # faded: comes back only for a plain cue
+    is_archived: bool = False                      # faded: comes second to a fresher one
     is_deleted: bool = False
 
     is_anchored: bool = False                      # the user asked Nova to keep it; never fades

@@ -94,6 +94,16 @@ def test_a_month_has_its_conversations_and_its_moments(say, model, nova):
     assert "They were looking for a flat." in model.last_brief and "nani's ashes" in model.last_brief
 
 
+def test_a_question_about_a_month_brings_only_that_month(say, model):
+    say("cisco said no after the final round", notes={"moment": {"summary": "Cisco said no after the final round", "importance": 5}})
+    say("gone vegetarian for Meghana", days=60, session="s2", notes={"moment": {"summary": "Went vegetarian for Meghana"}})
+    say("quick dinner ideas?", days=90, session="s3", reply="Are you still vegetarian for Meghana?")
+    turn = say("how was my december?", days=90, minutes=1, session="s3")
+    assert turn.recalled_memories == []
+    beside = model.asked("reply")[-1][2]
+    assert "Cisco said no after the final round" in beside and "vegetarian" not in beside
+
+
 def test_her_last_word_is_not_in_the_log(say, model, nova):
     say("she's vegetarian so I've gone vegetarian too", reply="Have you thought of teaching her BFS?")
     sittings.run(nova, now=NOON + timedelta(hours=1))
