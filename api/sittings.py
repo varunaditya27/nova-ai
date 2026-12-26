@@ -51,8 +51,6 @@ def _lines(rows: list[dict]) -> list[str]:
         if row["redacted"] or row["crisis_active"] or (row["role"] == "user" and answer["left_alone"]):
             continue
         lines.append(f"{'Them' if row['role'] == 'user' else 'Nova'}: {row['content'][:500]}")
-    while lines and lines[-1].startswith("Nova"):           # nobody answered that, and it kept turning up as something they did
-        lines.pop()
     return lines
 
 
@@ -77,7 +75,7 @@ def _entry(data, theirs: str, hers: str) -> str:
 
 def write_note(app, sitting, rows: list[dict]) -> bool:
     lines = _lines(rows)
-    if not lines:
+    if not any(line.startswith("Them") for line in lines):
         return False
     opening = next((line for line in lines if line.startswith("Them")), "")
     last = app.sittings.noted(end=sitting.began, but=sitting.key, limit=1) if _ABOUT_WHOM.search(opening) else []
@@ -87,6 +85,8 @@ def write_note(app, sitting, rows: list[dict]) -> bool:
         {"role": "user", "content": said}, {"role": "assistant", "content": json.dumps(entry)})]
     theirs = "\n".join([sitting.note, *(line for line in lines if line.startswith("Them"))])
     hers = "\n".join(line for line in lines if line.startswith("Nova"))
+    while lines[-1].startswith("Nova"):                     # nobody answered that, and it kept turning up as something they did
+        lines.pop()
     try:
         entry = json.loads(app.read_json(_SYSTEM, shown, before + "\n".join(lines)[-_CHARS:]))
     except ValueError:                                      # not JSON this time; the next run asks again
