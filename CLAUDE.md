@@ -99,6 +99,8 @@ tuned against `qwen2.5:7b`. When you change one, run the evals; what reads well 
 - **Times leave the API through `api.clock.iso`**, with their zone.
 - **Every note names its source message**, and `api/traces.py` knows how to take it back. A new kind of note needs both, and a case in
   `tests/app/test_forgetting.py`.
+- **What a prompt's examples say must not become true of the user.** A 7B model copies them now and then; check what comes back
+  (`keeper_checks.py`).
 - **When nothing was recalled, the brief says so**, so the model does not invent a memory.
 - **Writes happen after the reply.** Steps read; writers write.
 - **Every reply and every outreach message passes the guardrails and Layer 9.**

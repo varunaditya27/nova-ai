@@ -112,3 +112,11 @@ def test_the_end_of_a_step_is_not_congratulated_as_the_end_of_the_goal(running, 
     assert "They have done it" not in model.last_brief and 'progress on "Run a five kilometre race"' in model.last_brief
     say("I finished it, run a five kilometre race", days=2, session="s3")
     assert "They have done it" in model.last_brief and "clear her head" in model.last_brief
+
+
+def test_a_goal_from_the_examples_is_not_theirs(friends, say, model, client):
+    model.goal = {"about": "new", "title": "Write a novel", "sure": 0.9}
+    say("I want to be better at mornings")
+    assert client.get("/goals").json() == []
+    say("I want to write that novel at last", minutes=2)
+    assert [g["title"] for g in client.get("/goals").json()] == ["Write a novel"]

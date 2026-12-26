@@ -6,12 +6,13 @@ only added when the moment has room for it."""
 from __future__ import annotations
 
 import logging
+import re
 from datetime import timedelta
 
 from api.transcript import recent_history
 from api.writers.goals import ABOUT_IT
 from backend.layer1_input import ThreadStatus, due_threads
-from backend.layer2_memory.keeper import worth_reading
+from backend.layer2_memory.keeper_checks import worth_reading
 from backend.layer4_persona import ASK_NOTHING, identity_directives
 from backend.layer5_relationship import something_noticed
 from backend.layer7_goals import OPEN, by_relevance, closeness, heard_about, say_about, signal
@@ -26,23 +27,25 @@ FELT = 0.3
 SOUNDS = {"joy": "really happy", "contentment": "content", "pride": "proud", "frustration": "fed up", "anxiety": "worried",
            "sadness": "low", "anger": "angry", "shame": "ashamed", "loneliness": "lonely", "overwhelm": "overwhelmed",
            "despair": "very low", "numbness": "numb", "relief": "relieved"}
+# "He passed away on friday", "27 out of 30 this time": a first message that only makes sense next to the last conversation.
+_GOES_ON = re.compile(r"\b(he|she|him|her|his|they|them|it|this time|again|another|still|finally)\b", re.IGNORECASE)
 _THREAD_REST = timedelta(days=3)
 _THREAD_LIFETIME = timedelta(days=21)
 
 
-def _hello(app, ctx) -> list[str]:
-    """"hey" has no mood; asked for one, the model finds one. What it does have, after a while apart, is a last time."""
+def _last_time(app, ctx) -> str:
+    """What the two of them talked about last, when this message is the first since."""
     latest, last = app.messages.history(limit=1), app.sittings.noted(but=ctx.session_id, limit=1)
-    line = "Answer in kind, in one short line."
     if not last or (latest and latest[0]["session_key"] == ctx.session_id):
-        return [line]
-    return [f"{line} Last time, {app.clock.ago(last[0].ended, ctx.now)}: {last[0].note}"]
+        return ""
+    return f"Last time, {app.clock.ago(last[0].ended, ctx.now)}: {last[0].note}"
 
 
 def _posture(app, ctx) -> list[str]:
     ei = ctx.emotion_intent
     if not worth_reading(ctx.message):
-        return _hello(app, ctx)
+        # "hey" has no mood; asked for one, the model finds one. What it does have, after a while apart, is a last time.
+        return [f"Answer in kind, in one short line. {_last_time(app, ctx)}".strip()]
     mood = ei.primary_emotion
     # Said outright: a small model otherwise takes "nine out of thirty" for a triumph.
     word = SOUNDS.get(mood.primary_label) if abs(mood.valence) >= FELT else None
@@ -156,7 +159,9 @@ def _asked_enough(app, ctx) -> bool:
 
 
 def moment_lines(app, ctx) -> list[str]:
-    lines = [*_after_crisis(app, ctx), *_heavier(app, ctx), *identity_directives(ctx.message), *_posture(app, ctx)]
+    before = _last_time(app, ctx) if worth_reading(ctx.message) and _GOES_ON.search(ctx.message) else ""
+    lines = [*_after_crisis(app, ctx), *_heavier(app, ctx), *([before] if before else []),
+             *identity_directives(ctx.message), *_posture(app, ctx)]
     sources = [_when_and_how, _dependency] if ctx.conversation_mode in _TENDER_MODES else \
         [_when_and_how, _open_thread, _goal, _long_view, _their_people, _dependency, _onboarding]
     called_for = len(lines)

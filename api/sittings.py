@@ -12,7 +12,7 @@ from typing import Optional
 
 from api.session_resolver import DEFAULT_GAP_MINUTES
 from api.transcript import VISIBLE_TURNS
-from backend.layer2_memory.keeper import worth_reading
+from backend.layer2_memory.keeper_checks import worth_reading
 from infra.db.message_search import telling_words
 
 _WORTH_A_NOTE = 40                   # characters of theirs that say something; "he passed away on friday" is two messages

@@ -96,6 +96,16 @@ def example_turns() -> list[dict]:
     return turns
 
 
+def example_notes() -> list[str]:
+    """Every sentence of the examples that could pass for a note about somebody."""
+    def inside(value) -> list[str]:
+        if isinstance(value, str):
+            return [value]
+        return [t for v in (value.values() if isinstance(value, dict) else value if isinstance(value, list) else []) for t in inside(v)]
+
+    return [*_EXAMPLE_KNOWN.values(), *inside([notes for _, notes in _EXAMPLES])]
+
+
 def system_prompt() -> str:
     return (_INSTRUCTION.replace("RELATIONSHIPS", ", ".join(RELATIONSHIPS))
             .replace("KINDS", ", ".join(LIFE_EVENT_KINDS)))

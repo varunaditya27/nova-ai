@@ -81,6 +81,18 @@ def test_a_hello_after_a_while_has_the_last_time_beside_it(say, nova, model):
     assert "They looked at a flat with a balcony" not in model.asked("reply")[-1][2]
 
 
+def test_he_is_whoever_they_talked_about_last(say, nova, model):
+    say("my grandfather is in hospital, I'm on the bus to Hassan")
+    model.written = "Their grandfather, who raised them, was in hospital"
+    sittings.run(nova, NOON + timedelta(hours=3))
+    say("he passed away on friday", days=8, session="s2")
+    assert "Their grandfather, who raised them" in model.asked("reply")[-1][2]
+    say("he used to whistle", days=8, minutes=1, session="s2")
+    assert "Their grandfather, who raised them" not in model.asked("reply")[-1][2], "it is in the conversation now"
+    say("thinking of learning pottery", days=20, session="s3")
+    assert "Last time" not in model.asked("reply")[-1][2]
+
+
 def test_consolidation_and_time_never_lose_an_important_moment(say, nova, monkeypatch):
     say("dad's surgery went fine", notes={"moment": {
         "summary": "Their dad's surgery went fine and they cried with relief", "topics": ["family"], "importance": 5}})
@@ -125,6 +137,18 @@ def test_a_bare_name_counts_when_she_asked_for_it(say, nova):
     say("hey", reply="Hey. What should I call you?")
     say("Kabir", minutes=1, notes={"name": "Kabir"})
     assert nova.their_name() == "Kabir"
+
+
+def test_the_people_in_the_examples_are_not_them(say, nova):
+    """A real run gave a student "Works at a bakery" and "Lives with cousin Tara", straight out of the Keeper's prompt."""
+    say("it helps my head, running I mean", notes={
+        "facts": ["Works at a bakery", "Lives with cousin Tara", "Runs in the mornings"],
+        "moment": {"summary": "Last day at the bakery after six years, cried in the car", "importance": 5},
+        "life_event": {"title": "Left the bakery after six years", "kind": "career_transition"}})
+    assert facts(nova) == ["Runs in the mornings"]
+    assert moments(nova) == [] and nova.longitudinal.life_events() == []
+    say("started at a bakery today, up at 4", days=1, session="s2", notes={"facts": ["Works at a bakery"]})
+    assert "Works at a bakery" in facts(nova)
 
 
 def test_two_facts_in_a_sentence_can_change_one_at_a_time(say, nova, model):

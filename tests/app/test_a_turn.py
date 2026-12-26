@@ -8,7 +8,7 @@ from tests.app.conftest import NOON
 
 
 def test_a_reply_knows_the_date_the_name_and_what_was_said(say, model):
-    say("I'm Asha", notes={"name": "Asha", "facts": ["Works at a bakery"]})
+    say("I'm Asha, I work at a bakery", notes={"name": "Asha", "facts": ["Works at a bakery"]})
     say("long day", minutes=5, reply="Long how?")
     brief = model.last_brief
     assert "Monday afternoon, 21 December 2026" in brief
@@ -16,7 +16,7 @@ def test_a_reply_knows_the_date_the_name_and_what_was_said(say, model):
     assert "Works at a bakery" in brief
     _, history, prompt = model.asked("reply")[-1]
     assert prompt.startswith("long day\n\n(Note to Nova")
-    assert [h["content"] for h in history] == ["I'm Asha", "Tell me the rest."]
+    assert [h["content"] for h in history] == ["I'm Asha, I work at a bakery", "Tell me the rest."]
 
 
 def test_the_conversation_survives_a_restart(say, nova, model):

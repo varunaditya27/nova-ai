@@ -58,6 +58,7 @@ _EXAMPLES = [
      {"about": "G1", "progress": "setback", "in_the_way": "Nerves, shaking hands", "sure": 0.9}),
     (_COOK, "lunch at the mess was awful", {"about": None, "sure": 0.9}),
 ]
+_THEIRS = {str(answer["title"]).lower() for _, _, answer in _EXAMPLES if answer.get("title")}
 _KEYS = ("about", "title", "progress", "step", "why", "in_the_way", "helps", "deadline", "deadline_words", "measure", "sure")
 _PROGRESS = {"forward": GoalEventType.PROGRESS_POSITIVE, "setback": GoalEventType.PROGRESS_NEGATIVE,
              "done": GoalEventType.COMPLETED, "dropped": GoalEventType.ABANDONED}
@@ -136,6 +137,8 @@ def read_goal(message: str, known: Sequence[Goal], now: datetime, alike: Callabl
     if goal is None:
         if data.get("about") != "new" or not title or _number(data.get("sure")) < _SURE:
             return None
+        if title.lower() in _THEIRS and not any(w[:4] in message.lower() for w in title.lower().split() if len(w) > 3):
+            return None                              # the goal of somebody in the examples
         goal = next((g for g in known if alike(title, g.title) >= same), None)
     progress = _PROGRESS.get(str(data.get("progress")))
     step = steps.get(str(data.get("step"))) if progress is GoalEventType.PROGRESS_POSITIVE else None

@@ -18,7 +18,7 @@ One model call writes it, from two pieces of text (`reply_brief.py`):
 Twelve short exchanges with other people come first as earlier turns, each with a note like the real ones. They show
 the manner, and what to do with a memory: "43! From a 19 in March." The same lines quoted as instructions left her
 saying "that sounds hard, how are you feeling about it?". A bare "hey" after a while apart has the last conversation
-in its note, and what was left open.
+in its note, and what was left open; so has a first message that leans on it, like "he passed away" or "27 this time".
 
 What may go in the note, first come first served: care after a crisis · something heavier than the rest · being asked
 to stop being herself · the stance from Layer 3 · what Layer 1 noticed · an open thread · a goal · the chapter they

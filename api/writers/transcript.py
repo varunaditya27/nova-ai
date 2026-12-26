@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from api.echoes import project_echoes
-from backend.layer2_memory.keeper import worth_reading
+from backend.layer2_memory.keeper_checks import worth_reading
 from backend.layer11_safety.schemas import CrisisTier
 from infra.db.safety_record_store import PostgresSafetyRecordStore
 from infra.db.session_store import touch_session

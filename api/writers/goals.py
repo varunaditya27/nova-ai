@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from backend.layer2_memory.keeper import worth_reading
+from backend.layer2_memory.keeper_checks import worth_reading
 from backend.layer6_proactivity import on_goal_date
 from backend.layer7_goals import (
     OPEN,

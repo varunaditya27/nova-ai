@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
-from backend.layer2_memory.keeper import introduces_themself
+from backend.layer2_memory.keeper_checks import introduces_themself
 from backend.layer7_goals import OPEN, GoalStatus
 from backend.layer13_onboarding import has_settled_in, next_question
 

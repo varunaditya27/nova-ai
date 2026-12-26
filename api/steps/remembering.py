@@ -13,7 +13,7 @@ from api.looking_back import asks_to_remember, period
 from api.steps.tools import when_words
 from api.transcript import VISIBLE_TURNS
 from backend.layer2_memory import cosine_similarity, recall_memories, situations_during
-from backend.layer2_memory.keeper import worth_reading
+from backend.layer2_memory.keeper_checks import worth_reading
 from backend.layer2_memory.schemas import EmotionVector
 
 logger = logging.getLogger("nova.api")

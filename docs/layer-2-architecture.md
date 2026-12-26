@@ -29,6 +29,9 @@ Every note names the message it came from. That is what makes forgetting possibl
 it; "thinking of calling it Chirag" names an app. A sentence with two facts in it is kept as two, so that one can
 change. A fact not mentioned for half a year says when they told her: "in second year" was true then.
 
+**The people in the examples are not them** (`keeper_checks.py`). A real run gave a student "Works at a bakery", out
+of the Keeper's own prompt. A note that repeats an example counts only when they said something of the sort.
+
 Notes are worded to be read in a year (`api/writers/wording.py`): "on friday" becomes a date, the Friday before when
 it is something that happened and the one ahead when it is not. One event told in two messages of a sitting is one
 moment. There is one place someone lives and one place they work, however it is worded.
