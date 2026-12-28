@@ -50,12 +50,20 @@ def _describe(node, person: dict, role: str, message: str, message_id: str) -> N
         node.display_name = person["name"]
     if person["name"].lower() not in (a.lower() for a in node.name_aliases):
         node.name_aliases.append(person["name"])
-    loose = node.relationship_subtype and not role and person["relationship"] in _LOOSE
-    kind = None if loose else _TYPE.get(person["relationship"])
+    # What they are to each other changes when they say so; an engagement in the story did not make a friend a partner.
+    settled = node.relationship_type != "unknown" and not role and person["relationship"] != "ex"
+    kind = None if settled else _TYPE.get(person["relationship"])
     node.relationship_type = (kind.value if kind else relationship_named(person["name"], message)) or node.relationship_type
     node.relationship_subtype = role or node.relationship_subtype
     if person["note"] and person["note"] not in (n.text for n in node.notes):
         node.notes = [*node.notes, PersonNote(person["note"], message_id)][-_NOTES_KEPT:]
+
+
+def _a_person(name: str, message: str) -> bool:
+    """"joined Apollo" and "lost a patient" name a place and a stranger, not somebody in their life."""
+    said = re.escape(name)
+    return bool(_ROLE.search(name)) or not re.search(
+        rf"\b(?:quit|joined|left|at) {said}\b|\b(?:a|an) (?:\w+ )?{said}\b", message, re.IGNORECASE)
 
 
 def _renamed(graph, message: str) -> bool:
@@ -73,7 +81,7 @@ def _renamed(graph, message: str) -> bool:
 
 def note_people(app, ctx, people: list[dict]) -> None:
     mine = app.their_name().lower()
-    people = [p for p in people if p["name"].lower() != mine]          # they are not one of the people in their life
+    people = [p for p in people if p["name"].lower() != mine and _a_person(p["name"], ctx.message)]
     graph = app.people.load_graph(ctx.user_id) or SocialGraph(user_id=ctx.user_id)
     if not _renamed(graph, ctx.message) and not people:
         return

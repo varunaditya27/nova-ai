@@ -30,8 +30,11 @@ class Actions(Protocol):
     def get(self, action_id: str) -> Optional[Action]: ...
 
 
+_FILLER = {"the", "that", "this", "and", "for", "about", "out", "you", "your", "can", "please", "actually", "one"}
+
+
 def _words(text: str) -> set[str]:
-    return set(re.findall(r"\w{3,}", text.lower()))
+    return set(re.findall(r"\w{3,}", text.lower())) - _FILLER           # "the licence one" is not "take the laundry out"
 
 
 class Tools:

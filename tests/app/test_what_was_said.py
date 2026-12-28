@@ -39,11 +39,12 @@ def test_they_are_not_one_of_their_own_people_and_a_corrected_name_is_one_person
 
 def test_a_note_and_a_cancelled_reminder_happen(say, client):
     say("note that the locker code is 4417")
+    say("remind me tomorrow to take the laundry out")
     say("remind me next tuesday to renew my nursing licence")
     say("actually cancel the licence reminder")
     kinds = client.get("/tools/records/reminders").json()
-    assert not [r for r in kinds if not r.get("done")], kinds
-    assert "4417" in client.get("/tools/records/notes").text
+    assert [r["text"] for r in kinds] == ["take the laundry out"]
+    assert [r["text"] for r in client.get("/tools/records/notes").json()] == ["the locker code is 4417"]
 
 
 def test_a_short_question_about_the_past_is_searched_by_itself(say, model):
@@ -52,3 +53,12 @@ def test_a_short_question_about_the_past_is_searched_by_itself(say, model):
         notes={"moment": {"summary": "Ran two km, running is going well", "importance": 4}})
     turn = say("do you remember the patient?", days=1, minutes=1, session="s2")
     assert "patient" in turn.recalled_memories[0].memory.summary
+
+
+def test_places_and_strangers_are_not_their_people_and_a_story_does_not_change_who_someone_is(say, nova):
+    say("my best friend Asha rang", notes={"people": [{"name": "Asha", "relationship": "close friend", "note": "Rang"}]})
+    say("Asha is engaged!!", notes={"people": [{"name": "Asha", "relationship": "partner", "note": "Engaged"}]})
+    say("i quit Manipal and lost a patient", notes={"people": [
+        {"name": "Manipal", "relationship": "", "note": "Old workplace"}, {"name": "Patient", "relationship": "", "note": "Old"}]})
+    graph = nova.people.load_graph(nova.default_user_id)
+    assert {n.display_name: n.relationship_type for n in graph.nodes.values()} == {"Asha": "close_friend"}
