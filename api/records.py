@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, date, datetime, timedelta
 
 from backend.layer7_goals import GoalEventType, GoalStatus, moved
@@ -60,10 +61,18 @@ def goals_moved(app, start: date, end: date) -> list[str]:
 
 
 def narrator(app):
-    """Layer 10's writing voice: warm enough to read, constrained to JSON so it can be stored."""
-    return lambda system, history, prompt: app.llm_clients["system2"].complete(
-        prompt, system=system, history=history, temperature=0.4, max_tokens=450, json_mode=True
-    )
+    """Layer 10's writing voice: warm enough to read, constrained to JSON so it can be stored.
+
+    Their name becomes "you" in the evidence first: told "Dev teaches maths", it wrote about Dev to Dev."""
+    def write(system: str, history: list, prompt: str) -> str:
+        name = app.their_name()
+        if name:
+            prompt = re.sub(rf"\b{re.escape(name)}'s\b", "your", prompt)
+            prompt = re.sub(rf"\b{re.escape(name)}\b", "you", prompt)
+        return app.llm_clients["system2"].complete(
+            prompt, system=system, history=history, temperature=0.4, max_tokens=450, json_mode=True)
+
+    return write
 
 
 def began_on(app) -> date | None:

@@ -90,3 +90,11 @@ def test_a_goal_stopped_for_now_is_paused_and_one_given_up_is_dropped(say, model
     assert status() == ["paused"]
     say("giving up on run a 10k")
     assert status() == ["abandoned"]
+
+
+def test_their_name_is_not_in_what_the_journal_is_written_from(say, model, nova):
+    from api.records import narrator
+    say("i'm Dev", notes={"name": "Dev"})
+    narrator(nova)("You are Nova, writing in the journal", [], "- 22 Dec: Dev teaches maths\n- 23 Dec: Dev's mum is ill")
+    prompt = model.asked("journal")[-1][2]
+    assert "Dev" not in prompt and "you teaches maths" in prompt and "your mum is ill" in prompt
