@@ -98,3 +98,15 @@ def test_their_name_is_not_in_what_the_journal_is_written_from(say, model, nova)
     narrator(nova)("You are Nova, writing in the journal", [], "- 22 Dec: Dev teaches maths\n- 23 Dec: Dev's mum is ill")
     prompt = model.asked("journal")[-1][2]
     assert "Dev" not in prompt and "you teaches maths" in prompt and "your mum is ill" in prompt
+
+
+def test_a_change_they_did_not_spell_out_ends_the_old_fact(say, model, nova):
+    say("i work nights", notes={"facts": ["Works night shifts"]})
+    say("i want to run a 10k", notes={"facts": ["Wants to run a 10k"]})
+    model.over = ["F1", "F2"]
+    say("nothing much today")
+    assert len(_facts(nova)) == 2 and not model.asked("over"), "nothing in it sounds like a change"
+    model.over = ["F1"]
+    say("day shifts from this week, finally")
+    assert _facts(nova) == ["Wants to run a 10k"]
+    assert [f.statement for f in nova.memories.ended_semantic(nova.default_user_id)] == ["Works night shifts"]

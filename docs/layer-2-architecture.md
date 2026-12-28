@@ -15,6 +15,9 @@ After each reply one model call, the **Keeper** (`keeper.py`), reads the exchang
 returns everything worth keeping at once. Because it sees what is known it can tell a new fact from a repeated or a
 changed one, and it can say that something has ended. A bare "ok" or "haha" is not read at all.
 
+A change they did not spell out is easy to miss: "day shifts finally" says nothing about working nights. So a message
+that sounds like a change gets one more call, which asks only which known facts it ends (`api/writers/outdated.py`).
+
 | Kind | Example | Its life |
 |---|---|---|
 | **Fact** | "Lives in Pune" | Always in the brief. Said again, it gets surer. Changed, the new wording takes its place and remembers the old one and the day it changed. Ended with nothing in its place, it is kept for when they ask |

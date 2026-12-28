@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from api.indexing import index_episode
 from api.transcript import earlier_lines
+from api.writers.outdated import retire
 from api.writers.people import note_people
 from api.writers.wording import coming_up, in_plain_words
 from backend.layer1_input import NarrativeThread, ThreadStatus
@@ -168,6 +169,7 @@ def keep(app, ctx) -> None:
     ahead = coming_up(notes, ctx.message, app.clock.today(ctx.now))
     in_plain_words(notes, ctx.message, app.clock.today(ctx.now), app.their_name())
     _keep_facts(app, ctx, notes, facts, items)
+    retire(app, ctx, _facts_in_question(app, ctx, facts))
     if notes.moment:
         _keep_moment(app, ctx, notes.moment)
     _keep_world(app, ctx, notes, items)

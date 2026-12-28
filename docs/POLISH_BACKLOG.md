@@ -142,3 +142,4 @@ A five-month and a three-week scenario on the real model, awkward and crisis mes
 - `[done]` A follow-up on something heavy waited out the longer gap after unanswered messages, and came days late. It skips the gap, still at most one a day.
 - `[done]` The weekly story and chapters wrote about them by name, to them ("Dev was worried because your mum's...").
 - `[done]` The default model is `gemma4:e4b` (was `qwen2.5:7b`): it did better on the year-long eval and in the live scenarios.
+- `[done]` A change they did not spell out left the old fact standing ("day shifts finally" beside "works night shifts"). A message that sounds like a change now gets one more call that asks which facts it ends (`api/writers/outdated.py`).
