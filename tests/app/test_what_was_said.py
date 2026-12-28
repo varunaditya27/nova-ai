@@ -1,0 +1,54 @@
+"""Found by talking to it over five months: notes that were never said, and errands that were only talked about."""
+
+
+def _facts(nova) -> list[str]:
+    return [f.statement for f in nova.memories.active_semantic(nova.default_user_id)]
+
+
+def _people(nova) -> dict:
+    graph = nova.people.load_graph(nova.default_user_id)
+    return {n.display_name: n.relationship_subtype for n in graph.nodes.values()} if graph else {}
+
+
+def test_a_question_to_nova_leaves_nothing_behind(say, model, nova):
+    say("what's my locker code?", reply="Your locker code is 12345.", notes={
+        "facts": ["My locker code is 12345"], "moment": {"summary": "Asked about the locker code"}})
+    assert _facts(nova) == [] and nova.memories.active_episodic(nova.default_user_id) == []
+
+
+def test_what_upsets_them_is_only_what_they_said_does(say, nova):
+    say("can you email Asha for me", notes={"upsets": ["Settling fights with email"], "helps": ["Emailing Asha"]})
+    say("don't tell me i did my best", session="s2", notes={
+        "upsets": ["Being told they did their best"], "news": "Feels they did their best for the patient"})
+    mind = nova.memories.load_uwm(nova.default_user_id).psychological_model
+    assert [t.description for t in mind.known_triggers] == ["Being told they did their best"]
+    assert not mind.preferred_support_style
+    assert nova.memories.active_episodic(nova.default_user_id) == []
+
+
+def test_they_are_not_one_of_their_own_people_and_a_corrected_name_is_one_person(say, nova):
+    say("i'm Ananya", notes={"name": "Ananya", "people": [{"name": "Ananya", "relationship": "", "note": "Says hello"}]})
+    say("my brother Rohit has exams", notes={"people": [{"name": "Rohit", "relationship": "family", "note": "Has exams"}]})
+    say("rohit got 640!!", notes={"people": [{"name": "Rohit", "relationship": "friend", "note": "Got 640"}]})
+    say("my best friend Isha got engaged", notes={"people": [{"name": "Isha", "relationship": "close friend", "note": "Engaged"}]})
+    say("typo, her name is Asha not Isha", notes={})
+    assert _people(nova) == {"Rohit": "brother", "Asha": None}
+    graph = nova.people.load_graph(nova.default_user_id)
+    assert next(n for n in graph.nodes.values() if n.display_name == "Rohit").relationship_type == "family_immediate"
+
+
+def test_a_note_and_a_cancelled_reminder_happen(say, client):
+    say("note that the locker code is 4417")
+    say("remind me next tuesday to renew my nursing licence")
+    say("actually cancel the licence reminder")
+    kinds = client.get("/tools/records/reminders").json()
+    assert not [r for r in kinds if not r.get("done")], kinds
+    assert "4417" in client.get("/tools/records/notes").text
+
+
+def test_a_short_question_about_the_past_is_searched_by_itself(say, model):
+    say("lost a patient last night", notes={"moment": {"summary": "Lost a patient at the hospital", "importance": 4}})
+    say("ran two km today", days=1, session="s2", reply="How is the running going?",
+        notes={"moment": {"summary": "Ran two km, running is going well", "importance": 4}})
+    turn = say("do you remember the patient?", days=1, minutes=1, session="s2")
+    assert "patient" in turn.recalled_memories[0].memory.summary

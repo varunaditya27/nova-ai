@@ -15,6 +15,31 @@ _NOTHING = re.compile(r"^\W*((ok(ay)?|k|kk|ya+|yea?h?|yep|no+|nope|haha+|lol|hmm
 _NAME = re.compile(r"\b(i'?m|i am|my name is|my name'?s|call me|mera naam|this is) [a-z]{2,}", re.IGNORECASE)
 
 
+# "what's my brother's name?" is a question for Nova. Read for news, her answer came back as theirs.
+_ASKING = re.compile(r"^\W*(?:(?:so|and|wait|hey|ok)\W+)*"
+                     r"(?:what|which|who|where|when|do|does|did|am|is|are|was|have|has|how (?:was|is))\b[^.!\n]*\?\s*$",
+                     re.IGNORECASE)
+# What helps or upsets them is only noted when they say so: "remind me to take the laundry out" is not a thing that helps.
+_SAYS_WHAT_HELPS = re.compile(r"\b(help(?:s|ed)?|hate[sd]?|annoy\w*|can'?t stand|don'?t|dont|do not|never|stop|pls|please|"
+                              r"prefer|rather|one more person|i swear|just listen|"
+                              r"calms?|feel better|works for me|like it when)\b", re.IGNORECASE)
+_A_PLEA = re.compile(r"^\W*(?:(?:and|also|pls|please)\W+)*(?:don'?t|do not|never|stop) (?:\w+ )?"
+                     r"(?:tell|telling|say|saying|ask|asking|bring|bringing) ", re.IGNORECASE)
+
+
+def only_asking(message: str) -> bool:
+    return bool(_ASKING.match(message.replace("\u2019", "'")))
+
+
+def says_what_helps(message: str) -> bool:
+    return bool(_SAYS_WHAT_HELPS.search(message.replace("\u2019", "'"))) and not HYPOTHETICAL.search(message)
+
+
+def a_request_about_talking(message: str) -> bool:
+    """"don't tell me i did my best" kept as a moment came out as "they felt they did their best"."""
+    return bool(_A_PLEA.match(message.replace("\u2019", "'")))
+
+
 def introduces_themself(message: str) -> bool:
     """A cheap same-turn check, so onboarding never asks for a name in reply to being given one."""
     return bool(_NAME.search(message.replace("’", "'")))

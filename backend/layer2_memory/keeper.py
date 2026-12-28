@@ -23,8 +23,11 @@ from .keeper_checks import (
     ABOUT_THEM,
     HYPOTHETICAL,
     TWO_FACTS,
+    a_request_about_talking,
     closes,
+    only_asking,
     own_name,
+    says_what_helps,
     stems,
     without_examples,
     worth_reading,
@@ -112,14 +115,16 @@ def parse_notes(data: dict, known: dict[str, str], message: str, before: str = "
                for c in _dicts(data.get("changed"), "id") if really_changed(c)]
     said_again = [i for i, text in known.items() if i.startswith("F") and i not in dict(changed) and stems(message) & stems(text)
                   and any(stems(f) and stems(f) <= stems(text) for f in _texts(data.get("facts")))]
-    only_asking = message.rstrip().endswith("?") and not ABOUT_THEM.search(message)
-    facts = [] if only_asking else [part for f in _texts(data.get("facts")) if not ABOUT_NOVA.search(f) for part in TWO_FACTS.split(f)]
+    about_the_world = message.rstrip().endswith("?") and not ABOUT_THEM.search(message)
+    facts = [] if about_the_world else [part for f in _texts(data.get("facts")) if not ABOUT_NOVA.search(f) for part in TWO_FACTS.split(f)]
     follow = _dicts(data.get("follow_up"), "about", 1)
     follow_date = _iso_date(follow[0].get("date")) if follow else None
     moment = _dicts(data.get("moment"), "summary", 1)
     event = _dicts(data.get("life_event"), "title", 1)
     news = " ".join(_texts(data.get("news"), 1))
-    if not moment and unfiled(news):
+    if a_request_about_talking(message):
+        moment = []
+    elif not moment and unfiled(news):
         moment = [{"summary": news, "importance": _SMALL}]
     return KeeperNotes(
         facts=[f for f in facts if is_new(f) and not HYPOTHETICAL.search(message)],
@@ -128,7 +133,8 @@ def parse_notes(data: dict, known: dict[str, str], message: str, before: str = "
         people=[{"name": str(p["name"]).strip()[:60], "note": str(p.get("note") or "").strip()[:200],
                  "relationship": rel if (rel := str(p.get("relationship") or "").lower()) in RELATIONSHIPS
                  else ""} for p in _dicts(data.get("people"), "name") if mentioned(p["name"])],
-        helps=_texts(data.get("helps"), 3), upsets=_texts(data.get("upsets"), 3),
+        helps=_texts(data.get("helps"), 3) if says_what_helps(message) else [],
+        upsets=_texts(data.get("upsets"), 3) if says_what_helps(message) else [],
         ongoing=[{"what": str(o["what"]).strip()[:200], "stressful": _is_true(o.get("stressful"))}
                  for o in _dicts(data.get("ongoing"), "what", 3) if is_new(o["what"])],
         ended=ids(data.get("ended"), "S"),
@@ -144,7 +150,7 @@ def parse_notes(data: dict, known: dict[str, str], message: str, before: str = "
 def read_turn(message: str, *, known: dict[str, str], calendar: str, before: str,
               complete_fn: Callable[[str, list, str], str]) -> KeeperNotes:
     """Notes for one turn. ``complete_fn(system, history, prompt)`` returns JSON; bad JSON raises."""
-    if not worth_reading(message):
+    if not worth_reading(message) or only_asking(message):
         return KeeperNotes()
     data = json.loads(complete_fn(system_prompt(), example_turns(),
                                   build_prompt(message, known=known, calendar=calendar, before=before)))

@@ -10,9 +10,10 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-_OPENER = (r"^\W*(?:(?:hey |hi |ok |okay )?nova\W+)?(?:(?:i need|i want|i'd like|i would like) you to |"
-           r"(?:can|could|would|will) you )?(?:please |pls )?")
+_OPENER = (r"^\W*(?:(?:actually|also|and|oh|wait|ok|okay)\W+)*(?:(?:hey |hi |ok |okay )?nova\W+)?"
+           r"(?:(?:i need|i want|i'd like|i would like) you to |(?:can|could|would|will) you )?(?:please |pls )?")
 _REMINDER = r"(?:my |the |that |this |all |every |any )*(?:my )?reminders?\b"
+_NAMED = rf"(?:(?:my|the|that) (?:[\w'-]+ ){{1,3}}reminders?\b|{_REMINDER})"      # "cancel the licence reminder"
 _NOTE = r"(?:my |the |that |this |all |every |any )*(?:my )?notes?\b"
 
 
@@ -23,7 +24,7 @@ def _ask(pattern: str) -> re.Pattern:
 _RULES = [
     (_ask(r"(?:clear|delete|cancel|remove) all (?:my )?reminders\b"), "reminders", "clear"),
     (_ask(r"(?:clear|delete|remove) all (?:my )?notes\b"), "notes", "clear"),
-    (_ask(rf"(?:cancel|delete|remove|drop|forget) {_REMINDER}"), "reminders", "delete"),
+    (_ask(rf"(?:cancel|delete|remove|drop|forget) {_NAMED}"), "reminders", "delete"),
     (_ask(rf"(?:delete|remove) {_NOTE}"), "notes", "delete"),
     (_ask(rf"(?:show|list|what are|what're|read|tell me|do i have) {_REMINDER}"), "reminders", "list"),
     (re.compile(r"^\W*what (?:are my|do i have for) reminders\b|^\W*any reminders\b", re.I), "reminders", "list"),
@@ -34,7 +35,7 @@ _RULES = [
     (_ask(r"(?:schedule|book|set up|add|put|create)\b.*\b(?:calendar|meeting|appointment|event|call)\b"),
      "reminders", "create"),
     (_ask(r"(?:take|make|save|add|keep) (?:a |this )?note\b|" + _OPENER[1:] +
-          r"(?:note (?:this |that )?down|jot (?:this |that )?down|write (?:this |that )?down)\b"), "notes", "create"),
+          r"(?:note (?:that\b|(?:this |that )?down)|(?:jot|write) (?:this |that )?down)\b"), "notes", "create"),
 ]
 
 

@@ -26,7 +26,7 @@ _THIN = 3             # fewer notes than this from a stretch of time, and what t
 
 
 def _cue(app, ctx) -> str:
-    if len(ctx.message.split()) >= _SHORT:
+    if len(ctx.message.split()) >= _SHORT or asks_to_remember(ctx.message):       # "do you remember the patient?" is whole
         return ctx.message
     previous = app.messages.history(limit=1)
     if previous and previous[0]["role"] == "nova" and previous[0]["session_key"] == ctx.session_id:

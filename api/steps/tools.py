@@ -139,7 +139,7 @@ def use(app, ctx) -> Optional[str]:
         return _reminder(app, ctx, ctx.message, [])
     tool, operation = found
     given = {"text": _NOTE_LEAD.sub("", ctx.message).strip()} if operation == "create" else \
-        {"which": _WHICH_LEAD.sub("", ctx.message).strip()}
+        {"which": _WHICH_LEAD.sub("", ctx.message).strip() or ctx.message}
     answer = app.tools.request(tool, operation, given, ctx.now, ctx.session_id)
     if answer.missing:
         return "What should I write down?" if operation == "create" else f"Which {tool.rstrip('s')}?"

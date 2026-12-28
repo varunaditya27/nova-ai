@@ -19,6 +19,8 @@ _ROLE = re.compile(r"\b(mother|mom|mum|amma|father|dad|papa|appa|sister|brother|
                    r"son|daughter|roommate|lab partner|boss|manager|professor|dog|cat|pet)\b", re.IGNORECASE)
 _ROLE_NAME = re.compile(rf"^(my |the )?{_ROLE.pattern}$", re.IGNORECASE)
 _NOTES_KEPT = 5
+_CORRECTED = re.compile(r"\b(?:name is|it's|its) (\w+),? not (\w+)", re.IGNORECASE)    # "her name is Asha not Isha"
+_LOOSE = ("friend", "acquaintance", "")     # what the model says when it was not told; never over what they did say
 
 
 def _role(person: dict, message: str) -> str:
@@ -48,17 +50,33 @@ def _describe(node, person: dict, role: str, message: str, message_id: str) -> N
         node.display_name = person["name"]
     if person["name"].lower() not in (a.lower() for a in node.name_aliases):
         node.name_aliases.append(person["name"])
-    kind = _TYPE.get(person["relationship"])
+    loose = node.relationship_subtype and not role and person["relationship"] in _LOOSE
+    kind = None if loose else _TYPE.get(person["relationship"])
     node.relationship_type = (kind.value if kind else relationship_named(person["name"], message)) or node.relationship_type
     node.relationship_subtype = role or node.relationship_subtype
     if person["note"] and person["note"] not in (n.text for n in node.notes):
         node.notes = [*node.notes, PersonNote(person["note"], message_id)][-_NOTES_KEPT:]
 
 
+def _renamed(graph, message: str) -> bool:
+    fixed = _CORRECTED.search(message.replace("\u2019", "'"))
+    if not fixed:
+        return False
+    right, wrong = fixed[1], fixed[2]
+    for node in graph.nodes.values():
+        if node.display_name.lower() == wrong.lower():
+            node.display_name = right
+            node.name_aliases = [a for a in node.name_aliases if a.lower() != wrong.lower()] + [right]
+            return True
+    return False
+
+
 def note_people(app, ctx, people: list[dict]) -> None:
-    if not people:
-        return
+    mine = app.their_name().lower()
+    people = [p for p in people if p["name"].lower() != mine]          # they are not one of the people in their life
     graph = app.people.load_graph(ctx.user_id) or SocialGraph(user_id=ctx.user_id)
+    if not _renamed(graph, ctx.message) and not people:
+        return
     touched = {}
     for person in people:
         role = _role(person, ctx.message)
