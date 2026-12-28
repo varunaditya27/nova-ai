@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import tempfile
-from datetime import datetime
+from datetime import datetime, timezone
 
 import sqlalchemy as sa
 from sqlalchemy.pool import StaticPool
@@ -30,4 +30,5 @@ def _local() -> dict:
 
 
 def say(app, message: str, when: datetime, sitting: str = "s1"):
-    return app.orchestrator.run_turn(app.default_user_id, message, now=when, session_id=sitting)
+    now = when.astimezone(timezone.utc)          # as the app passes it; SQLite drops the zone, so a local time reads as UTC
+    return app.orchestrator.run_turn(app.default_user_id, message, now=now, session_id=sitting)
