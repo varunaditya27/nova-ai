@@ -23,3 +23,17 @@ same change.
   changes, and rules for when both changed.
 - **More tools.** Calendar and email need real accounts. Add one when something real happens at the other end.
 - **More than one person.** Every row has a `user_id`, but there is no sign-in, and `app.default_user_id` is used throughout.
+
+## Removed in `nova-v2`, to bring back later
+
+Taken out because nothing real fed or used them. The old code is on `main` as of `c857e09` (`git show c857e09:<path>`); treat it as a
+sketch of the idea, since the layers around it have changed. The full list of smaller removals is in [`POLISH_BACKLOG.md`](POLISH_BACKLOG.md).
+
+| Feature | Old code | Needed before it is worth building |
+|---|---|---|
+| Calendar, email, web search | `backend/layer8_tools/plugins/` | Real accounts or a search service, and a decision on sending data off this computer |
+| Device sync | `backend/layer12_privacy/sync_coordinator.py`, `api/routes/sync.py`, `infra/db/sync_store.py` | A client that sends changes, and rules for when both sides changed |
+| Pictures and documents | `backend/layer1_input/multimodal_normalizer/` | A vision model that fits beside the chat model, and somewhere to keep files |
+| Tone of voice | `backend/layer1_input/prosody_extractor.py` | Pitch and pace measured while transcribing, and weeks of one voice to compare with |
+| Coaching on relationships | `backend/layer5_relationship/coaching_*.py` | A clear idea of when advice about people is welcome |
+| Introducing features gradually | `backend/layer13_onboarding/feature_pacing.py` | Features that would benefit from being held back |
