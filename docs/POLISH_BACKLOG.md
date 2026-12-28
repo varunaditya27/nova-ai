@@ -124,3 +124,17 @@ real turn. If not, it went.
 - `[done]` The context window is 16384 (was 8192). It fits an 8 GB card with `gemma4:e4b`; 32768 pushes the embedding model off it. Showing 40 messages instead of 20 was tried and not kept: no gain on the year-long eval.
 - `[done]` The search of their own words skipped the last 20 messages even after a break, when only 2 are shown, so what lay between was neither seen nor searched.
 - Open: a question about the past is answered "you never told me" when its words are not literally in what Nova holds ("which city" against "Lives in Hyderabad"; `api/steps/replying.py::_unknown`).
+
+## Talking to it over months, 2026-12-29
+
+A five-month and a three-week scenario on the real model, awkward and crisis messages, and every page in a browser.
+
+- `[done]` A question to Nova ("what's my locker code?") saved her own guess as their memory.
+- `[done]` "Note that ..." saved no note, "actually cancel the licence reminder" did nothing and then removed a different reminder, and "remind me tomorrow to ..." kept "morrow to ...".
+- `[done]` Things that help or upset them were invented from errands and questions, and real requests ("don't tell me I did my best") were missed or reversed.
+- `[done]` They appeared among their own people, as did a workplace and a patient; a corrected name left two people; a friend became a partner.
+- `[done]` A short question about the past was searched together with Nova's last reply, and found the wrong thing.
+- `[done]` Old messages were handed over as the answer, so she named a job they had left.
+- `[done]` A message near the 8,000-character limit failed the whole turn: the search model takes less.
+- `[done]` "I've been saving up my pills" was not read as a crisis.
+- `[done]` The evals passed local times, which the test database read as universal time.

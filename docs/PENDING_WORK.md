@@ -5,6 +5,10 @@ same change.
 
 ## Worth doing
 
+- **A stopped goal is filed as given up.** "I've stopped running, my knee's bad" sets the goal aside for good, not paused.
+- **"Wrote letters to everyone, feeling weirdly calm"** is left to the model to judge, and `gemma4:e4b` reads it as ordinary.
+- **A follow-up that matters can wait days** behind the gap between messages Nova starts: a mother's surgery was asked about three days later.
+- **A changed fact can be missed.** "Day shifts finally" did not replace "works mostly on night shifts" when it was said.
 - **"You never told me" when they did.** A question about the past counts as unknown unless its words are literally in what Nova holds: "which city" misses "Lives in Hyderabad" (`api/steps/replying.py::_unknown`).
 - **Encryption at rest.** Postgres and Chroma hold plaintext. The practical choices are disk encryption, documented today, or encrypting the JSON payloads with a key from the system
   keychain. The second breaks searching inside words, so it needs a decision first.
