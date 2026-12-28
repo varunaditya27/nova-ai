@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 
@@ -9,6 +10,7 @@ from backend.layer3_reasoning import BESLabel
 from backend.layer6_proactivity.schemas import ItemStatus, ProactiveItem, ProactiveItemType, Timing
 
 _Kind = ProactiveItemType
+GAP = "min_gap_not_met"                     # the one hold that something heavy does not wait out
 _WORTH = {
     _Kind.EMOTIONAL_CHECK_IN.value: 0.85, _Kind.THREAD_FOLLOW_UP.value: 0.80, _Kind.UPCOMING_DATE_REMINDER.value: 0.78,
     _Kind.GOAL_CHECK_IN.value: 0.72, _Kind.RETROSPECTIVE_REFLECTION.value: 0.60, _Kind.SILENCE_BREAK.value: 0.55,
@@ -23,6 +25,9 @@ _ASLEEP = {"late_night", "early_morning"}
 _RARELY_AROUND = 0.05
 _TALKING_MINUTES = 5
 _MAX_ATTEMPTS = 5
+# Asked days later these are no use, so they do not wait out the longer gap after unanswered messages. Still one a day.
+_CANNOT_WAIT = re.compile(r"\b(surgery|operation|hospital|diagnos\w+|biopsy|scan results?|test results?|exams?|interview|"
+                          r"funeral|court|hearing|wedding)\b", re.IGNORECASE)
 _FIRST_GAP_HOURS, _LONGEST_GAP_HOURS = 48.0, 21 * 24.0
 
 
@@ -75,9 +80,15 @@ def why_not_now(timing: Timing) -> str:
         return "active_session"
     if timing.sent_today:
         return "daily_cap_reached"
+    if timing.after_crisis:
+        return "post_crisis_sensitivity"
     if timing.last_sent_at and timing.now - timing.last_sent_at < timedelta(hours=timing.min_gap_hours):
-        return "min_gap_not_met"
-    return "post_crisis_sensitivity" if timing.after_crisis else ""
+        return GAP
+    return ""
+
+
+def cannot_wait(item: ProactiveItem) -> bool:
+    return item.item_type == _Kind.THREAD_FOLLOW_UP.value and bool(_CANNOT_WAIT.search(item.content_basis))
 
 
 def why_not_this(item: ProactiveItem, timing: Timing) -> str:

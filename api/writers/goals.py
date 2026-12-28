@@ -8,9 +8,12 @@ from backend.layer6_proactivity import on_goal_date
 from backend.layer7_goals import (
     OPEN,
     Goal,
+    GoalEventType,
     GoalStatus,
     check_in,
+    gives_up,
     might_be_about_a_goal,
+    pause,
     plan,
     read_goal,
     record,
@@ -39,7 +42,10 @@ def _what_they_said(app, ctx, goals: list[Goal], now: datetime) -> None:
                               created_at=now, status=GoalStatus.ACTIVE.value, status_changed_at=now)
     take_in(goal, heard, ctx.user_message_id, now)
     if heard.goal is not None and heard.progress is not None:
-        record(goal, heard.progress, heard.step_id, ctx.user_message_id, now)
+        for_now = heard.progress is GoalEventType.ABANDONED and not gives_up(ctx.message)
+        record(goal, GoalEventType.PROGRESS_NEGATIVE if for_now else heard.progress, heard.step_id, ctx.user_message_id, now)
+        if for_now:
+            pause(goal, now)
     app.goals.save(goal)
     if heard.goal is None:
         goal.milestones, goal.habits = plan(goal, now, app.read_json)

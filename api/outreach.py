@@ -15,7 +15,17 @@ from api.transcript import recent_history
 from backend.layer3_reasoning.background_state import WINDOW_DAYS, compute_background_state
 from backend.layer3_reasoning.schemas import EmotionIntentPacket
 from backend.layer4_persona import build_system_prompt, polish, with_other_people
-from backend.layer6_proactivity import examples, expire, priority, unanswered_backoff, why_not_now, why_not_this, write_first
+from backend.layer6_proactivity import (
+    GAP,
+    cannot_wait,
+    examples,
+    expire,
+    priority,
+    unanswered_backoff,
+    why_not_now,
+    why_not_this,
+    write_first,
+)
 from backend.layer6_proactivity.schemas import ItemStatus, ProactiveItem, Timing
 from backend.layer11_safety import last_look
 from backend.pipeline import TurnContext
@@ -75,7 +85,8 @@ def check(app, now: Optional[datetime] = None) -> dict:
     live = sorted((i for i in items if i not in expired), key=lambda i: priority(i, timing), reverse=True)
     held = why_not_now(timing)
     result = {"queued": len(live), "expired": len(expired), "sent": 0, "reason": held if held and live else "nothing due"}
-    for item in [] if held else live[:_CANDIDATES]:
+    ready = [i for i in live if cannot_wait(i)] if held == GAP else [] if held else live
+    for item in ready[:_CANDIDATES]:
         result["reason"] = why_not_this(item, timing)
         if result["reason"]:
             continue

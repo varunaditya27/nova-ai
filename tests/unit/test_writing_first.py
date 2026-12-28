@@ -95,3 +95,10 @@ def test_silence_is_only_broken_when_it_is_long_for_them():
     assert on_long_silence("The bakery and the broken oven", left, 1.0, NOW) and not on_long_silence("x", left, 6.0, NOW)
     assert on_long_silence("x", left, 1.0, NOW).item_id == on_long_silence("x", left, 1.0, NOW + timedelta(days=3)).item_id
     assert on_quiet_after_a_hard_talk("x", NOW - timedelta(days=4), -0.8, NOW) and not on_quiet_after_a_hard_talk("x", left, -0.2, NOW)
+
+
+def test_only_something_heavy_is_named_as_unable_to_wait():
+    from backend.layer6_proactivity import cannot_wait
+    heavy, light = item(), item()
+    heavy.content_basis, light.content_basis = "Mum's surgery on the 18th", "A chess match tonight"
+    assert cannot_wait(heavy) and not cannot_wait(light)

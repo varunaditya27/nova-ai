@@ -31,7 +31,8 @@ A step done moves the goal by its share; progress and setbacks by a little; a ha
 keeps a streak. "I finished the resume" ends a step, not "Get an internship".
 
 Fourteen days without a word and a goal is **at risk**; thirty and it is **paused**, under "Set aside". Mentioning it
-wakes it. **Only the user completes or drops one.**
+wakes it. **Only the user completes or drops one:**
+"I've stopped for now" pauses it, and it takes words of giving up to drop it.
 
 ## What a reply knows (`mentioning.py`)
 

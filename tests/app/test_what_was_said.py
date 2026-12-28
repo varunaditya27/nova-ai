@@ -77,3 +77,16 @@ def test_old_words_do_not_outrank_what_is_true_now(say, model):
     say("long day", days=1, session="s2")
     say("where do i work?", days=40, session="s3")
     assert "how things are now" in model.last_brief
+
+
+def test_a_goal_stopped_for_now_is_paused_and_one_given_up_is_dropped(say, model, nova):
+    model.goal = {"about": "new", "title": "Run a 10k", "sure": 0.9}
+    say("i want to run a 10k")
+    model.goal = {"about": "G1", "progress": "dropped", "sure": 1}
+    say("stopped the 10k run, knee's bad")
+    def status():
+        return [g.status for g in nova.goals.load_by_status(["active", "paused", "abandoned"])]
+
+    assert status() == ["paused"]
+    say("giving up on run a 10k")
+    assert status() == ["abandoned"]

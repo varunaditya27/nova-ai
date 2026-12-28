@@ -27,8 +27,8 @@ _DONE = re.compile(
     re.I,
 )
 _LET_GO = re.compile(
-    r"\b(giving up on|gave up on|dropping it|decided not to|changed my mind about|not doing that anymore"
-    r"|not realistic|not the right time)\b",
+    r"\b(giv(?:e|ing) up|gave up|dropping (?:it|the|my)|i'?m done with|decided not to|changed my mind about"
+    r"|not doing that anymore|not realistic|not the right time)\b",
     re.I,
 )
 _BETTER = re.compile(
@@ -91,6 +91,15 @@ def record(goal: Goal, heard: GoalEventType, step_id: Optional[str], message_id:
         if step_id is None or not reach_milestone(goal, step_id, now):
             goal.progress_score = max(0.0, min(1.0, goal.progress_score + _STEP[heard]))
         _status(goal, GoalStatus.ON_TRACK if heard is _Kind.PROGRESS_POSITIVE else GoalStatus.ACTIVE, now)
+
+
+def gives_up(message: str) -> bool:
+    """"I've stopped running, my knee's bad" is for now. Only words like these let a goal go."""
+    return bool(_LET_GO.search(message.replace("\u2019", "'")))
+
+
+def pause(goal: Goal, now: datetime) -> None:
+    _status(goal, GoalStatus.PAUSED, now)
 
 
 def take_in(goal: Goal, heard: Heard, message_id: str, now: datetime) -> None:
