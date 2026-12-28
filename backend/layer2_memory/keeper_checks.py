@@ -40,6 +40,22 @@ def a_request_about_talking(message: str) -> bool:
     return bool(_A_PLEA.match(message.replace("\u2019", "'")))
 
 
+_NAMED = re.compile(r"\bname is (\w+)", re.IGNORECASE)
+_HATES_WHEN = re.compile(r"\bi (?:really )?hate (?:it )?when (?:people|you|someone)\b", re.IGNORECASE)
+
+
+def name_in(facts: list[str]) -> str:
+    """The model sometimes files "Name is Ananya" as one more fact and leaves the name itself empty."""
+    return next((m[1] for f in facts if (m := _NAMED.search(f)) and f.lower().startswith(("name", "my name"))), "")
+
+
+def asked_of_nova(message: str) -> list[str]:
+    """"don't tell me i did my best" is kept in their words when the model notes nothing: she must not say it next week."""
+    if a_request_about_talking(message) or _HATES_WHEN.search(message):
+        return [f'They said: "{message.strip()[:200]}"']
+    return []
+
+
 def introduces_themself(message: str) -> bool:
     """A cheap same-turn check, so onboarding never asks for a name in reply to being given one."""
     return bool(_NAME.search(message.replace("’", "'")))

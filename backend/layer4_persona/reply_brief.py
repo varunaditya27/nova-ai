@@ -162,8 +162,8 @@ def beside(message: str, brief: ReplyBrief) -> str:
     if brief.unknown:
         return _beside(message, brief.name, _nothing_on(brief.unknown))
     since = [f"You last spoke {brief.last_spoke}; this is a new conversation."] if brief.last_spoke else []
-    past = [f"They are asking about the past. This is what you have: {'; '.join(brief.looking_back)}. Answer from it, and say so "
-            "if it isn't there."] if brief.looking_back else []
+    past = [f"They are asking about the past. What you know about them above is how things are now; from back then you have: "
+            f"{'; '.join(brief.looking_back)}. Say so if it isn't in either."] if brief.looking_back else []
     moment = [line.strip() for line in brief.moment if line.strip()]
     note = [*since, *moment, _length_rule(brief), *past, _to_say(brief.memories)]
     return _beside(message, brief.name, " ".join(filter(None, note)))

@@ -19,6 +19,7 @@ _ROLE = re.compile(r"\b(mother|mom|mum|amma|father|dad|papa|appa|sister|brother|
                    r"son|daughter|roommate|lab partner|boss|manager|professor|dog|cat|pet)\b", re.IGNORECASE)
 _ROLE_NAME = re.compile(rf"^(my |the )?{_ROLE.pattern}$", re.IGNORECASE)
 _NOTES_KEPT = 5
+_STRANGER = re.compile(r"\b(patient|customer|client|stranger)\b", re.IGNORECASE)
 _CORRECTED = re.compile(r"\b(?:name is|it's|its) (\w+),? not (\w+)", re.IGNORECASE)    # "her name is Asha not Isha"
 _LOOSE = ("friend", "acquaintance", "")     # what the model says when it was not told; never over what they did say
 
@@ -62,6 +63,8 @@ def _describe(node, person: dict, role: str, message: str, message_id: str) -> N
 def _a_person(name: str, message: str) -> bool:
     """"joined Apollo" and "lost a patient" name a place and a stranger, not somebody in their life."""
     said = re.escape(name)
+    if _STRANGER.search(name):
+        return False
     return bool(_ROLE.search(name)) or not re.search(
         rf"\b(?:quit|joined|left|at) {said}\b|\b(?:a|an) (?:\w+ )?{said}\b", message, re.IGNORECASE)
 

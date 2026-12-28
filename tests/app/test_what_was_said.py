@@ -62,3 +62,18 @@ def test_places_and_strangers_are_not_their_people_and_a_story_does_not_change_w
         {"name": "Manipal", "relationship": "", "note": "Old workplace"}, {"name": "Patient", "relationship": "", "note": "Old"}]})
     graph = nova.people.load_graph(nova.default_user_id)
     assert {n.display_name: n.relationship_type for n in graph.nodes.values()} == {"Asha": "close_friend"}
+
+
+def test_a_name_and_a_plea_are_kept_when_the_model_half_notes_them(say, nova):
+    say("i'm Ananya", notes={"facts": ["Name is Ananya"]})
+    say("don't tell me i did my best", session="s2", notes={})
+    assert nova.their_name() == "Ananya"
+    mind = nova.memories.load_uwm(nova.default_user_id).psychological_model
+    assert [t.description for t in mind.known_triggers] == ["""They said: "don't tell me i did my best\""""]
+
+
+def test_old_words_do_not_outrank_what_is_true_now(say, model):
+    say("i work nights at Manipal", notes={"facts": ["Works at Manipal"]})
+    say("long day", days=1, session="s2")
+    say("where do i work?", days=40, session="s3")
+    assert "how things are now" in model.last_brief

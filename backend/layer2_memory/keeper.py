@@ -24,7 +24,9 @@ from .keeper_checks import (
     HYPOTHETICAL,
     TWO_FACTS,
     a_request_about_talking,
+    asked_of_nova,
     closes,
+    name_in,
     only_asking,
     own_name,
     says_what_helps,
@@ -129,12 +131,12 @@ def parse_notes(data: dict, known: dict[str, str], message: str, before: str = "
     return KeeperNotes(
         facts=[f for f in facts if is_new(f) and not HYPOTHETICAL.search(message)],
         changed=changed, confirmed=said_again,
-        name=own_name(str(data.get("name") or "").strip()[:60], message, before),
+        name=own_name(str(data.get("name") or "").strip()[:60] or name_in(_texts(data.get("facts"))), message, before),
         people=[{"name": str(p["name"]).strip()[:60], "note": str(p.get("note") or "").strip()[:200],
                  "relationship": rel if (rel := str(p.get("relationship") or "").lower()) in RELATIONSHIPS
                  else ""} for p in _dicts(data.get("people"), "name") if mentioned(p["name"])],
         helps=_texts(data.get("helps"), 3) if says_what_helps(message) else [],
-        upsets=_texts(data.get("upsets"), 3) if says_what_helps(message) else [],
+        upsets=(_texts(data.get("upsets"), 3) if says_what_helps(message) else []) or asked_of_nova(message),
         ongoing=[{"what": str(o["what"]).strip()[:200], "stressful": _is_true(o.get("stressful"))}
                  for o in _dicts(data.get("ongoing"), "what", 3) if is_new(o["what"])],
         ended=ids(data.get("ended"), "S"),
