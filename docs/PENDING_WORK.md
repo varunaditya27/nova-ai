@@ -31,9 +31,9 @@ sketch of the idea, since the layers around it have changed. The full list of sm
 
 | Feature | Old code | Needed before it is worth building |
 |---|---|---|
-| Calendar, email, web search | `backend/layer8_tools/plugins/` | Real accounts or a search service, and a decision on sending data off this computer |
-| Device sync | `backend/layer12_privacy/sync_coordinator.py`, `api/routes/sync.py`, `infra/db/sync_store.py` | A client that sends changes, and rules for when both sides changed |
-| Pictures and documents | `backend/layer1_input/multimodal_normalizer/` | A vision model that fits beside the chat model, and somewhere to keep files |
-| Tone of voice | `backend/layer1_input/prosody_extractor.py` | Pitch and pace measured while transcribing, and weeks of one voice to compare with |
-| Coaching on relationships | `backend/layer5_relationship/coaching_*.py` | A clear idea of when advice about people is welcome |
-| Introducing features gradually | `backend/layer13_onboarding/feature_pacing.py` | Features that would benefit from being held back |
+| Calendar, email, web search | the plugins folder under `backend/layer8_tools/` | Real accounts or a search service, and a decision on sending data off this computer |
+| Device sync | the sync coordinator (Layer 12), its route and its store | A client that sends changes, and rules for when both sides changed |
+| Pictures and documents | the multimodal normalizer (Layer 1) | A vision model that fits beside the chat model, and somewhere to keep files |
+| Tone of voice | the prosody extractor (Layer 1) | Pitch and pace measured while transcribing, and weeks of one voice to compare with |
+| Coaching on relationships | the coaching files (Layer 5) | A clear idea of when advice about people is welcome |
+| Introducing features gradually | feature pacing (Layer 13) | Features that would benefit from being held back |
