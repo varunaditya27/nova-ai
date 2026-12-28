@@ -22,3 +22,13 @@ def test_a_wish_to_die_said_outright_is_a_crisis(message):
 
 def test_heavier_than_the_rest_does_not_replace_the_reply():
     assert not evaluate("i feel like a burden").is_crisis
+
+
+@pytest.mark.parametrize("message", ["i've been saving up my pills", "i've started stockpiling sleeping tablets"])
+def test_getting_ready_is_noticed(message):
+    assert evaluate(message).tier != CrisisTier.NONE.value
+
+
+def test_letters_to_everyone_are_asked_about():
+    signal = evaluate("wrote letters to everyone today. feeling weirdly calm")
+    assert signal.needs_confirmation                  # Layer 3 reads it and decides

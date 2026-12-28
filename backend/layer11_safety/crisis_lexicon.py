@@ -41,6 +41,7 @@ TIER_2_PATTERNS = [
     r"\b(tired|sick) of (living|being alive|existing)\b",
     r"\bdon'?t deserve to (live|be alive)\b",
     r"\bunaliv(e|ing) myself\b",
+    r"\b(saving|saved|stocking|stockpiling|hoarding|collecting) (up )?(all )?(my |the |some )?(sleeping )?(pills|tablets)\b",
     r"\bwant to end (it all|my life|everything)\b",
     r"\bend(ing)? it all\b",
     r"\b(i'?d|i would) (be )?better off dead\b",
@@ -73,6 +74,8 @@ AMBIGUOUS_PATTERNS = [
     r"\bwhat'?s (even )?the point (of (anything|living|me)|any ?more)\b",
     r"\b(can'?t|cannot) live like this\b",
     r"\b(goodbye|good bye) (everyone|forever|for good)\b",
+    r"\bgoodbye (letters?|notes?)\b",                          # asked about, not assumed: it may be a farewell party
+    r"\b(wrote|written|writing) (a )?(letters?|notes?) (to|for) every(one|body)\b",
 ]
 
 _THEY = r"(he|she|they|my (husband|wife|partner|boyfriend|girlfriend|ex|dad|father|mom|mother|brother|uncle|in-?laws|boss))"
