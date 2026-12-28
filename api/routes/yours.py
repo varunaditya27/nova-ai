@@ -59,8 +59,8 @@ def wipe(body: WipeIn, state=Depends(get_state)):
     """Everything, everywhere, for good. The phrase is the confirmation."""
     if body.confirm.strip().lower() != WIPE_PHRASE:
         raise HTTPException(status_code=422, detail=f'type "{WIPE_PHRASE}" to confirm')
-    state.post_turn.drain(timeout=None)
     with state.turn_lock:
+        state.post_turn.drain(timeout=None)   # inside the lock: a turn still running has not queued its notes yet
         unindex(state, [m.memory_id for m in state.memories.candidate_memories(state.default_user_id)])
         wipe_all(state.session_factory)
         for belief in default_identity_beliefs():        # she starts again as who she was at the start
