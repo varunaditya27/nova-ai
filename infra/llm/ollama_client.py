@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import ollama
 
+_EMBED_CHARS = 1800        # nomic-embed-text is loaded with room for 2048 tokens; some scripts take one per letter
+
 
 class OllamaClient:
     def __init__(self, model: str, base_url: str, *,
@@ -48,4 +50,5 @@ class OllamaClient:
         return None if {self._model, f"{self._model}:latest"} & pulled else "missing"
 
     def embed(self, texts: list[str]) -> list[list[float]]:
-        return [self._client.embeddings(model=self._model, prompt=t)["embedding"] for t in texts]
+        # A longer text is refused outright and takes the whole turn with it; how it starts is enough to search by.
+        return [self._client.embeddings(model=self._model, prompt=t[:_EMBED_CHARS])["embedding"] for t in texts]
