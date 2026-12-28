@@ -11,7 +11,7 @@ from datetime import timedelta
 from api.clock import as_utc
 from api.looking_back import asks_to_remember, period
 from api.steps.tools import when_words
-from api.transcript import VISIBLE_TURNS
+from api.transcript import VISIBLE_TURNS, seen_since
 from backend.layer2_memory import cosine_similarity, recall_memories, situations_during
 from backend.layer2_memory.keeper_checks import worth_reading
 from backend.layer2_memory.schemas import EmotionVector
@@ -98,9 +98,8 @@ def _asked_to_keep(app, ctx, cue: list[float]) -> list[str]:
 
 def _their_words(app, ctx) -> list[str]:
     """What they said back then, for a detail nobody wrote down. Earlier questions about it are not answers."""
-    visible = app.messages.history(limit=VISIBLE_TURNS)
-    before = as_utc(visible[-1]["created_at"]) if visible else ctx.now
-    said = [r for r in app.messages.said_about(ctx.message, before, limit=_QUOTES * 3) if not asks_to_remember(r["content"])]
+    older = app.messages.said_about(ctx.message, seen_since(app, ctx), limit=_QUOTES * 3)
+    said = [r for r in older if not asks_to_remember(r["content"])]
     return [f'{app.clock.ago(r["created_at"], ctx.now)} they said: "{r["content"][:240]}"' for r in said[:_QUOTES]]
 
 
