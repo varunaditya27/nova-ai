@@ -75,6 +75,9 @@ missing, Nova says what it is.
 - **On Linux**, Ollama listens only to its own computer by default, which Docker is not part of. Start it with
   `OLLAMA_HOST=0.0.0.0` (and a firewall), or let Docker run it: add `--profile ollama` to the command above and set
   `OLLAMA_BASE_URL=http://ollama:11434` in `docker/.env`. The models are then downloaded for you.
+- **deepseek-r1** reasons even when told not to unless Ollama runs with `OLLAMA_GO_TEMPLATE=1`; without it short replies come back empty.
+- **gemma4:e4b on an 8 GB graphics card** keeps 2.8 GB of weights in ordinary memory. Running Ollama with
+  `LLAMA_ARG_OVERRIDE_TENSOR=per_layer_token_embd.weight=CUDA0` moves 2.2 GB of it to the card.
 - **Settings**: copy `docker/.env.example` to `docker/.env` for your time zone, the country whose helplines Nova should know, and
   the model.
 - **Stop it** with the same command and `down`. Your data stays. Privacy, in the app, exports or erases it.

@@ -34,7 +34,7 @@ llm:
     model: nomic-embed-text
   ollama:
     base_url: ${OLLAMA_BASE_URL:-http://ollama:11434}
-    context_tokens: 8192      # Ollama's default window silently cuts the start of a long prompt
+    context_tokens: 16384     # Ollama's default window silently cuts the start of a long prompt
     timeout_seconds: 120      # a hung model must fail the call (every caller degrades), not pin a worker thread
 
 memory:

@@ -114,3 +114,13 @@ real turn. If not, it went.
 - Layer 10: scores for resilience and life balance, and lifetime tallies nobody saw. Layer 11: longitudinal crisis scoring, ten undetectable signs, intervention scripts, soft guardrails, logs of checks.
 - Layer 12: the device relay, its table and conflict rules, and a hand-written cipher.
 - Columns that were written and never read, and the endpoints and response fields the app never asked for.
+
+---
+
+## Before merging, 2026-12-28
+
+- `[done]` "Forget everything" waited for the note-taker before it stopped new turns, so notes from a turn still running could be written during the wipe.
+- `[done]` Nothing tested that a database from before `nova-v2` upgrades with its rows.
+- `[done]` The context window is 16384 (was 8192). It fits an 8 GB card with `gemma4:e4b`; 32768 pushes the embedding model off it. Showing 40 messages instead of 20 was tried and not kept: no gain on the year-long eval.
+- `[done]` The search of their own words skipped the last 20 messages even after a break, when only 2 are shown, so what lay between was neither seen nor searched.
+- Open: a question about the past is answered "you never told me" when its words are not literally in what Nova holds ("which city" against "Lives in Hyderabad"; `api/steps/replying.py::_unknown`).

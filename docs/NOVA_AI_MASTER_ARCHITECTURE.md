@@ -122,6 +122,7 @@ What works on a 7B model, learned by testing against one:
 - Worked examples as earlier turns, not as text in the instructions, both for JSON and for how Nova writes.
 - "Don't" plants the idea. Say what to do.
 - `context_tokens` must be set. Ollama's default window silently drops the start of the prompt, which is who Nova is.
+  It is 16384. The reply still sees at most the last 20 messages (`api/transcript.py`): a bigger window is not a reason to show more.
 
 ---
 

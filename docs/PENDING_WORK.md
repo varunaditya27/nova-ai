@@ -5,6 +5,7 @@ same change.
 
 ## Worth doing
 
+- **"You never told me" when they did.** A question about the past counts as unknown unless its words are literally in what Nova holds: "which city" misses "Lives in Hyderabad" (`api/steps/replying.py::_unknown`).
 - **Encryption at rest.** Postgres and Chroma hold plaintext. The practical choices are disk encryption, documented today, or encrypting the JSON payloads with a key from the system
   keychain. The second breaks searching inside words, so it needs a decision first.
 - **Crisis wording in Hindi and Kannada.** The word patterns are English. Layer 3's model reads other languages, which is one reader
