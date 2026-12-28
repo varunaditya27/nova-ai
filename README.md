@@ -57,13 +57,13 @@ conversation with one person over a very long time.**
 ## Quick start
 
 **You need** [Docker](https://docs.docker.com/get-docker/) with Compose v2, [Ollama](https://ollama.com/download), and a computer that can
-run a 7B model: about 16 GB of memory and 12 GB of free disk. A graphics card makes it much faster.
+run `gemma4:e4b` (a 6.6 GB download): about 16 GB of memory and 14 GB of free disk. A graphics card makes it much faster.
 
 ```bash
 git clone https://github.com/varunaditya27/nova-ai.git
 cd nova-ai
 
-ollama pull qwen2.5:7b
+ollama pull gemma4:e4b
 ollama pull nomic-embed-text
 
 docker compose -f docker/docker-compose.yml --profile app up -d
@@ -158,7 +158,7 @@ More: [`frontend/README.md`](frontend/README.md), [`frontend/BRAND.md`](frontend
 | API | FastAPI. Reference: [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) |
 | Everything Nova keeps | PostgreSQL 16, SQLAlchemy 2, Alembic |
 | Finding memories by meaning | ChromaDB: vectors and ids, never words. Optional |
-| Models | Ollama: `qwen2.5:7b` for everything it says and reads, `nomic-embed-text` for vectors |
+| Models | Ollama: `gemma4:e4b` for everything it says and reads, `nomic-embed-text` for vectors |
 | Speech | Kokoro reads aloud, `speaches` (faster-whisper) listens. Both optional |
 | While you are away | Jobs inside the API process. What was missed while the computer was off is done at the next start |
 
@@ -173,7 +173,7 @@ Nova is a personal project and a research platform, **not a hardened product**. 
 - **One person, no sign-in.** Whoever can open the page is you. Everything is bound to this computer, and other websites are refused;
   keep it that way.
 - **Not encrypted on disk.** Forgetting is complete and tampering shows, but the database is plain. Use disk encryption.
-- **A 7B model.** It misreads things and now and then remembers one wrongly. Everything it keeps can be corrected on the Memory page. A larger
+- **A small model.** It misreads things and now and then remembers one wrongly. Everything it keeps can be corrected on the Memory page. A larger
   model is one setting.
 - **It takes a while.** A reply is two model calls: seconds on a graphics card, up to a minute on a processor alone.
 - **English first.** It copes with mixed Hindi and English; crisis wording is only covered well in English.

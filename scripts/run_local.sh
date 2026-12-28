@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ -f docker/.env ]; then set -a; . docker/.env; set +a; fi
-model="${NOVA_MAIN_MODEL:-qwen2.5:7b}"
+model="${NOVA_MAIN_MODEL:-gemma4:e4b}"
 export DATABASE_URL="${DATABASE_URL:-postgresql+psycopg://nova:${POSTGRES_PASSWORD:-nova}@127.0.0.1:5480/nova}"
 export CHROMA_HOST=127.0.0.1 CHROMA_PORT=8091
 export KOKORO_URL=http://127.0.0.1:8880

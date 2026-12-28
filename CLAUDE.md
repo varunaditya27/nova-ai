@@ -88,8 +88,8 @@ Ollama.
 
 ### The model
 
-One Ollama model (`NOVA_MAIN_MODEL`) at two temperatures: `app.read_json` reads, `app.write_text` and the reply writer write. Prompts are
-tuned against `qwen2.5:7b`. When you change one, run the evals; what reads well to you may be ignored by a 7B model.
+One Ollama model (`NOVA_MAIN_MODEL`) at two temperatures: `app.read_json` reads, `app.write_text` and the reply writer write. The default is
+`gemma4:e4b`; most prompts were first tuned against `qwen2.5:7b`. When you change one, run the evals; what reads well to you may be ignored by a small model.
 
 ## Rules that must not break
 

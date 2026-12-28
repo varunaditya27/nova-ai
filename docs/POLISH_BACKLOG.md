@@ -141,3 +141,4 @@ A five-month and a three-week scenario on the real model, awkward and crisis mes
 - `[done]` A goal stopped for now ("I've stopped running, my knee's bad") was filed as given up. It is paused; only words of giving up drop it.
 - `[done]` A follow-up on something heavy waited out the longer gap after unanswered messages, and came days late. It skips the gap, still at most one a day.
 - `[done]` The weekly story and chapters wrote about them by name, to them ("Dev was worried because your mum's...").
+- `[done]` The default model is `gemma4:e4b` (was `qwen2.5:7b`): it did better on the year-long eval and in the live scenarios.

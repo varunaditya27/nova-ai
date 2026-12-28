@@ -109,7 +109,7 @@ was changed; they cannot stop it. Nothing is encrypted at rest yet.
 
 ## 6. Models
 
-One chat model does everything (`NOVA_MAIN_MODEL`, default `qwen2.5:7b`), at two temperatures: `system1` reads and takes
+One chat model does everything (`NOVA_MAIN_MODEL`, default `gemma4:e4b`), at two temperatures: `system1` reads and takes
 notes, `system2` writes. A second, smaller model would be swapped in and out of memory every turn. `nomic-embed-text` makes
 the vectors. All of it is Ollama, on this computer.
 

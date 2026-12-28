@@ -23,11 +23,11 @@ api:
 # a second one would be swapped in and out of memory on every turn.
 llm:
   system1:
-    model: ${NOVA_MAIN_MODEL:-qwen2.5:7b}
+    model: ${NOVA_MAIN_MODEL:-gemma4:e4b}
     temperature: 0.0
     max_tokens: 700
   system2:
-    model: ${NOVA_MAIN_MODEL:-qwen2.5:7b}
+    model: ${NOVA_MAIN_MODEL:-gemma4:e4b}
     temperature: 0.4
     max_tokens: 900
   embeddings:

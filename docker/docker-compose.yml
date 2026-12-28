@@ -72,7 +72,7 @@ services:
     profiles: ["ollama"]
     environment:
       OLLAMA_HOST: ollama:11434
-      NOVA_MAIN_MODEL: ${NOVA_MAIN_MODEL:-qwen2.5:7b}
+      NOVA_MAIN_MODEL: ${NOVA_MAIN_MODEL:-gemma4:e4b}
     entrypoint: ["/bin/sh", "-c", "ollama pull \"$$NOVA_MAIN_MODEL\" && ollama pull nomic-embed-text"]
     depends_on:
       ollama: { condition: service_healthy }
@@ -85,7 +85,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://nova:${POSTGRES_PASSWORD:-nova}@postgres:5432/nova
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
-      NOVA_MAIN_MODEL: ${NOVA_MAIN_MODEL:-qwen2.5:7b}
+      NOVA_MAIN_MODEL: ${NOVA_MAIN_MODEL:-gemma4:e4b}
       NOVA_TIMEZONE: ${NOVA_TIMEZONE:-Asia/Kolkata}
       NOVA_REGION: ${NOVA_REGION:-india}
       NOVA_DATA_DIR: /data
