@@ -1,12 +1,13 @@
 import pytest
+
 pytest.importorskip("sqlalchemy")
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from backend.layer2_memory.schemas import AuditEvent, AuditEventType
-from infra.db.engine import make_engine, make_session_factory, init_db, session_scope
 import infra.db.models as models
+from backend.layer2_memory.audit import AuditEvent, AuditEventType
 from infra.db.audit_trail import PostgresAuditTrail
+from infra.db.engine import init_db, make_engine, make_session_factory, session_scope
 
 
 def _factory():
@@ -16,7 +17,7 @@ def _factory():
 
 
 def _event(reason):
-    return AuditEvent(user_id="u1", timestamp=datetime.now(timezone.utc),
+    return AuditEvent(user_id="u1", timestamp=datetime.now(UTC),
                       event_type=AuditEventType.MEMORY_CREATED, reason=reason,
                       triggered_by="test")
 
@@ -32,8 +33,7 @@ def test_append_builds_verifiable_chain():
 
 def test_chain_continues_across_restart():
     f = _factory()
-    PostgresAuditTrail(f, "u1").append(_event("first"))
-    first_hash = PostgresAuditTrail(f, "u1")._head
+    first_hash = PostgresAuditTrail(f, "u1").append(_event("first")).content_hash
     # A brand-new trail object over the same DB continues the chain.
     e2 = PostgresAuditTrail(f, "u1").append(_event("second"))
     assert e2.prev_event_hash == first_hash

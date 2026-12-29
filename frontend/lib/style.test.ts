@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeness, spectrums } from "./style";
+import { closeness, openness, spectrums } from "./style";
 
 describe("style copy", () => {
   it("turns learned preferences into plain sentences", () => {
@@ -27,5 +27,11 @@ describe("style copy", () => {
   it("describes closeness in words", () => {
     expect(closeness(0.1)).toBe("Still early");
     expect(closeness(0.9)).toBe("Very close");
+  });
+
+  it("says how much they have opened up without scoring it", () => {
+    expect(openness(0)).toMatch(/No hurry/);
+    expect(openness(4)).toContain("4 of our conversations");
+    expect(openness(30)).not.toMatch(/\d/);
   });
 });

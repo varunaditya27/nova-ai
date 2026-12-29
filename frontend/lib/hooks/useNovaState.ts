@@ -6,10 +6,11 @@ import {
   deleteGoal,
   getGoal,
   getGoals,
-  getOnboarding,
-  getProactive,
+  getNovaFirst,
   getRelationship,
   getSessions,
+  putSittingNote,
+  reachMilestone,
   updateGoal,
 } from "@/lib/api/client";
 
@@ -56,12 +57,29 @@ export function useRelationship() {
   return useQuery({ queryKey: ["relationship"], queryFn: getRelationship });
 }
 
-export function useProactive() {
-  return useQuery({ queryKey: ["proactive"], queryFn: () => getProactive(8) });
+export function useWaitingForYou() {
+  return useQuery({ queryKey: ["nova-first"], queryFn: getNovaFirst });
 }
 
-export function useOnboarding() {
-  return useQuery({ queryKey: ["onboarding"], queryFn: getOnboarding });
+export function useReachMilestone() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { goalId: string; milestoneId: string }) => reachMilestone(v.goalId, v.milestoneId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["goals"] });
+      qc.invalidateQueries({ queryKey: ["goal"] });
+    },
+  });
+}
+
+
+/** Put right what Nova noted about a conversation. */
+export function useSittingNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { key: string; note: string }) => putSittingNote(v.key, v.note),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sessions"] }),
+  });
 }
 
 export function useSessions() {

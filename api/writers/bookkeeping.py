@@ -1,0 +1,53 @@
+"""The small, model-free updates after a turn: memories that proved useful, how well Nova knows them,
+how they like replies, and whether outreach landed."""
+from __future__ import annotations
+
+from backend.layer2_memory import cosine_similarity
+from backend.layer2_memory import reinforce as stronger
+from backend.layer2_memory.audit import AuditEvent, AuditEventType
+from backend.layer6_proactivity.schemas import ItemStatus
+from backend.layer9_output import update_format_profile
+from infra.db.format_profile_store import PostgresFormatProfileStore
+
+
+def reinforce(app, ctx) -> None:
+    """A recalled memory the reply actually drew on gets stronger; an archived one comes back."""
+    if not ctx.recalled_memories:
+        return
+    reply = app.embedder.embed(ctx.response_text)
+    used_at = app.setting("memory", "reinforcement_similarity", 0.6)
+    for scored in ctx.recalled_memories:
+        memory = app.memories.get_episodic(scored.memory.memory_id)
+        if memory is None or cosine_similarity(reply, memory.embedding) < used_at:
+            continue
+        signal = max(0.0, min(1.0, scored.score))
+        memory.S_current = min(2.0, stronger(memory.S_current, signal))
+        memory.is_archived = False
+        app.memories.save_episodic(memory)
+        app.audit.append(AuditEvent(
+            user_id=ctx.user_id, timestamp=ctx.now, event_type=AuditEventType.MEMORY_REINFORCED,
+            memory_id=memory.memory_id, session_id=ctx.session_id, score_at_event=round(signal, 4),
+            reason="It came up in a reply", triggered_by="reinforce"))
+
+
+def _format_profile(app, ctx) -> None:
+    store = PostgresFormatProfileStore(app.session_factory, ctx.user_id)
+    store.save(update_format_profile(store.load(), ctx.message))
+
+
+def _outreach_response(app, ctx) -> None:
+    """What they just wrote answers something Nova sent first."""
+    sent = app.queue.load(statuses=[ItemStatus.SENT.value]) if ctx.answers_outreach else []
+    if sent:
+        item = max(sent, key=lambda i: i.sent_at)
+        item.status = ItemStatus.RESPONDED.value
+        app.queue.upsert(item)
+
+
+def know_them_better(app, ctx) -> None:
+    emotion = ctx.emotion_intent.primary_emotion
+    app.relationship.record_turn(
+        ctx.session_id or "default", user_message=ctx.message, feeling=emotion.intensity,
+        opened_up=emotion.intensity > 0.6 and emotion.valence < 0)
+    _format_profile(app, ctx)
+    _outreach_response(app, ctx)

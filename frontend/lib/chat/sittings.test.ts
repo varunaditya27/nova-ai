@@ -26,6 +26,8 @@ function msg(
     bookmark_category: null,
     is_milestone: false,
     milestone_label: null,
+    from_nova_first: false,
+    redacted: false,
   };
 }
 

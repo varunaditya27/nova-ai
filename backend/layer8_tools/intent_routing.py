@@ -1,8 +1,8 @@
-"""SC-1 keyword-based intent routing fallback (architecture doc §5).
+"""SC-1 — which tool, if any, a message asks for.
 
-Split out of ``tool_manager.py``: the conservative (tool, operation) keyword rules used
-both as the deterministic fallback when no ``intent_fn`` is injected, and to constrain
-the LLM param-extractor (which only enriches parameters, never re-routes).
+A tool fires only on a *request addressed to Nova* — an imperative or a "can you …" opener — never on
+a bare keyword: "my meeting stresses me out" or "that song reminded me of my dad" are conversation,
+and hijacking them into a form would derail exactly the moments that matter.
 """
 
 from __future__ import annotations
@@ -10,69 +10,51 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from backend.layer8_tools.schemas import ActionType, ToolIntent
-
-# A tool fires only on a *request addressed to Nova* — an imperative or "can you …" opener — never
-# on a bare keyword: "my meeting stresses me out" or "that song reminded me of my dad" are
-# conversation, and hijacking them into a tool form would derail exactly the moments that matter.
-_REQUEST_OPENER = (r"^\W*(?:(?:hey |hi )?nova\W+)?(?:(?:i need|i want|i'd like|i would like) you to |"
-                   r"(?:can|could|would|will) you )?(?:please |pls )?")
+_OPENER = (r"^\W*(?:(?:actually|also|and|oh|wait|ok|okay)\W+)*(?:(?:hey |hi |ok |okay )?nova\W+)?"
+           r"(?:(?:i need|i want|i'd like|i would like) you to |(?:can|could|would|will) you )?(?:please |pls )?")
+_REMINDER = r"(?:my |the |that |this |all |every |any )*(?:my )?reminders?\b"
+_NAMED = rf"(?:(?:my|the|that) (?:[\w'-]+ ){{1,3}}reminders?\b|{_REMINDER})"      # "cancel the licence reminder"
+_NOTE = r"(?:my |the |that |this |all |every |any )*(?:my )?notes?\b"
 
 
-def _request(verbs: str, rest: str = "") -> re.Pattern:
-    return re.compile(_REQUEST_OPENER + r"(?:" + verbs + r")\b" + rest, re.I)
+def _ask(pattern: str) -> re.Pattern:
+    return re.compile(_OPENER + pattern, re.IGNORECASE)
 
 
-_KEYWORD_RULES = [
-    (_request(r"search|google|look up|find online"), "web_search", "search"),
-    (re.compile(r"\bremind me (?:to|about|that|of|at|in|on|tomorrow|tonight|next|every)\b|"
-                r"\b(?:set|create|add) (?:a |an )?reminder\b", re.I), "reminders", "create_reminder"),
-    (_request(r"email"), "email", "draft"),
-    (_request(r"send|write|draft|compose", r"(?: an?| the| my| quick)* e-?mail\b"), "email", "draft"),
-    (_request(r"schedule|book|set up|add|put|create", r".*\b(?:calendar|meeting|appointment|event|call)\b"),
-     "calendar", "create_event"),
-    (_request(r"take a note|make a note|jot (?:this |that )?down|write (?:this |that )?down"),
-     "notes", "create_note"),
+_RULES = [
+    (_ask(r"(?:clear|delete|cancel|remove) all (?:my )?reminders\b"), "reminders", "clear"),
+    (_ask(r"(?:clear|delete|remove) all (?:my )?notes\b"), "notes", "clear"),
+    (_ask(rf"(?:cancel|delete|remove|drop|forget) {_NAMED}"), "reminders", "delete"),
+    (_ask(rf"(?:delete|remove) {_NOTE}"), "notes", "delete"),
+    (_ask(rf"(?:show|list|what are|what're|read|tell me|do i have) {_REMINDER}"), "reminders", "list"),
+    (re.compile(r"^\W*what (?:are my|do i have for) reminders\b|^\W*any reminders\b", re.I), "reminders", "list"),
+    (_ask(rf"(?:show|list|what are|what're|read|tell me) (?:me )?{_NOTE}"), "notes", "list"),
+    (_ask(r"(?:mark|tick off) .*\b(?:done|off|complete)\b"), "reminders", "complete"),
+    # "remind me of my dad" and "remind me what i said" ask for something else.
+    (re.compile(r"(?<!\byou )(?<!\bnever )\bremind me\b(?!(?: again)? (?:of|why|what|how|who|where)\b)|"
+                r"\b(?:ping|nudge|buzz) me (?:at|in|on|tomorrow|tonight|next)\b|"
+                r"\bdon'?t let me forget to\b|"
+                r"\b(?:set|create|add) (?:me )?(?:a |an )?reminder\b", re.I), "reminders", "create"),
+    (_ask(r"(?:schedule|book|set up|add|put|create)\b.*\b(?:calendar|meeting|appointment|event|call)\b"),
+     "reminders", "create"),
+    (_ask(r"(?:take|make|save|add|keep) (?:a |this )?note\b|" + _OPENER[1:] +
+          r"(?:note (?:that\b|(?:this |that )?down)|(?:jot|write) (?:this |that )?down)\b"), "notes", "create"),
+    (re.compile(r"^\W*note\s*:", re.I), "notes", "create"),
 ]
 
-
-def keyword_route(message: str) -> Optional[tuple[str, str]]:
-    """Conservative (tool, operation) routing — the low-false-positive gate shared by the
-    deterministic fallback and the LLM param-extractor (which only enriches, never re-routes)."""
-    for pattern, tool, operation in _KEYWORD_RULES:
-        if pattern.search(message or ""):
-            return tool, operation
-    return None
+_ASKS_TO_KEEP = re.compile(r"\bremind\b|\bdon'?t (?:let me )?forget\b|\b(?:ping|nudge) me\b", re.I)
+_SAYS_KEPT = re.compile(r"\bgot it\b|\bi(?:'ve| have) got\b|\bwill do\b|"
+                        r"\bremind(?:er)?\b|\bi(?:'ll| will) ping\b|\bnoted\b|\bsee you at\b", re.I)
+NOT_KEPT = ("I haven't saved a reminder for that. Say \"remind me\" with what and when, or \"note that\" and the thing, "
+            "and I will.")
 
 
-def extract_search_query(message: str) -> str:
-    """Deterministic web-search query extraction (strip the lead-in marker)."""
-    low = (message or "").lower()
-    for marker in ("search for ", "look up ", "search "):
-        if marker in low:
-            return message[low.index(marker) + len(marker):].strip()
-    return (message or "").strip()
+def false_promise(message: str, reply: str) -> bool:
+    """For a reply no tool wrote: they asked to be reminded, and it talks as if that were arranged."""
+    return bool(_ASKS_TO_KEEP.search(message.replace("’", "'")) and _SAYS_KEPT.search(reply.replace("’", "'")))
 
 
-def coerce_intent(raw) -> Optional[ToolIntent]:
-    """Normalize an injected ``intent_fn``'s raw output (dict or ToolIntent) to a ToolIntent."""
-    if raw is None or isinstance(raw, ToolIntent):
-        return raw
-    if isinstance(raw, dict) and raw.get("tool_name"):
-        return ToolIntent(
-            tool_name=raw["tool_name"], operation=raw.get("operation", ""),
-            action_type=raw.get("action_type", ActionType.READ.value),
-            parameters=raw.get("parameters", {}), confidence=raw.get("confidence", 0.0),
-            raw_text=raw.get("raw_text", ""))
-    return None
-
-
-def keyword_intent(message: str) -> Optional[ToolIntent]:
-    """The deterministic fallback ToolIntent when no intent_fn is injected."""
-    route = keyword_route(message)
-    if route is None:
-        return None
-    tool, operation = route
-    params = {"query": extract_search_query(message)} if tool == "web_search" else {}
-    return ToolIntent(tool_name=tool, operation=operation, parameters=params,
-                      confidence=0.5, raw_text=message)
+def route(message: str) -> Optional[tuple[str, str]]:
+    """``(tool, operation)``, or None for conversation."""
+    text = (message or "").replace("’", "'")
+    return next(((tool, op) for pattern, tool, op in _RULES if pattern.search(text)), None)

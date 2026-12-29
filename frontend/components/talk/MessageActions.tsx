@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Bookmark, Copy, Star, Volume2, VolumeX } from "lucide-react";
-import { useAnnotate } from "@/lib/hooks/useVault";
+import { Bookmark, Copy, Ellipsis, Eraser, Star, Volume2, VolumeX } from "lucide-react";
+import { ForgetConfirm } from "@/components/ui/ForgetConfirm";
+import { useAnnotate, useForgetMessage } from "@/lib/hooks/useVault";
 import { useToast } from "@/lib/hooks/useToast";
 import { useAcoustics } from "@/lib/hooks/useAcoustics";
 import { cn } from "@/lib/cn";
@@ -15,7 +16,7 @@ const chip =
 
 /**
  * What you can do with one message: keep it, mark it as a moment that mattered, copy it, hear it.
- * Hidden until you hover or focus (always shown on touch) so the thread stays a conversation.
+ * Hidden until you hover, focus, or tap the dots, so the thread stays a conversation.
  */
 export function MessageActions({
   message,
@@ -27,9 +28,11 @@ export function MessageActions({
   onSpeak?: () => void;
 }) {
   const { bookmark, milestone } = useAnnotate();
+  const forget = useForgetMessage();
   const { toast } = useToast();
   const { play } = useAcoustics();
-  const [panel, setPanel] = useState<null | "save" | "moment">(null);
+  const [panel, setPanel] = useState<null | "save" | "moment" | "forget">(null);
+  const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState("");
   const [label, setLabel] = useState("");
 
@@ -66,9 +69,18 @@ export function MessageActions({
 
   return (
     <div className="mt-2">
+      {/* Without a pointer to hover with, one small button stands in for the row. */}
+      <button
+        className={cn(chip, "hidden px-0 [@media(hover:none)]:inline-flex", open && "[@media(hover:none)]:hidden")}
+        onClick={() => setOpen(true)}
+        aria-label="What to do with this message"
+      >
+        <Ellipsis size={18} aria-hidden />
+      </button>
       <div
         className={cn(
-          "flex flex-wrap items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100",
+          "flex flex-wrap items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100",
+          open ? "[@media(hover:none)]:opacity-100" : "[@media(hover:none)]:hidden",
           panel && "opacity-100",
         )}
       >
@@ -140,6 +152,13 @@ export function MessageActions({
         >
           <Copy size={15} aria-hidden /> Copy
         </button>
+        <button
+          className={chip}
+          onClick={() => setPanel(panel === "forget" ? null : "forget")}
+          aria-expanded={panel === "forget"}
+        >
+          <Eraser size={15} aria-hidden /> Forget
+        </button>
       </div>
 
       {panel === "save" && (
@@ -177,6 +196,24 @@ export function MessageActions({
           >
             No folder
           </button>
+        </div>
+      )}
+
+      {panel === "forget" && (
+        <div className="mt-2 max-w-xl">
+          <ForgetConfirm
+            what="what we said here"
+            busy={forget.isPending}
+            onKeep={() => setPanel(null)}
+            onForget={() =>
+              forget.mutate(message.message_id, {
+                onSuccess: () =>
+                  toast("Forgotten.", "The words, and everything I took from them."),
+                onError: () =>
+                  toast("I couldn’t forget that", "Nothing was changed. Please try again."),
+              })
+            }
+          />
         </div>
       )}
 

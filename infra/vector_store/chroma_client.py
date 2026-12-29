@@ -1,37 +1,32 @@
-"""ChromaDB vector store wrapper (HttpClient against the dockerised chroma service)."""
+"""ChromaDB over HTTP. It holds vectors and ids only: the words live in Postgres, so forgetting has
+one place to reach."""
 from __future__ import annotations
+
+from typing import Optional
 
 import chromadb
 
-from infra.vector_store.collections import COLLECTIONS
+_NAMES = {"episodic": "episodic_memory"}
 
 
 class ChromaVectorStore:
-    def __init__(self, host: str, port: int):
+    def __init__(self, host: str, port: int) -> None:
         self._client = chromadb.HttpClient(host=host, port=int(port))
 
-    def _collection(self, logical: str):
-        spec = COLLECTIONS[logical]
-        return self._client.get_or_create_collection(name=spec["name"], metadata=spec["metadata"])
+    def _collection(self, name: str):
+        return self._client.get_or_create_collection(name=_NAMES[name], metadata={"hnsw:space": "cosine"})
 
-    def add(self, collection, ids, embeddings, metadatas=None, documents=None):
-        self._collection(collection).add(
-            ids=list(ids), embeddings=list(embeddings),
-            metadatas=metadatas, documents=documents)
+    def upsert(self, collection: str, ids: list[str], embeddings: list[list[float]],
+               metadatas: Optional[list[dict]] = None) -> None:
+        self._collection(collection).upsert(ids=ids, embeddings=embeddings, metadatas=metadatas)
 
-    def query(self, collection, embedding, n_results=3, where=None) -> list[dict]:
-        res = self._collection(collection).query(
-            query_embeddings=[list(embedding)], n_results=n_results, where=where)
-        ids = res.get("ids", [[]])[0]
-        dists = res.get("distances", [[]])[0]
-        metas = res.get("metadatas", [[]])[0]
-        docs = res.get("documents", [[]])[0]
-        return [
-            {"id": ids[i], "distance": dists[i] if dists else None,
-             "metadata": metas[i] if metas else None,
-             "document": docs[i] if docs else None}
-            for i in range(len(ids))
-        ]
+    def query(self, collection: str, embedding: list[float], n_results: int, where: Optional[dict] = None) -> list[str]:
+        """The ids nearest to ``embedding``, nearest first."""
+        found = self._collection(collection).query(query_embeddings=[embedding], n_results=n_results, where=where)
+        return found["ids"][0]
 
-    def delete(self, collection, ids):
-        self._collection(collection).delete(ids=list(ids))
+    def delete(self, collection: str, ids: list[str]) -> None:
+        self._collection(collection).delete(ids=ids)
+
+    def count(self, collection: str) -> int:
+        return self._collection(collection).count()

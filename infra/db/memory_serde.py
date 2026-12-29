@@ -65,7 +65,8 @@ def from_jsonable(tp: Any, data: Any) -> Any:
         item_tp = args[0] if args else Any
         return [from_jsonable(item_tp, x) for x in data]
     if origin is dict:
-        return dict(data)
+        args = get_args(tp)
+        return {k: from_jsonable(args[1], v) for k, v in data.items()} if args else dict(data)
     if dataclasses.is_dataclass(tp):
         hints = _hints(tp)
         return tp(**{f.name: from_jsonable(hints[f.name], data[f.name])

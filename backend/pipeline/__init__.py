@@ -1,25 +1,10 @@
-"""Pipeline — conversation wiring.
+"""Pipeline — conversation wiring: the order of the layers, and nothing else.
 
-Pure orchestration: the pipeline contains zero business logic. It sequences the 13 layers and
-threads data between them; every layer step is injected, so refactoring a layer never changes
-pipeline code except the import. See `conversation_orchestrator.ConversationOrchestrator` for the
-turn entry point and the enforced cross-layer invariants.
+See ``conversation_orchestrator`` for the turn entry point and the cross-layer invariants, and
+``turn`` for the data a turn carries.
 """
 
-from backend.pipeline.conversation_orchestrator import (
-    ConversationOrchestrator,
-    OrchestratedOutput,
-    PipelineSteps,
-    TurnContext,
-    route_system,
-    run_system1,
-    run_system2,
-)
-from backend.pipeline.proactive_pipeline import run_proactive_check
-from backend.pipeline.state_updater import run_state_update
+from backend.pipeline.conversation_orchestrator import CRISIS_FALLBACK, ConversationOrchestrator
+from backend.pipeline.turn import PipelineSteps, TurnContext, TurnFailed
 
-__all__ = [
-    "ConversationOrchestrator", "OrchestratedOutput", "PipelineSteps", "TurnContext",
-    "route_system", "run_system1", "run_system2",
-    "run_proactive_check", "run_state_update",
-]
+__all__ = ["CRISIS_FALLBACK", "ConversationOrchestrator", "PipelineSteps", "TurnContext", "TurnFailed"]

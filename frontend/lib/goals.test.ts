@@ -11,6 +11,7 @@ describe("goals copy", () => {
     expect(streakWords(0, "daily")).toContain("Tell me");
     expect(streakWords(1, "daily")).toBe("1 day in a row");
     expect(streakWords(3, "weekly")).toBe("3 weeks in a row");
-    expect(habitCadence("weekdays")).toBe("on weekdays");
+    expect(habitCadence("daily")).toBe("every day");
+    expect(habitCadence("weekly", 3)).toBe("three times a week");
   });
 });

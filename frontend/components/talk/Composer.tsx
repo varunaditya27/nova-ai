@@ -76,6 +76,7 @@ export function Composer({
             }
           }}
           rows={1}
+          maxLength={8000}
           placeholder={placeholder}
           aria-describedby="say-hint"
           className="read max-h-[220px] min-h-11 flex-1 resize-none overflow-y-hidden bg-transparent py-2 outline-none placeholder:text-mute"
@@ -130,7 +131,12 @@ export function Composer({
             ? "Listening… let go when you’re done."
             : dictation.transcribing
               ? "Writing down what you said…"
-              : (dictation.error ?? "Enter sends · Shift+Enter for a new line")}
+              : (dictation.error ?? (
+                  // A phone has no Shift+Enter to tell you about.
+                  <span className="[@media(hover:none)]:hidden">
+                    Enter sends · Shift+Enter for a new line
+                  </span>
+                ))}
         </p>
         <button
           onClick={onToggleReadAloud}

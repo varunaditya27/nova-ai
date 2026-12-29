@@ -3,21 +3,23 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   getCalendar,
-  getLatestSummary,
+  getChapters,
+  getLookBacks,
   getMuseum,
   getSummaries,
 } from "@/lib/api/client";
 
-/** Weekly chapters (Layer 10 longitudinal summaries), newest first. */
+/** The weeks (Layer 10 longitudinal summaries), newest first. */
 export function useSummaries() {
   return useQuery({ queryKey: ["summaries"], queryFn: () => getSummaries(12) });
 }
 
-export function useLatestSummary() {
-  return useQuery({
-    queryKey: ["summary", "latest"],
-    queryFn: getLatestSummary,
-  });
+export function useChapters() {
+  return useQuery({ queryKey: ["chapters"], queryFn: getChapters });
+}
+
+export function useLookBacks() {
+  return useQuery({ queryKey: ["look-backs"], queryFn: getLookBacks });
 }
 
 export function useCalendar(start?: string, end?: string) {

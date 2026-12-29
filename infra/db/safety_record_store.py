@@ -1,20 +1,17 @@
-"""Postgres-backed Layer-11 Safety Record — the tamper-evident SHA-256 hash chain (§8).
-
-Wraps the real, in-memory ``backend.layer11_safety.safety_record.SafetyRecord`` rather than
-reimplementing its chain math: on each append, prior entries are loaded into a fresh in-memory
-``SafetyRecord``, the real ``.append()``/``.verify_chain()`` methods do the actual work, and only
-the new entry is persisted. Distinct from ``PostgresSafetyLog`` (the raw ``CrisisSignal`` dump
-that feeds SC-4's dependency monitor) -- this is the formal, verifiable accountability record.
-"""
+"""The tamper-evident safety record (``backend/layer11_safety/safety_record.py``), kept in Postgres: the chain is loaded,
+the real ``append`` and ``verify_chain`` do the work, and only the new entry is written."""
 from __future__ import annotations
 
+import threading
 from typing import Optional
 
+import infra.db.models as m
 from backend.layer11_safety.safety_record import SafetyRecord
 from backend.layer11_safety.schemas import SafetyRecordEntry
-import infra.db.models as m
 from infra.db.engine import session_scope
 from infra.db.memory_serde import from_jsonable, to_jsonable
+
+_APPENDING = threading.Lock()
 
 
 class PostgresSafetyRecordStore:
@@ -32,12 +29,12 @@ class PostgresSafetyRecordStore:
 
     def append(self, entry_type: str, detail: str = "", tier: Optional[str] = None,
                session_id: Optional[str] = None, content: str = "", now=None) -> SafetyRecordEntry:
-        record = self._load()
-        entry = record.append(entry_type, detail=detail, tier=tier, session_id=session_id,
-                              content=content, now=now)
-        with session_scope(self._sf) as s:
-            s.add(m.SafetyRecordEntry(
-                user_id=self._user_id, entry_id=entry.entry_id, payload=to_jsonable(entry)))
+        with _APPENDING:
+            entry = self._load().append(entry_type, detail=detail, tier=tier, session_id=session_id,
+                                        content=content, now=now)
+            with session_scope(self._sf) as s:
+                s.add(m.SafetyRecordEntry(
+                    user_id=self._user_id, entry_id=entry.entry_id, payload=to_jsonable(entry)))
         return entry
 
     def verify_chain(self) -> bool:

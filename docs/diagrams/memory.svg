@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 400" width="980" height="400" role="img" aria-label="A message is read by the Keeper after the reply and becomes facts, moments and situations. Moments fade unless they matter or come back; when several say the same thing they become one fact. A fact that changes keeps what it was before." font-family="ui-monospace, 'IBM Plex Mono', Menlo, monospace" font-size="12">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#1a1a1a"/></marker>
+<marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#800000"/></marker>
+<marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#006680"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#006600"/></marker>
+<marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#b45309"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="979" height="399" fill="#faf7f5" stroke="#d9d0c8"/>
+<text x="22" y="28" font-size="11" fill="#1a1a1a" font-weight="700">HOW SOMETHING THEY SAID BECOMES SOMETHING NOVA KNOWS</text>
+<rect x="22" y="150" width="130" height="56" fill="#800000" stroke="#800000" stroke-width="1.3"/>
+<text x="87.0" y="175.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#faf7f5">What they said</text>
+<text x="87.0" y="191.5" text-anchor="middle" font-size="10.5" fill="#faf7f5">after the reply</text>
+<rect x="192" y="150" width="150" height="56" fill="#f5e8d2" stroke="#1a1a1a" stroke-width="1.3"/>
+<text x="267.0" y="175.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#1a1a1a">The Keeper</text>
+<text x="267.0" y="191.5" text-anchor="middle" font-size="10.5" fill="#5a524b">one model call</text>
+<rect x="412" y="60" width="220" height="56" fill="#e3eff2" stroke="#006680" stroke-width="1.3"/>
+<text x="522.0" y="85.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#006680">Facts</text>
+<text x="522.0" y="101.5" text-anchor="middle" font-size="10.5" fill="#5a524b">always there, surer each time</text>
+<rect x="412" y="150" width="220" height="56" fill="#e3eff2" stroke="#006680" stroke-width="1.3"/>
+<text x="522.0" y="175.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#006680">Moments</text>
+<text x="522.0" y="191.5" text-anchor="middle" font-size="10.5" fill="#5a524b">recalled by meaning, fading</text>
+<rect x="412" y="240" width="220" height="56" fill="#e3eff2" stroke="#006680" stroke-width="1.3"/>
+<text x="522.0" y="265.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#006680">What is going on</text>
+<text x="522.0" y="281.5" text-anchor="middle" font-size="10.5" fill="#5a524b">until it is over, or goes quiet</text>
+<path d="M152 178.0 L190 178.0" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M342 178.0 L377.0 178.0 L377.0 88.0 L410 88.0" fill="none" stroke="#006680" stroke-width="1.5" marker-end="url(#t)"/>
+<path d="M342 178.0 L410 178.0" fill="none" stroke="#006680" stroke-width="1.5" marker-end="url(#t)"/>
+<path d="M342 178.0 L377.0 178.0 L377.0 268.0 L410 268.0" fill="none" stroke="#006680" stroke-width="1.5" marker-end="url(#t)"/>
+<rect x="722" y="60" width="236" height="56" fill="#e3eff2" stroke="#006680" stroke-width="1.3"/>
+<text x="840.0" y="85.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#006680">What used to be so</text>
+<text x="840.0" y="101.5" text-anchor="middle" font-size="10.5" fill="#5a524b">kept with the day it changed</text>
+<path d="M632 88.0 L720 88.0" fill="none" stroke="#006680" stroke-width="1.5" marker-end="url(#t)"/>
+<text x="677.0" y="82.0" text-anchor="middle" font-size="10.5" fill="#006680">changed</text>
+<rect x="722" y="150" width="236" height="56" fill="#e6f1e6" stroke="#006600" stroke-width="1.3"/>
+<text x="840.0" y="175.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#006600">Faded</text>
+<text x="840.0" y="191.5" text-anchor="middle" font-size="10.5" fill="#5a524b">comes to mind no more</text>
+<path d="M632 178.0 L720 178.0" fill="none" stroke="#006600" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#g)"/>
+<text x="677.0" y="172.0" text-anchor="middle" font-size="10.5" fill="#006600">decay</text>
+<path d="M522 150 L522 118" fill="none" stroke="#006600" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#g)"/>
+<text x="530" y="138" text-anchor="start" font-size="10.5" fill="#006600">three that say the same become one</text>
+<rect x="722" y="240" width="236" height="56" fill="#f6e6e6" stroke="#800000" stroke-width="1.3"/>
+<text x="840.0" y="265.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#800000">Kept whole</text>
+<text x="840.0" y="281.5" text-anchor="middle" font-size="10.5" fill="#5a524b">big moments, and what they pinned</text>
+<path d="M632 190 L677 190 L677 268 L720 268" fill="none" stroke="#800000" stroke-width="1.5" marker-end="url(#m)"/>
+<rect x="412" y="330" width="546" height="44" fill="#800000" stroke="#800000" stroke-width="1.3"/>
+<text x="685.0" y="349.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#faf7f5">The next reply</text>
+<text x="685.0" y="365.5" text-anchor="middle" font-size="10.5" fill="#faf7f5">facts · up to three moments · what is going on</text>
+<path d="M522 296 L522 328" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#a)"/>
+</svg>

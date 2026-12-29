@@ -13,7 +13,7 @@ const POINTS = [
   },
   {
     title: "You can make it forget",
-    body: "Ask Nova to forget something and it can never bring it up again. You get a signed receipt. The original message stays in your conversation history.",
+    body: "Ask Nova to forget something and it can never bring it up again. You get a signed receipt, and the messages it came from go too, unless you’d rather keep them.",
   },
   {
     title: "Tampering shows",

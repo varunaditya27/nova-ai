@@ -1,6 +1,6 @@
 /**
  * The relationship stages, in plain words. `meaning` mirrors what Nova's behaviour actually changes
- * at each stage (backend: layer4 relationship_manager) — it is a description, not decoration.
+ * at each stage (backend: api/steps/replying.py and Layer 6's timing gate) — it is a description, not decoration.
  * `upTo` is the last session count that still belongs to the stage.
  */
 export type Stage = {
@@ -16,35 +16,35 @@ export const STAGES: Stage[] = [
     name: "Just meeting",
     upTo: 3,
     meaning:
-      "Nova keeps things light and doesn’t bring up past conversations yet — it’s still learning who you are.",
+      "We’ve only just met. I’ll be warm, but I won’t act like an old friend, and I won’t write to you first.",
   },
   {
     id: "acquaintance",
     name: "Getting comfortable",
     upTo: 15,
     meaning:
-      "Nova may gently mention things you’ve told it before, and asks a few more questions.",
+      "I’m still getting to know you. I’ll write first now and then, to ask how something you told me about went.",
   },
   {
     id: "developing",
     name: "Building trust",
     upTo: 40,
     meaning:
-      "Nova refers back to earlier conversations naturally and follows up on what matters to you.",
+      "We know each other well enough to tease a little and pick up old topics.",
   },
   {
     id: "established",
     name: "Old friends",
     upTo: 100,
     meaning:
-      "Nova draws freely on your shared history, and can tell you when something seems off.",
+      "I know you well. I’ll be direct, and say so when I notice a pattern.",
   },
   {
     id: "close",
     name: "Close",
     upTo: null,
     meaning:
-      "Nova is fully at ease with you. It can say hard things kindly, and it remembers across years.",
+      "We go back a long way. I can say the thing others wouldn’t.",
   },
 ];
 

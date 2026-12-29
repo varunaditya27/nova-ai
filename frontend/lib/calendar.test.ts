@@ -1,27 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { buildDays, mondayOffset, monthRange, quiltTone } from "@/lib/calendar";
+import { buildDays, dayRange, mondayOffset, monthRange, quiltTone } from "@/lib/calendar";
 
 describe("buildDays", () => {
-  it("enumerates an inclusive UTC day range with counts and weekdays", () => {
-    const days = buildDays("2026-07-06T00:00:00Z", "2026-07-08T12:00:00Z", {
-      "2026-07-07": 9,
-    });
-    expect(days.map((d) => d.date)).toEqual([
-      "2026-07-06",
-      "2026-07-07",
-      "2026-07-08",
-    ]);
-    expect(days.find((d) => d.date === "2026-07-07")?.count).toBe(9);
-    expect(days.find((d) => d.date === "2026-07-08")?.count).toBe(0);
-    expect(days[0].dow).toBe(1); // 2026-07-06 is a Monday
+  it("has every day of the month, with what was said on it", () => {
+    const days = buildDays(2026, 6, { "2026-07-07": 9 });
+    expect(days).toHaveLength(31);
+    expect(days[6]).toEqual({ date: "2026-07-07", count: 9, dow: 2 });
+    expect(days[7].count).toBe(0);
   });
 });
 
-describe("monthRange / mondayOffset", () => {
-  it("spans the whole UTC month", () => {
-    const r = monthRange(2026, 1); // February 2026
-    expect(r.start.startsWith("2026-02-01")).toBe(true);
-    expect(r.end.startsWith("2026-02-28")).toBe(true);
+describe("where you are, not in Greenwich", () => {
+  it("opens a day at your own midnight", () => {
+    const { start, end } = dayRange("2026-12-26");
+    expect(new Date(start).getHours()).toBe(0);
+    expect(new Date(start).getDate()).toBe(26);
+    expect(new Date(end).getDate()).toBe(26);
+    expect(new Date(end).getHours()).toBe(23);
+  });
+  it("spans the whole month", () => {
+    const { start, end } = monthRange(2026, 1);
+    expect([new Date(start).getMonth(), new Date(start).getDate()]).toEqual([1, 1]);
+    expect([new Date(end).getMonth(), new Date(end).getDate()]).toEqual([1, 28]);
   });
   it("starts the week on Monday", () => {
     expect(mondayOffset(1)).toBe(0); // Monday

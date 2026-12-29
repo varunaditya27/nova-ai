@@ -1,4 +1,4 @@
-"""Tests for the Safety Record — tamper-evident audit trail (architecture doc §8)."""
+"""Tests for the Safety Record — tamper-evident audit trail."""
 
 from backend.layer11_safety.safety_record import SafetyRecord
 from backend.layer11_safety.schemas import CrisisTier, SafetyRecordEntry

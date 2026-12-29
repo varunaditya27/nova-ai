@@ -9,6 +9,7 @@ docs/
 nova-data/
 frontend/
 film/
+evals/
 **/node_modules/
 **/.next/
 .pytest_cache/

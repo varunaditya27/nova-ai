@@ -1,6 +1,6 @@
 import type { PersonOut } from "@/lib/api/types";
 
-/** How things feel between you and someone, in a sentence — never a score. */
+/** How things feel between you and someone, in a sentence, never a score. Nothing when there is nothing to say yet. */
 export function feeling(
   p: Pick<PersonOut, "relationship_valence" | "valence_trend">,
 ): string {
@@ -9,10 +9,10 @@ export function feeling(
       ? "Things sound warm between you"
       : p.relationship_valence < -0.3
         ? "Things sound strained between you"
-        : "Your feelings about them sound mixed, or simply even";
-  if (p.valence_trend > 0.1) return `${base}, and getting better.`;
-  if (p.valence_trend < -0.1) return `${base}, and getting harder lately.`;
-  return `${base}.`;
+        : "";
+  const lately = p.valence_trend > 0.1 ? "getting better" : p.valence_trend < -0.1 ? "getting harder lately" : "";
+  if (!base) return lately && `Things are ${lately} between you.`;
+  return lately ? `${base}, and ${lately}.` : `${base}.`;
 }
 
 const RELATIONSHIP: Record<string, string> = {
@@ -39,12 +39,27 @@ export function relationshipLabel(type: string): string {
   return RELATIONSHIP[type] ?? tidy(type);
 }
 
+/** Every kind, for a picker. */
+export const RELATIONSHIPS = Object.entries(RELATIONSHIP);
+
+/** "Your sister", when you have said so; else the kind of relationship. Amma is not "Your amma". */
+export function whoTheyAre(p: Pick<PersonOut, "display_name" | "role" | "relationship_type">): string {
+  return p.role && p.role.toLowerCase() !== p.display_name.toLowerCase()
+    ? `Your ${p.role}`
+    : relationshipLabel(p.relationship_type);
+}
+
+/** "mentioned once, 2 weeks ago" */
+export function howMuch(count: number, last: string | null): string {
+  const times = count === 1 ? "once" : count === 2 ? "twice" : `${count} times`;
+  return `mentioned ${times}${last ? `, ${count === 1 ? "" : "last "}${last}` : ""}`;
+}
+
 const FREQUENCY: Record<string, string> = {
   daily: "You talk about them nearly every day.",
   weekly: "You mention them most weeks.",
   monthly: "You mention them now and then.",
   rarely: "They come up only rarely.",
-  estranged: "You’ve mentioned them as someone you’re no longer in touch with.",
   unknown: "",
 };
 
@@ -55,27 +70,13 @@ export function howOften(frequency: string): string {
 
 const EVENTS: Record<string, string> = {
   conflict_onset: "An argument began",
-  conflict_escalation: "An argument got worse",
-  conflict_deescalation: "An argument eased",
   conflict_resolution: "An argument was settled",
-  conflict_dormant: "An old argument went quiet",
   reconnection: "You got back in touch",
-  deepening: "You grew closer",
-  drift: "You drifted apart",
-  rupture: "A break between you",
-  repair: "You made things right",
-  life_milestone_shared: "They shared a big moment",
-  achievement_shared: "They shared an achievement",
-  loss_shared: "They shared a loss",
   boundary_violation: "A boundary was crossed",
   support_received: "They supported you",
   support_withheld: "They weren’t there when you needed them",
-  betrayal: "You felt betrayed",
-  positive_surprise: "A pleasant surprise",
   user_set_boundary: "You set a boundary",
   user_avoided_conflict: "You steered clear of a conflict",
-  user_reached_out: "You reached out",
-  user_withdrew: "You pulled back",
 };
 
 export const EVENT_TYPES = Object.keys(EVENTS);

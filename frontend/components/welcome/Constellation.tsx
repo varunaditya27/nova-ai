@@ -39,7 +39,7 @@ const NODES: {
   {
     id: "run",
     label: "Running",
-    note: "You’re happier in the weeks you go running. Nova noticed, and mentions it kindly.",
+    note: "Three mornings a week, you said. Nova keeps count, and asks when a week goes quiet.",
     wide: [800, 130],
     tall: [490, 150],
   },
@@ -53,7 +53,7 @@ const NODES: {
   {
     id: "study",
     label: "Study group",
-    note: "Fridays at 4 pm. Nova added it to your calendar after asking you first.",
+    note: "Fridays at 4 pm. You asked Nova to remind you, so it does.",
     wide: [560, 540],
     tall: [320, 730],
   },

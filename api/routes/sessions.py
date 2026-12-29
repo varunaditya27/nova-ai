@@ -1,21 +1,31 @@
-"""Sessions routes — read-only list of the user's sessions (single-user)."""
+"""The sittings this conversation is made of, and Nova's note of each, which can be put right like anything she holds."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 
-import infra.db.models as models
+from api.clock import iso
 from api.dependencies import get_state
-from api.schemas import SessionOut
-from infra.db.engine import session_scope
+from api.schemas import SessionOut, SittingNoteIn
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
 
+def _out(sitting, first: str | None) -> SessionOut:
+    return SessionOut(session_key=sitting.key, turn_count=sitting.turns, began_at=iso(sitting.began),
+                      ended_at=iso(sitting.ended), note=sitting.note, first_message_id=first)
+
+
 @router.get("", response_model=list[SessionOut])
-def list_sessions(state=Depends(get_state)):
-    try:
-        with session_scope(state.session_factory) as s:
-            rows = s.query(models.Session).filter_by(user_id=state.default_user_id).all()
-            return [SessionOut(session_key=r.session_key, turn_count=r.turn_count) for r in rows]
-    except Exception:
-        raise HTTPException(status_code=503, detail="sessions temporarily unavailable")
+def sessions(limit: int = 200, state=Depends(get_state)):
+    """Newest first."""
+    first = state.messages.first_of_each_sitting()
+    return [_out(s, first.get(s.key)) for s in state.sittings.latest(max(1, min(limit, 1000)))]
+
+
+@router.put("/{session_key}/note", response_model=SessionOut)
+def put_note_right(session_key: str, body: SittingNoteIn, state=Depends(get_state)):
+    sitting = state.sittings.get(session_key)
+    if sitting is None:
+        raise HTTPException(status_code=404, detail="no such sitting")
+    state.sittings.write(session_key, body.note.strip(), sitting.noted_through)
+    return _out(state.sittings.get(session_key), state.messages.first_of_each_sitting().get(session_key))

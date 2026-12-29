@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 246" width="980" height="246" role="img" aria-label="Word patterns read every message first and wait for nothing. What they are unsure of, Layer 3&#x27;s model settles. The first reply is fixed text with helplines from a list; later ones are written by the model within limits." font-family="ui-monospace, 'IBM Plex Mono', Menlo, monospace" font-size="12">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#1a1a1a"/></marker>
+<marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#800000"/></marker>
+<marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#006680"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#006600"/></marker>
+<marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#b45309"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="979" height="245" fill="#faf7f5" stroke="#d9d0c8"/>
+<text x="22" y="28" font-size="11" fill="#1a1a1a" font-weight="700">TWO READERS, ONE ANSWER</text>
+<rect x="22" y="60" width="130" height="56" fill="#800000" stroke="#800000" stroke-width="1.3"/>
+<text x="87.0" y="92.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#faf7f5">Every message</text>
+<rect x="192" y="60" width="170" height="56" fill="#f6e6e6" stroke="#800000" stroke-width="1.3"/>
+<text x="277.0" y="85.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#800000">Word patterns</text>
+<text x="277.0" y="101.5" text-anchor="middle" font-size="10.5" fill="#5a524b">first, always</text>
+<path d="M152 88.0 L190 88.0" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="192" y="170" width="170" height="56" fill="#f5e8d2" stroke="#1a1a1a" stroke-width="1.3"/>
+<text x="277.0" y="195.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#1a1a1a">Layer 3’s reading</text>
+<text x="277.0" y="211.5" text-anchor="middle" font-size="10.5" fill="#5a524b">any language</text>
+<path d="M277.0 116 L277.0 168" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="284.0" y="146.0" text-anchor="start" font-size="10.5" fill="#5a524b">unsure</text>
+<rect x="432" y="60" width="250" height="56" fill="#f6e6e6" stroke="#800000" stroke-width="1.3"/>
+<text x="557.0" y="85.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#800000">The first reply</text>
+<text x="557.0" y="101.5" text-anchor="middle" font-size="10.5" fill="#5a524b">fixed words, real helplines</text>
+<path d="M362 88.0 L430 88.0" fill="none" stroke="#800000" stroke-width="1.5" marker-end="url(#m)"/>
+<text x="397.0" y="82.0" text-anchor="middle" font-size="10.5" fill="#800000">plain</text>
+<rect x="732" y="60" width="226" height="56" fill="#f5e8d2" stroke="#1a1a1a" stroke-width="1.3"/>
+<text x="845.0" y="85.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#1a1a1a">The ones after</text>
+<text x="845.0" y="101.5" text-anchor="middle" font-size="10.5" fill="#5a524b">the model, within limits</text>
+<path d="M682 88.0 L730 88.0" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M362 198 L557 198 L557 118" fill="none" stroke="#800000" stroke-width="1.5" marker-end="url(#m)"/>
+<text x="376" y="190" text-anchor="start" font-size="10.5" fill="#800000">yes</text>
+<rect x="732" y="170" width="226" height="56" fill="#f8ead9" stroke="#b45309" stroke-width="1.3"/>
+<text x="845.0" y="195.5" text-anchor="middle" font-weight="700" font-family="'Libre Baskerville', Georgia, 'Times New Roman', serif" font-size="13" fill="#b45309">Heavier than the rest</text>
+<text x="845.0" y="211.5" text-anchor="middle" font-size="10.5" fill="#5a524b">a normal reply, paying attention</text>
+<path d="M362 212 L730 212" fill="none" stroke="#b45309" stroke-width="1.5" marker-end="url(#y)"/>
+<text x="600" y="205" text-anchor="start" font-size="10.5" fill="#b45309">not a crisis</text>
+</svg>

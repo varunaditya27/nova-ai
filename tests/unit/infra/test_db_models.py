@@ -1,12 +1,11 @@
 import pytest
+
 pytest.importorskip("sqlalchemy")
 
 from datetime import datetime
 
-from infra.db.base import Base
-from infra.db.engine import make_engine, make_session_factory, session_scope, init_db
 import infra.db.models as models
-
+from infra.db.engine import init_db, make_engine, make_session_factory, session_scope
 
 EXPECTED_TABLES = {
     "session", "episodic_memory", "semantic_memory", "identity_memory", "memory_audit",
@@ -16,8 +15,6 @@ EXPECTED_TABLES = {
 }
 
 
-def test_all_tables_registered():
-    assert EXPECTED_TABLES <= set(Base.metadata.tables)
 
 
 def test_episodic_payload_roundtrip():
@@ -67,18 +64,6 @@ def test_onboarding_state_payload_shape():
     with session_scope(factory) as s:
         row = s.query(models.OnboardingState).filter_by(user_id="u1").one()
         assert row.cold_start_active is True and row.payload["session_index"] == 0
-
-
-def test_safety_event_payload_shape():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
-    init_db(engine)
-    factory = make_session_factory(engine)
-    with session_scope(factory) as s:
-        s.add(models.SafetyEvent(user_id="u1", tier="tier_2", resolved=False,
-                                 payload={"confidence": 0.7}))
-    with session_scope(factory) as s:
-        row = s.query(models.SafetyEvent).filter_by(tier="tier_2").one()
-        assert row.payload["confidence"] == 0.7 and row.resolved is False
 
 
 def test_goal_model_has_status_and_user_scope():

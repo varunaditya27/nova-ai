@@ -1,13 +1,14 @@
 import pytest
+
 pytest.importorskip("sqlalchemy")
 
 from datetime import date
 
-from infra.db.engine import make_engine, make_session_factory, init_db
-from infra.db.proactive_store import PostgresProactiveQueue
-from infra.db.longitudinal_store import PostgresLongitudinalStore
 from backend.layer6_proactivity.schemas import ProactiveItem
 from backend.layer10_longitudinal.schemas import LifeEvent, WeeklySummary
+from infra.db.engine import init_db, make_engine, make_session_factory
+from infra.db.longitudinal_store import PostgresLongitudinalStore
+from infra.db.proactive_store import PostgresProactiveQueue
 
 
 def _factory():
@@ -71,7 +72,7 @@ def test_longitudinal_is_user_scoped():
 
 def _life_event(event_id, title, event_date=date(2026, 8, 1), category="career_transition"):
     return LifeEvent(event_id=event_id, user_id="u1", title=title, category=category,
-                     event_date=event_date, significance_score=0.8)
+                     event_date=event_date)
 
 
 def test_life_event_save_and_list_newest_first():

@@ -6,7 +6,7 @@ import { Meter } from "@/components/ui/Bits";
 import { Skeleton, Trouble } from "@/components/ui/States";
 import { useRelationship, useSessions } from "@/lib/hooks/useNovaState";
 import { STAGES, stageById, toNextStage } from "@/lib/stages";
-import { closeness, spectrums } from "@/lib/style";
+import { closeness, openness, spectrums } from "@/lib/style";
 import { cn } from "@/lib/cn";
 
 function Track({
@@ -39,6 +39,8 @@ function Track({
   );
 }
 
+const SHOWN = 40; // as many bars as fit a phone
+
 /** How we talk: how well Nova knows you, and the conversational style it has learned from you. */
 export default function Us() {
   const rel = useRelationship();
@@ -64,7 +66,7 @@ export default function Us() {
   const stage = stageById(r.stage);
   const idx = STAGES.findIndex((s) => s.id === stage.id);
   const next = toNextStage(r.stage, r.total_sessions);
-  const convos = sessions.data ?? [];
+  const convos = (sessions.data ?? []).slice(0, SHOWN).reverse(); // oldest on the left
   const longest = Math.max(1, ...convos.map((c) => c.turn_count));
 
   return (
@@ -134,15 +136,10 @@ export default function Us() {
               </p>
             </div>
             <div>
-              <p className="mb-2 flex justify-between">
-                <span>Trust</span>
-                <span className="text-ink-soft">
-                  {closeness(r.trust_score)}
-                </span>
-              </p>
-              <Meter value={r.trust_score} label="Trust" />
-              <p className="mt-2 text-[length:var(--text-small)] text-ink-soft">
-                Builds as you open up and I prove I’m listening.
+              <p className="mb-2">{openness(r.vulnerability_moments)}</p>
+              <p className="text-[length:var(--text-small)] text-ink-soft">
+                Counted only when it was plainly hard to say. You never owe me
+                more than you want to tell.
               </p>
             </div>
           </div>
@@ -183,19 +180,17 @@ export default function Us() {
             Our conversations
           </h2>
           <p className="mb-6 text-ink-soft">
-            {convos.length}{" "}
-            {convos.length === 1 ? "conversation" : "conversations"} so far.
-            Each bar is one — the taller, the more you said back and forth.
+            {convos.length === SHOWN ? `The last ${SHOWN} of them. ` : ""}Each bar is one: the taller, the more we said.
           </p>
           <div
             role="img"
             aria-label={`${convos.length} conversations; the longest had ${longest} messages`}
-            className="flex h-32 items-end gap-1.5"
+            className="flex h-32 items-end gap-1"
           >
             {convos.map((c) => (
               <span
                 key={c.session_key}
-                className="w-3 bg-accent"
+                className="max-w-3 flex-1 bg-accent"
                 style={{
                   height: `${Math.max(8, (c.turn_count / longest) * 100)}%`,
                 }}

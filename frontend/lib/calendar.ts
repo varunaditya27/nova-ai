@@ -1,35 +1,26 @@
 export type CalendarDay = { date: string; count: number; dow: number };
 
-/** Iterate a date range in UTC so day keys line up with the backend's date strings. */
-export function buildDays(
-  start: string,
-  end: string,
-  counts: Record<string, number>,
-): CalendarDay[] {
-  const days: CalendarDay[] = [];
-  const s = new Date(start);
-  const e = new Date(end);
-  let cur = Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), s.getUTCDate());
-  const last = Date.UTC(e.getUTCFullYear(), e.getUTCMonth(), e.getUTCDate());
-  let guard = 0;
-  while (cur <= last && guard++ < 400) {
-    const dt = new Date(cur);
-    const key = dt.toISOString().slice(0, 10);
-    days.push({ date: key, count: counts[key] ?? 0, dow: dt.getUTCDay() });
-    cur += 86_400_000;
-  }
-  return days;
+const two = (n: number) => String(n).padStart(2, "0");
+
+/** Every day of a month, keyed the way the backend keys them: by the day where you are. */
+export function buildDays(year: number, month: number, counts: Record<string, number>): CalendarDay[] {
+  const length = new Date(year, month + 1, 0).getDate();
+  return Array.from({ length }, (_, i) => {
+    const date = `${year}-${two(month + 1)}-${two(i + 1)}`;
+    return { date, count: counts[date] ?? 0, dow: new Date(year, month, i + 1).getDay() };
+  });
 }
 
-/** First and last instant of a UTC month, as ISO strings the backend understands. */
-export function monthRange(
-  year: number,
-  month: number,
-): { start: string; end: string } {
-  return {
-    start: new Date(Date.UTC(year, month, 1)).toISOString(),
-    end: new Date(Date.UTC(year, month + 1, 0, 23, 59, 59)).toISOString(),
-  };
+/** From the first midnight to the last moment of these days, where you are. In India a UTC day starts at half past five. */
+function between(from: Date, through: Date): { start: string; end: string } {
+  return { start: from.toISOString(), end: new Date(through.getTime() - 1).toISOString() };
+}
+
+export const monthRange = (year: number, month: number) => between(new Date(year, month, 1), new Date(year, month + 1, 1));
+
+export function dayRange(date: string): { start: string; end: string } {
+  const [year, month, day] = date.split("-").map(Number);
+  return between(new Date(year, month - 1, day), new Date(year, month - 1, day + 1));
 }
 
 /** Columns to skip before day 1 in a Monday-first week grid. */

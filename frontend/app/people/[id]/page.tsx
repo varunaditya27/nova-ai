@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useToYou } from "@/lib/hooks/useToYou";
 import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Page } from "@/components/ui/Page";
+import { PersonEditor } from "@/components/people/PersonEditor";
 import { Avatar } from "@/components/ui/Bits";
 import { Skeleton, Trouble } from "@/components/ui/States";
 import { usePerson } from "@/lib/hooks/usePeople";
@@ -12,14 +14,15 @@ import {
   howOften,
   patternSureness,
   plainEvent,
-  relationshipLabel,
+  whoTheyAre,
 } from "@/lib/people";
-import { humanDay } from "@/lib/time";
+import { humanDay, relativeTime } from "@/lib/time";
 
 /** One person: how things stand, what has happened between you, and what Nova has noticed. */
 export default function Person() {
   const { id } = useParams<{ id: string }>();
   const q = usePerson(id);
+  const toYou = useToYou();
 
   if (q.isLoading)
     return (
@@ -49,7 +52,7 @@ export default function Person() {
     <Page
       title={p.display_name}
       intro={[
-        relationshipLabel(p.relationship_type) + ".",
+        whoTheyAre(p) + ".",
         feeling(p),
         howOften(p.interaction_frequency),
       ]
@@ -71,8 +74,9 @@ export default function Person() {
             ? "I see them as someone who supports you. "
             : ""}
           {p.active_conflict
-            ? "There’s something unresolved between you two right now."
+            ? "There’s something unresolved between you two right now. "
             : ""}
+          {p.first_mentioned ? `I first heard of them ${relativeTime(p.first_mentioned)}.` : ""}
         </p>
       </div>
 
@@ -84,9 +88,18 @@ export default function Person() {
           >
             What’s happened
           </h2>
-          {events.length === 0 ? (
+          {p.notes.length > 0 && (
+            <ul className="mb-8 flex flex-col gap-2">
+              {p.notes.map((n) => (
+                <li key={n} className="read">
+                  {toYou(n)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {events.length === 0 && p.notes.length > 0 ? null : events.length === 0 ? (
             <p className="text-ink-soft">
-              Nothing specific yet — just that you’ve mentioned them.
+              Nothing specific yet, only that you’ve mentioned them.
             </p>
           ) : (
             <ol className="flex flex-col gap-6">
@@ -96,7 +109,7 @@ export default function Person() {
                     {plainEvent(e.event_type)} · {humanDay(e.event_timestamp)}
                     {e.is_resolved ? " · sorted out" : ""}
                   </p>
-                  <p className="read">{e.summary}</p>
+                  <p className="read">{toYou(e.summary)}</p>
                 </li>
               ))}
             </ol>
@@ -128,6 +141,10 @@ export default function Person() {
           )}
         </section>
       </div>
+
+      <section aria-label={`Change what I know about ${p.display_name}`} className="mt-16 max-w-2xl">
+        <PersonEditor person={p} />
+      </section>
     </Page>
   );
 }

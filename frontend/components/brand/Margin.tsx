@@ -26,7 +26,7 @@ export function Margin({
   return (
     <motion.span
       className={cn(
-        "hand relative inline-block origin-left text-accent",
+        "hand relative inline-block max-w-56 origin-left text-balance text-accent sm:max-w-none",
         className,
       )}
       style={{ rotate: tilt }}
@@ -36,25 +36,26 @@ export function Margin({
       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: 0.25 + delay }}
     >
       {children}
-      <svg
+      {/* Uncovered from the left. Drawing it with a dash left a gap: dashes are measured before the stroke is stretched. */}
+      <motion.svg
         aria-hidden
         viewBox="0 0 100 6"
         preserveAspectRatio="none"
         className="absolute -bottom-1 left-0 h-[5px] w-full overflow-visible"
+        initial={reduced ? false : { clipPath: "inset(-4px 100% -4px -1%)" }}
+        whileInView={{ clipPath: "inset(-4px -1% -4px -1%)" }}
+        viewport={{ once: true }}
+        transition={{ duration: 0.7, ease: "easeOut", delay: 0.7 + delay }}
       >
-        <motion.path
+        <path
           d="M1 4 C 18 1, 34 5, 52 3 S 84 2, 99 4"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.6"
           strokeLinecap="round"
           vectorEffect="non-scaling-stroke"
-          initial={reduced ? false : { pathLength: 0 }}
-          whileInView={{ pathLength: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7, ease: "easeOut", delay: 0.7 + delay }}
         />
-      </svg>
+      </motion.svg>
     </motion.span>
   );
 }

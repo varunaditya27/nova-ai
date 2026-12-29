@@ -43,7 +43,7 @@ export function Tabs<T extends string>({
             onClick={() => onChange(item.value)}
             onKeyDown={(e) => move(e, i)}
             className={cn(
-              "relative min-h-12 shrink-0 px-5 text-[length:var(--text-body)] transition-colors duration-300 focus-visible:outline-offset-[-5px]",
+              "relative min-h-12 shrink-0 px-3 text-[length:var(--text-body)] transition-colors duration-300 sm:px-5 focus-visible:outline-offset-[-5px]",
               active ? "text-ink" : "text-ink-soft hover:text-ink",
             )}
           >
@@ -56,7 +56,7 @@ export function Tabs<T extends string>({
             <span
               aria-hidden
               className={cn(
-                "absolute inset-x-5 bottom-0 h-[3px] origin-left bg-accent transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
+                "absolute inset-x-3 bottom-0 h-[3px] origin-left bg-accent transition-transform sm:inset-x-5 duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
                 active ? "scale-x-100" : "scale-x-0",
               )}
             />

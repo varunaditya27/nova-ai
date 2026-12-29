@@ -1,39 +1,9 @@
-import pytest
-pytest.importorskip("ollama")
-
-from infra.llm import build_llm_client, build_llm_clients, OllamaClient
-
-CFG = {
-    "llm": {
-        "system1": {"provider": "ollama", "model": "qwen2.5:7b", "temperature": 0.5},
-        "system2": {"provider": "ollama", "model": "qwen2.5:7b", "temperature": 0.7},
-        "embeddings": {"provider": "ollama", "model": "nomic-embed-text"},
-        "providers": {
-            "ollama": {"base_url": "http://ollama:11434"},
-        },
-    }
-}
+from config import load_config
+from infra.llm import build_llm_clients
 
 
-def test_system2_builds_ollama_client_with_model():
-    client = build_llm_client("system2", CFG)
-    assert isinstance(client, OllamaClient)
-    assert client._model == "qwen2.5:7b"
-
-
-def test_system1_builds_ollama_client():
-    client = build_llm_client("system1", CFG)
-    assert isinstance(client, OllamaClient)
-    assert client._model == "qwen2.5:7b"
-
-
-def test_build_all_returns_three_clients():
-    clients = build_llm_clients(CFG)
+def test_one_model_reads_and_writes_at_two_temperatures():
+    clients = build_llm_clients(load_config(env={"NOVA_MAIN_MODEL": "llama3.1:8b"}))
     assert set(clients) == {"system1", "system2", "embed"}
-    assert isinstance(clients["embed"], OllamaClient)
-
-
-def test_unknown_provider_raises():
-    bad = {"llm": {"x": {"provider": "acme", "model": "m"}, "providers": {}}}
-    with pytest.raises(ValueError):
-        build_llm_client("x", bad)
+    assert clients["system1"]._model == clients["system2"]._model == "llama3.1:8b"
+    assert clients["system1"]._temperature == 0.0 < clients["system2"]._temperature

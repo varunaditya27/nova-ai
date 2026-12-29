@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { NOTES } from "@/lib/voice";
 import { Check, TriangleAlert } from "lucide-react";
+import { CheckReceipt } from "@/components/privacy/CheckReceipt";
+import { WritingFirst } from "@/components/privacy/WritingFirst";
+import { YourData } from "@/components/privacy/YourData";
 import { Page } from "@/components/ui/Page";
 import { Button } from "@/components/ui/Button";
 import { Skeleton, Trouble } from "@/components/ui/States";
-import { useIntegrity, useSyncStatus } from "@/lib/hooks/useVault";
+import { useIntegrity } from "@/lib/hooks/useVault";
 
 const PROMISES = [
   {
@@ -22,7 +25,7 @@ const PROMISES = [
   {
     line: "You can make it forget.",
     detail:
-      "Open any memory and ask Nova to forget it. It’s erased, and you get a signed receipt proving it happened.",
+      "Ask Nova to forget a memory, a fact, a person or a message. Everything written because of it goes too, and you get a signed receipt proving it happened.",
   },
 ];
 
@@ -53,14 +56,12 @@ function Verdict({ ok, name }: { ok: boolean; name: string }) {
 /** Privacy: what's promised, and live proof of it. */
 export default function Privacy() {
   const integrity = useIntegrity();
-  const sync = useSyncStatus();
-  const devices = Object.entries(sync.data?.by_device ?? {});
 
   return (
     <Page
       title="Privacy"
       note={NOTES.privacy}
-      intro="What Nova promises about your data, and a live check that it holds."
+      intro="What Nova promises about your data, a live check that it holds, and the switches that are yours."
     >
       <ul className="mb-20 grid gap-10 lg:grid-cols-3">
         {PROMISES.map((p) => (
@@ -73,8 +74,7 @@ export default function Privacy() {
         ))}
       </ul>
 
-      <div className="grid gap-16 lg:grid-cols-2">
-        <section aria-labelledby="altered">
+      <section aria-labelledby="altered" className="max-w-3xl">
           <h2
             id="altered"
             className="rule-top pt-4 mb-5 text-[length:var(--text-title)]"
@@ -119,47 +119,14 @@ export default function Privacy() {
               </Button>
             </>
           )}
-        </section>
+      </section>
 
-        <section aria-labelledby="devices">
-          <h2
-            id="devices"
-            className="rule-top pt-4 mb-5 text-[length:var(--text-title)]"
-          >
-            Your other devices
-          </h2>
-          <p className="read mb-5 text-ink-soft">
-            If you use Nova on more than one device, they can keep each other up
-            to date. The go-between only ever holds scrambled data it can’t read
-            — only your devices hold the key.
-          </p>
-          {sync.isLoading ? (
-            <Skeleton lines={2} />
-          ) : sync.isError ? (
-            <Trouble
-              what="Device sync status couldn’t be loaded just now."
-              onRetry={() => sync.refetch()}
-            />
-          ) : devices.length === 0 ? (
-            <p className="read">
-              No other devices are connected, so nothing is being copied
-              anywhere.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {devices.map(([id, n]) => (
-                <li key={id} className="read">
-                  Device <span className="font-medium">{id.slice(0, 8)}</span> ·{" "}
-                  {n} {n === 1 ? "update" : "updates"} shared
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+      <CheckReceipt />
+      <WritingFirst />
+      <YourData />
 
       <p className="read mt-20 max-w-2xl">
-        Want something gone?{" "}
+        Want one thing gone?{" "}
         <Link
           href="/memory"
           className="text-accent underline underline-offset-4"

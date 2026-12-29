@@ -13,5 +13,5 @@ _JSONB = JSON().with_variant(JSONB, "postgresql")
 class Goal(UserScopedMixin, Base):
     __tablename__ = "goal"
     goal_id: Mapped[str] = mapped_column(String(36), unique=True, index=True)
-    status: Mapped[str] = mapped_column(String(32), index=True, default="tentative")
+    status: Mapped[str] = mapped_column(String(32), index=True, default="active")
     payload: Mapped[dict] = mapped_column(_JSONB)

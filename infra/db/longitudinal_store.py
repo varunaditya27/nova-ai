@@ -1,22 +1,19 @@
-"""Postgres-backed Layer-10 longitudinal store — durable weekly summaries, narrative arcs,
-behavioral patterns, life-calendar entries, and retrospectives.
-
-``LongitudinalSummary`` (JSONB payload keyed by ``summary_id``) is reused for both weekly
-summaries (``period="weekly"``) and the single per-user narrative arc (``period="narrative_arc"``)
-— its own docstring already scoped it for "weekly summary or narrative chapter". Patterns,
-calendar entries, and retrospectives get their own tables, one row per artifact, mirroring
-``PostgresSocialStore``'s shape. Bound to one user; all queries are user-scoped.
-"""
+"""The longer story: weeks, years and the chapters share one table, told apart by ``period``; patterns, calendar dates, look
+backs and life events have their own. For one user."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Optional
 
+import infra.db.models as m
 from backend.layer10_longitudinal.schemas import (
-    BehavioralPattern, CalendarEntry, LifeEvent, NarrativeArc, RetrospectivePacket, WeeklySummary,
+    BehavioralPattern,
+    CalendarEntry,
+    LifeEvent,
+    NarrativeArc,
+    RetrospectivePacket,
+    WeeklySummary,
     YearInReview,
 )
-import infra.db.models as m
 from infra.db.engine import session_scope
 from infra.db.memory_serde import from_jsonable, to_jsonable
 
@@ -28,7 +25,6 @@ class PostgresLongitudinalStore:
         self._sf = session_factory
         self._user_id = str(user_id)
 
-    # ── SC-2 Weekly summaries ────────────────────────────────────────────────
     def save_summary(self, summary: WeeklySummary, period: str = "weekly") -> str:
         with session_scope(self._sf) as s:
             row = s.query(m.LongitudinalSummary).filter_by(
@@ -58,7 +54,6 @@ class PostgresLongitudinalStore:
         got = self.summaries(period=period, limit=1)
         return got[0] if got else None
 
-    # ── SC-1 Narrative arc (one row per user) ────────────────────────────────
     def load_narrative_arc(self) -> Optional[NarrativeArc]:
         with session_scope(self._sf) as s:
             row = s.query(m.LongitudinalSummary).filter_by(
@@ -77,7 +72,6 @@ class PostgresLongitudinalStore:
             else:
                 row.payload = payload
 
-    # ── SC-4 Year in Review (one row per user per year) ──────────────────────
     def save_year_in_review(self, review: YearInReview) -> None:
         summary_id = f"year_in_review_{review.year}"
         with session_scope(self._sf) as s:
@@ -91,13 +85,12 @@ class PostgresLongitudinalStore:
             else:
                 row.payload = payload
 
-    def load_year_in_review(self, year: int) -> Optional[YearInReview]:
+    def years(self) -> list[YearInReview]:
         with session_scope(self._sf) as s:
-            row = s.query(m.LongitudinalSummary).filter_by(
-                summary_id=f"year_in_review_{year}", user_id=self._user_id).one_or_none()
-            return from_jsonable(YearInReview, dict(row.payload)) if row else None
+            rows = (s.query(m.LongitudinalSummary).filter_by(user_id=self._user_id, period="year_in_review")
+                    .order_by(m.LongitudinalSummary.id.desc()).all())
+            return [from_jsonable(YearInReview, dict(r.payload)) for r in rows]
 
-    # ── SC-3 Behavioral patterns ──────────────────────────────────────────────
     def save_patterns(self, patterns: list[BehavioralPattern]) -> None:
         with session_scope(self._sf) as s:
             for pattern in patterns:
@@ -126,7 +119,6 @@ class PostgresLongitudinalStore:
                      m.BehavioralPattern.pattern_id.in_(pattern_ids))
              .update({"is_active": False}, synchronize_session=False))
 
-    # ── SC-5 Life calendar ────────────────────────────────────────────────────
     def calendar_entries(self) -> list[CalendarEntry]:
         with session_scope(self._sf) as s:
             rows = s.query(m.LifeCalendarEntry).filter_by(user_id=self._user_id).all()
@@ -146,7 +138,6 @@ class PostgresLongitudinalStore:
                     row.has_fired = entry.has_fired
                     row.payload = payload
 
-    # ── SC-4 Retrospectives ───────────────────────────────────────────────────
     def save_retrospective(self, packet: RetrospectivePacket) -> None:
         with session_scope(self._sf) as s:
             row = s.query(m.Retrospective).filter_by(
@@ -154,31 +145,16 @@ class PostgresLongitudinalStore:
             payload = to_jsonable(packet)
             if row is None:
                 s.add(m.Retrospective(
-                    user_id=self._user_id, packet_id=packet.packet_id,
-                    has_been_surfaced=packet.has_been_surfaced, payload=payload))
+                    user_id=self._user_id, packet_id=packet.packet_id, payload=payload))
             else:
-                row.has_been_surfaced = packet.has_been_surfaced
                 row.payload = payload
 
-    def pending_retrospectives(self) -> list[RetrospectivePacket]:
+    def look_backs(self) -> list[RetrospectivePacket]:
+        """Newest first."""
         with session_scope(self._sf) as s:
-            rows = (s.query(m.Retrospective)
-                    .filter_by(user_id=self._user_id, has_been_surfaced=False).all())
+            rows = s.query(m.Retrospective).filter_by(user_id=self._user_id).order_by(m.Retrospective.id.desc()).all()
             return [from_jsonable(RetrospectivePacket, dict(r.payload)) for r in rows]
 
-    def mark_retrospective_surfaced(self, packet_id: str, now=None) -> None:
-        with session_scope(self._sf) as s:
-            row = s.query(m.Retrospective).filter_by(
-                packet_id=packet_id, user_id=self._user_id).one_or_none()
-            if row is None:
-                return
-            payload = dict(row.payload)
-            payload["has_been_surfaced"] = True
-            payload["surfaced_at"] = (now or datetime.now(timezone.utc)).isoformat()
-            row.has_been_surfaced = True
-            row.payload = payload
-
-    # ── Life events (chapter-boundary detection input, Layer10ContextPacket.recent_life_event) ──
     def save_life_event(self, event: LifeEvent) -> None:
         with session_scope(self._sf) as s:
             row = s.query(m.LifeEventRow).filter_by(

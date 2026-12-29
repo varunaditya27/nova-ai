@@ -19,7 +19,7 @@ import {
 import { countdown } from "@/lib/time";
 import type { Goal } from "@/lib/api/types";
 
-type Tab = "active" | "completed" | "abandoned";
+type Tab = "active" | "completed" | "set_aside";
 
 function Row({ g }: { g: Goal }) {
   const next = g.milestones.find((m) => m.status !== "reached");
@@ -51,15 +51,18 @@ function Row({ g }: { g: Goal }) {
           label={`Progress on ${g.title}`}
           className="mt-4 max-w-xl"
         />
-        {(next || habit) && (
+        {next && (
           <p className="mt-3 text-[length:var(--text-small)] text-ink-soft">
-            {next
-              ? `Next step: ${next.title}${next.target_date ? ` · ${countdown(next.target_date)}` : ""}`
-              : ""}
-            {next && habit ? " — " : ""}
-            {habit
-              ? `${habit.title} ${habitCadence(habit.frequency)}: ${streakWords(habit.current_streak, habit.frequency)}`
-              : ""}
+            Next step: {next.title}
+            {next.target_date ? ` · ${countdown(next.target_date)}` : ""}
+          </p>
+        )}
+        {habit && (
+          <p className="mt-1 text-[length:var(--text-small)] text-ink-soft">
+            {habit.title}, {habitCadence(habit.frequency)} ·{" "}
+            {habit.current_streak > 0
+              ? streakWords(habit.current_streak, habit.frequency)
+              : "not started"}
           </p>
         )}
       </Link>
@@ -93,7 +96,7 @@ export default function Goals() {
     <Page
       title="Goals"
       note={NOTES.goals}
-      intro="Mention a goal — “I want to finish my course by December” — and I’ll add it, break it into steps, and check in. You can also add one here."
+      intro="Mention a goal, like “I want to finish my course by December”, and I’ll add it, break it into steps, and check in. You can also add one here."
       actions={
         <Tabs
           label="Which goals"
@@ -102,7 +105,7 @@ export default function Goals() {
           items={[
             { value: "active", label: "In progress" },
             { value: "completed", label: "Done" },
-            { value: "abandoned", label: "Set aside" },
+            { value: "set_aside", label: "Set aside" },
           ]}
         />
       }
@@ -122,12 +125,12 @@ export default function Goals() {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Add a goal yourself…"
-          className="min-h-11 flex-1 bg-transparent outline-none placeholder:text-mute"
+          className="min-h-11 min-w-0 flex-1 bg-transparent outline-none placeholder:text-mute"
         />
         <button
           type="submit"
           disabled={!title.trim() || create.isPending}
-          className="min-h-11 fold-sm bg-accent px-6 text-accent-ink disabled:opacity-50"
+          className="min-h-11 shrink-0 whitespace-nowrap fold-sm bg-accent px-6 text-accent-ink disabled:opacity-50"
         >
           Add goal
         </button>

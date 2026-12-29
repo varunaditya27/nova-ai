@@ -1,4 +1,4 @@
-"""baseline schema — full current model set via create_all
+"""baseline schema
 
 Revision ID: 0001_baseline
 Revises:
@@ -6,8 +6,7 @@ Create Date: 2026-07-05
 """
 from alembic import op
 
-from infra.db.base import Base
-import infra.db.models  # noqa: F401 — register every table
+from migrations.baseline_tables import TABLES
 
 revision = "0001_baseline"
 down_revision = None
@@ -16,8 +15,10 @@ depends_on = None
 
 
 def upgrade() -> None:
-    Base.metadata.create_all(op.get_bind())
+    for create in TABLES.values():
+        create()
 
 
 def downgrade() -> None:
-    Base.metadata.drop_all(op.get_bind())
+    for name in reversed(TABLES):
+        op.drop_table(name)

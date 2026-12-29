@@ -140,7 +140,7 @@ test("the chapter rail follows where you are and jumps to a chapter", async ({ p
   await page.evaluate(() => document.getElementById("questions")!.scrollIntoView());
   await expect(rail).toBeVisible();
   await expect(rail.getByRole("link", { name: "Questions" })).toHaveAttribute("aria-current", "true");
-  await rail.getByRole("link", { name: "The proof" }).click();
+  await rail.getByRole("link", { name: "The proof" }).locator("span").last().click(); // the stop on the ruler
   await expect(rail.getByRole("link", { name: "The proof" })).toHaveAttribute("aria-current", "true", { timeout: 8000 });
 });
 

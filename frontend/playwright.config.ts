@@ -1,18 +1,24 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * End-to-end tests against the real stack: the Next app on :3000 talking to the FastAPI backend on
- * :8000. A turn on a local model can be slow, so timeouts are generous. Set PW_CHROMIUM to use a
- * specific Chromium binary (e.g. when the installed Playwright and browser versions differ).
+ * End-to-end tests: the built web app, talking to the real backend with a scripted model and a few
+ * weeks of history (tests/app/server.py). Nothing else needs to be running.
+ *
+ *   npm run build && npm run test:e2e
+ *
+ * PYTHON names an interpreter with the backend installed; PW_CHROMIUM a specific browser binary.
  */
+const WEB = "http://localhost:3191";
+const API_PORT = "8191";
+
 export default defineConfig({
   testDir: "./e2e",
-  timeout: 150_000,
-  expect: { timeout: 20_000 },
+  timeout: 45_000,
+  expect: { timeout: 10_000 },
   fullyParallel: false,
-  workers: 1,
+  workers: 1, // one person, one conversation
   reporter: "line",
-  use: { baseURL: "http://localhost:3000", trace: "off" },
+  use: { baseURL: WEB, trace: "retain-on-failure", timezoneId: "Asia/Kolkata" },
   projects: [
     {
       name: "chromium",
@@ -24,10 +30,19 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: "npm run dev",
-    url: "http://localhost:3000",
-    reuseExistingServer: true,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: `${process.env.PYTHON ?? "python"} -m tests.app.server`,
+      cwd: "..",
+      env: { PORT: API_PORT },
+      url: `http://127.0.0.1:${API_PORT}/health`,
+      timeout: 60_000,
+    },
+    {
+      command: "npm run start",
+      env: { PORT: "3191", HOSTNAME: "127.0.0.1", NOVA_API_URL: `http://127.0.0.1:${API_PORT}` },
+      url: WEB,
+      timeout: 60_000,
+    },
+  ],
 });

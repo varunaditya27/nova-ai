@@ -1,35 +1,17 @@
-"""Postgres-backed conversation message log — the single permanent thread.
-
-Persists every turn-half (user + nova) so the chat UI can load history, search, and annotate. One
-user-scoped thread; ordering + pagination is by the monotonic row ``id`` (stable, gap-free cursor).
-Returns plain dicts (messages have no backend domain type); the API projects them to ``MessageOut``.
-"""
+"""The conversation: one permanent thread, both sides, newest first by row id. Rows come back as plain dicts."""
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Optional
 
 import infra.db.models as m
 from infra.db.engine import session_scope
+from infra.db.message_search import MessageSearch, row_to_dict
+from infra.db.message_signals import MessageSignals
 
 
-def _row_to_dict(r) -> dict:
-    payload = dict(r.payload or {})
-    return {
-        "row_id": r.id, "message_id": r.message_id, "session_key": r.session_key,
-        "role": r.role, "content": r.content, "created_at": r.created_at,
-        "bookmarked": r.bookmarked, "is_milestone": r.is_milestone,
-        "echoes": list(payload.get("echoes", [])),
-        "bookmark_category": payload.get("bookmark_category"),
-        "milestone_label": payload.get("milestone_label"),
-        "mode": payload.get("mode"), "cognitive_system": payload.get("cognitive_system"),
-        "crisis_active": payload.get("crisis_active", False),
-        "tool_invoked": payload.get("tool_invoked", False),
-    }
-
-
-class PostgresMessageStore:
+class PostgresMessageStore(MessageSignals, MessageSearch):
     def __init__(self, session_factory, user_id) -> None:
         self._sf = session_factory
         self._uid = str(user_id)
@@ -56,39 +38,87 @@ class PostgresMessageStore:
             if before_id is not None:
                 q = q.filter(m.ConversationMessage.id < before_id)
             rows = q.order_by(m.ConversationMessage.id.desc()).limit(max(1, min(limit, 200))).all()
-            return [_row_to_dict(r) for r in rows]
+            return [row_to_dict(r) for r in rows]
 
-    def recent_by_role(self, session_key: str, role: str, limit: int = 5) -> list[str]:
-        """The last ``limit`` message contents for one role within one session, oldest first --
-        e.g. Nova's own recent replies in this session, the real source for Layer 4 SC-4's
-        cross-turn stance history (``nova_recent_positions``, architecture doc §6.3 Check 3)."""
-        with session_scope(self._sf) as s:
-            rows = (s.query(m.ConversationMessage)
-                    .filter_by(user_id=self._uid, session_key=str(session_key or ""), role=role)
-                    .order_by(m.ConversationMessage.id.desc())
-                    .limit(max(1, limit)).all())
-            return [r.content for r in reversed(rows)]
+    def last_was_outreach(self) -> bool:
+        """Whether the newest message is one Nova sent unprompted, so what comes next answers it."""
+        latest = self.history(limit=1)
+        return bool(latest) and latest[0]["proactive_item_id"] is not None
 
-    def search(self, query: str = "", start: Optional[datetime] = None,
-               end: Optional[datetime] = None, limit: int = 50) -> list[dict]:
+    def redact(self, message_ids, text: str) -> int:
+        """Replace what these messages said, everywhere this store keeps it (forgetting reaches the
+        transcript). The row stays, so the conversation keeps its shape."""
         with session_scope(self._sf) as s:
-            q = s.query(m.ConversationMessage).filter_by(user_id=self._uid)
-            if query:
-                # Escape LIKE wildcards so a literal % or _ in the query matches literally.
-                safe = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-                q = q.filter(m.ConversationMessage.content.ilike(f"%{safe}%", escape="\\"))
-            if start is not None:
-                q = q.filter(m.ConversationMessage.created_at >= start)
-            if end is not None:
-                q = q.filter(m.ConversationMessage.created_at <= end)
-            rows = q.order_by(m.ConversationMessage.id.desc()).limit(max(1, min(limit, 200))).all()
-            return [_row_to_dict(r) for r in rows]
+            rows = (s.query(m.ConversationMessage).filter(
+                m.ConversationMessage.user_id == self._uid,
+                m.ConversationMessage.message_id.in_(list(message_ids))).all())
+            for row in rows:
+                row.content, row.bookmarked, row.is_milestone = text, False, False
+                row.payload = {"redacted": True}
+            return len(rows)
+
+    def redact_outreach(self, item_id: str, text: str) -> int:
+        """A message Nova sent first because of something since forgotten."""
+        with session_scope(self._sf) as s:
+            ids = [r.message_id for r in s.query(m.ConversationMessage).filter_by(user_id=self._uid, role="nova")
+                   if (r.payload or {}).get("proactive_item_id") == item_id]
+        return self.redact(ids, text) if ids else 0
+
+    def unread(self, since: datetime) -> list[dict]:
+        """What they said that the Keeper has not been through yet, oldest first."""
+        with session_scope(self._sf) as s:
+            rows = (s.query(m.ConversationMessage).filter_by(user_id=self._uid, role="user")
+                    .filter(m.ConversationMessage.created_at >= since).order_by(m.ConversationMessage.id))
+            return [row_to_dict(r) for r in rows if (r.payload or {}).get("unread")]
+
+    def mark_read(self, message_id: str) -> None:
+        with session_scope(self._sf) as s:
+            row = s.query(m.ConversationMessage).filter_by(user_id=self._uid, message_id=message_id).one()
+            row.payload = {k: v for k, v in (row.payload or {}).items() if k != "unread"}
+
+    def _reply_to(self, s, row) -> Optional[m.ConversationMessage]:
+        nxt = (s.query(m.ConversationMessage).filter_by(user_id=self._uid)
+               .filter(m.ConversationMessage.id > row.id).order_by(m.ConversationMessage.id).first())
+        return nxt if nxt is not None and nxt.role == "nova" else None
+
+    def redact_exchange(self, message_ids, text: str) -> int:
+        """Redact these messages of the user's and what Nova answered to each."""
+        with session_scope(self._sf) as s:
+            rows = (s.query(m.ConversationMessage).filter_by(user_id=self._uid)
+                    .filter(m.ConversationMessage.message_id.in_(list(message_ids))).all())
+            replies = [self._reply_to(s, r) for r in rows if r.role == "user"]
+            ids = {r.message_id for r in [*rows, *replies] if r is not None}
+        return self.redact(ids, text)
+
+    def answered_by(self, message_id: str) -> Optional[str]:
+        """The user message a reply of Nova's answers."""
+        with session_scope(self._sf) as s:
+            row = s.query(m.ConversationMessage).filter_by(user_id=self._uid, message_id=message_id).one()
+            before = (s.query(m.ConversationMessage).filter_by(user_id=self._uid)
+                      .filter(m.ConversationMessage.id < row.id).order_by(m.ConversationMessage.id.desc()).first())
+            return before.message_id if before is not None and before.role == "user" \
+                and not (row.payload or {}).get("proactive_item_id") else None
+
+    def find_turn(self, client_message_id: str) -> Optional[dict]:
+        """Nova's answer to a message this client already sent, so a retry gets the same one."""
+        recent = self.history(limit=20)
+        return next((recent[n - 1] for n, row in enumerate(recent) if n > 0
+                     and row["client_message_id"] == client_message_id and recent[n - 1]["role"] == "nova"), None)
+
+    def drop_echo(self, memory_id: str) -> None:
+        """Remove a forgotten memory from the "what this brought back" notes on Nova's replies."""
+        with session_scope(self._sf) as s:
+            for row in s.query(m.ConversationMessage).filter_by(user_id=self._uid, role="nova"):
+                echoes = (row.payload or {}).get("echoes") or []
+                kept = [e for e in echoes if e.get("memory_id") != str(memory_id)]
+                if len(kept) != len(echoes):
+                    row.payload = {**row.payload, "echoes": kept}
 
     def get(self, message_id: str) -> Optional[dict]:
         with session_scope(self._sf) as s:
             r = s.query(m.ConversationMessage).filter_by(
                 user_id=self._uid, message_id=message_id).one_or_none()
-            return _row_to_dict(r) if r is not None else None
+            return row_to_dict(r) if r is not None else None
 
     def _set_flag(self, message_id: str, *, bookmarked=None, is_milestone=None,
                   category=None, label=None) -> bool:
@@ -117,7 +147,7 @@ class PostgresMessageStore:
         with session_scope(self._sf) as s:
             q = s.query(m.ConversationMessage).filter_by(user_id=self._uid, bookmarked=True)
             rows = q.order_by(m.ConversationMessage.id.desc()).limit(limit).all()
-            out = [_row_to_dict(r) for r in rows]
+            out = [row_to_dict(r) for r in rows]
         return [d for d in out if category is None or d["bookmark_category"] == category]
 
     def list_milestones(self, limit: int = 100) -> list[dict]:
@@ -125,7 +155,7 @@ class PostgresMessageStore:
             rows = (s.query(m.ConversationMessage)
                     .filter_by(user_id=self._uid, is_milestone=True)
                     .order_by(m.ConversationMessage.id.asc()).limit(limit).all())
-            return [_row_to_dict(r) for r in rows]
+            return [row_to_dict(r) for r in rows]
 
     def count(self) -> int:
         with session_scope(self._sf) as s:
@@ -135,7 +165,7 @@ class PostgresMessageStore:
         with session_scope(self._sf) as s:
             r = (s.query(m.ConversationMessage).filter_by(user_id=self._uid)
                  .order_by(m.ConversationMessage.id.asc()).first())
-            return _row_to_dict(r) if r is not None else None
+            return row_to_dict(r) if r is not None else None
 
     def last_message_meta(self) -> Optional[tuple[datetime, str]]:
         """(created_at, session_key) of the newest message in the thread, or None if empty."""
@@ -145,36 +175,5 @@ class PostgresMessageStore:
             return (r.created_at, r.session_key) if r is not None else None
 
     def last_interaction_at(self) -> Optional[datetime]:
-        with session_scope(self._sf) as s:
-            r = (s.query(m.ConversationMessage).filter_by(user_id=self._uid)
-                 .order_by(m.ConversationMessage.id.desc()).first())
-            return r.created_at if r is not None else None
-
-    def day_activity(self, start: datetime, end: datetime,
-                     timezone_offset_hours: float = 0.0) -> dict[str, int]:
-        """Message count per local-date, keyed by messages with ``created_at`` in ``[start, end]``
-        (for the calendar heatmap), user-scoped.
-
-        Buckets in Python rather than SQL (``func.date(...)``) so the same
-        ``timezone_offset_hours`` Layer 1 uses for the live circadian band applies here too —
-        the DB-side date function has no portable way to shift by a fractional-hour offset across
-        SQLite (tests) and Postgres (production). ``created_at`` is stored in UTC.
-
-        ``start``/``end`` filter the underlying UTC timestamps, not the returned local-date keys —
-        with a non-zero offset, a message just inside ``end`` can land one local calendar day past
-        ``end``'s date (e.g. 22:00 UTC on the last day is 03:30 IST the *next* day). Callers that
-        need a strict local-date range should pass a padded ``end``.
-        """
-        with session_scope(self._sf) as s:
-            rows = (s.query(m.ConversationMessage.created_at)
-                    .filter(m.ConversationMessage.user_id == self._uid,
-                            m.ConversationMessage.created_at >= start,
-                            m.ConversationMessage.created_at <= end).all())
-            counts: dict[str, int] = {}
-            offset = timedelta(hours=timezone_offset_hours)
-            for (ts,) in rows:
-                if ts.tzinfo is None:
-                    ts = ts.replace(tzinfo=timezone.utc)
-                local_date = (ts + offset).date().isoformat()
-                counts[local_date] = counts.get(local_date, 0) + 1
-            return counts
+        latest = self.last_message_meta()
+        return latest[0] if latest else None
