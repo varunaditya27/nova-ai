@@ -9,7 +9,7 @@ import logging
 from datetime import timedelta
 
 from api.clock import as_utc
-from api.looking_back import asks_to_remember, period
+from api.looking_back import about_back_then, asks_to_remember, period
 from api.steps.tools import when_words
 from api.transcript import VISIBLE_TURNS, seen_since
 from backend.layer2_memory import cosine_similarity, recall_memories, situations_during
@@ -96,10 +96,18 @@ def _asked_to_keep(app, ctx, cue: list[float]) -> list[str]:
             for close, r in near[:_KEPT] if close >= floor]
 
 
+def _replaced(app, ctx) -> set[str]:
+    """The messages behind what is no longer so. Asked about now, "i work nights at Manipal" is not an answer any more."""
+    facts = app.memories.active_semantic(ctx.user_id)
+    return {i for f in facts for was in f.earlier for i in was.source_message_ids} | \
+        {i for f in app.memories.ended_semantic(ctx.user_id) for i in f.source_message_ids}
+
+
 def _their_words(app, ctx) -> list[str]:
     """What they said back then, for a detail nobody wrote down. Earlier questions about it are not answers."""
     older = app.messages.said_about(ctx.message, seen_since(app, ctx), limit=_QUOTES * 3)
-    said = [r for r in older if not asks_to_remember(r["content"])]
+    gone = set() if about_back_then(ctx.message) else _replaced(app, ctx)
+    said = [r for r in older if not asks_to_remember(r["content"]) and r["message_id"] not in gone]
     return [f'{app.clock.ago(r["created_at"], ctx.now)} they said: "{r["content"][:240]}"' for r in said[:_QUOTES]]
 
 

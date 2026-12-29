@@ -143,3 +143,5 @@ A five-month and a three-week scenario on the real model, awkward and crisis mes
 - `[done]` The weekly story and chapters wrote about them by name, to them ("Dev was worried because your mum's...").
 - `[done]` The default model is `gemma4:e4b` (was `qwen2.5:7b`): it did better on the year-long eval and in the live scenarios.
 - `[done]` A change they did not spell out left the old fact standing ("day shifts finally" beside "works night shifts"). A message that sounds like a change now gets one more call that asks which facts it ends (`api/writers/outdated.py`).
+- `[done]` Asked about now, she was still handed old messages that newer facts had replaced.
+- `[done]` A low mood about people, or a question about herself, was treated as asking for advice.

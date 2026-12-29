@@ -36,6 +36,14 @@ class Period(NamedTuple):
     name: str
 
 
+_REACHES_BACK = re.compile(r"\b(that|told|said|say|mention\w*|remember|recall|name|yaad)\b", re.IGNORECASE)
+
+
+def about_back_then(text: str) -> bool:
+    """"where do i work?" is about now, and an old message handed over beside it named the job they had left."""
+    return bool(_PAST.search(text or "") or _REACHES_BACK.search(text or ""))
+
+
 def asks_to_remember(text: str) -> bool:
     return bool(_ASKS.search(text or "") or _ABOUT_THEM.match(text or ""))
 

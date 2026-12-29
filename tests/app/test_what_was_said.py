@@ -74,9 +74,11 @@ def test_a_name_and_a_plea_are_kept_when_the_model_half_notes_them(say, nova):
 
 def test_old_words_do_not_outrank_what_is_true_now(say, model):
     say("i work nights at Manipal", notes={"facts": ["Works at Manipal"]})
-    say("long day", days=1, session="s2")
+    say("i left Manipal, at Apollo now", days=1, session="s2", notes={"changed": [{"id": "F1", "now": "Works at Apollo"}]})
     say("where do i work?", days=40, session="s3")
-    assert "how things are now" in model.last_brief
+    assert "nights at Manipal" not in model.last_brief
+    say("what did i say about work?", days=41, session="s4")
+    assert "how things are now" in model.last_brief and "nights at Manipal" in model.last_brief
 
 
 def test_a_goal_stopped_for_now_is_paused_and_one_given_up_is_dropped(say, model, nova):
@@ -110,3 +112,9 @@ def test_a_change_they_did_not_spell_out_ends_the_old_fact(say, model, nova):
     say("day shifts from this week, finally")
     assert _facts(nova) == ["Wants to run a 10k"]
     assert [f.statement for f in nova.memories.ended_semantic(nova.default_user_id)] == ["Works night shifts"]
+
+
+def test_advice_about_people_only_when_they_ask(say, model):
+    model.reading = {"valence": -0.3, "topic_domain": "relationships", "needs_advice": True}
+    assert say("do you love me?").conversation_mode == "emotional_support"
+    assert say("how do i tell my mum?", session="s2").conversation_mode == "social_coaching"
