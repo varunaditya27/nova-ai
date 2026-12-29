@@ -147,3 +147,4 @@ A five-month and a three-week scenario on the real model, awkward and crisis mes
 - `[done]` A low mood about people, or a question about herself, was treated as asking for advice.
 - `[done]` Low moments got their own words handed back ("The movies. What were they watching?"), because the note asked for one detail of what they said.
 - `[done]` An unused type (`NoteKey`) and an unused test library (`@testing-library/user-event`) removed; an unused-code scan found nothing else.
+- `[done]` "What am I training for?" got "you haven't told me" with a 10k goal on file, 8 times in 8: the note ordered that answer whenever the question's words were nowhere in what she held.

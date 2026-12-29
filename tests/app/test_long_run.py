@@ -195,9 +195,9 @@ def test_other_peoples_examples_are_out_of_reach_when_they_ask_her_to_remember(s
 def test_asked_about_something_never_told_she_is_told_she_has_nothing(say, model):
     say("my sister Meera got the job", notes={"people": [{"name": "Meera", "relationship": "family", "note": "Got the job"}]})
     say("do you remember my cat's name?", days=9, session="s2")
-    assert "You have nothing about this (cat)" in model.last_brief
+    assert "Nothing you hold uses these words: cat" in model.last_brief
     say("do you remember what Meera got?", days=10, session="s3")
-    assert "You have nothing about this" not in model.last_brief
+    assert "Nothing you hold uses these words" not in model.last_brief
 
 
 def test_a_sitting_note_can_be_read_and_put_right(say, model, nova, client):

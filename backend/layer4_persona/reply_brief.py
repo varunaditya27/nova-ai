@@ -151,8 +151,9 @@ def build_system_prompt(brief: ReplyBrief) -> str:
 
 
 def _nothing_on(words: str) -> str:
-    return (f"You have nothing about this ({words}): they never told you, or you don't have it any more. "
-            "Say exactly that, and ask them to tell you. Do not make anything up.")
+    return (f"Nothing you hold uses these words: {words}. If something written above answers them in other words, say "
+            "that. A different person or thing is not an answer: then say you don't have it, and ask them to tell you. Do not "
+            "make anything up.")
 
 
 def beside(message: str, brief: ReplyBrief) -> str:

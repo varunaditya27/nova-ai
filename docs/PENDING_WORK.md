@@ -7,7 +7,7 @@ same change.
 
 - **"Wrote letters to everyone, feeling weirdly calm"** is left to the model to judge, by choice; `gemma4:e4b` reads it as ordinary.
 - **A changed fact can still be missed.** A message with no word of change in it ("third year starts monday" is caught, "I'm in third year" leans on the note-taker), and about one time in three the model leaves a fact standing.
-- **"You never told me" when they did.** A question about the past counts as unknown unless its words are literally in what Nova holds: "which city" misses "Lives in Hyderabad" (`api/steps/replying.py::_unknown`).
+- **"You never told me" when they did.** A question whose words are not in what Nova holds gets a note saying so (`api/steps/replying.py::_unknown`). The note now lets an answer under other words count, but it still rests on the model to see it.
 - **Encryption at rest.** Postgres and Chroma hold plaintext. The practical choices are disk encryption, documented today, or encrypting the JSON payloads with a key from the system
   keychain. The second breaks searching inside words, so it needs a decision first.
 - **Crisis wording in Hindi and Kannada.** The word patterns are English. Layer 3's model reads other languages, which is one reader
