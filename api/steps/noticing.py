@@ -46,8 +46,14 @@ _FORGET = re.compile(r"^\W*(?:(?:please|pls|can you|could you) )*(?:forget|erase
                      r"(?:what i (?:said|told)|that i |about |everything i )", re.IGNORECASE)
 
 
+_WRONG = re.compile(r"^\W*(?:no\W+)?(?:(?:that'?s|that is|you'?re|you are|you got (?:that|it)) (?:not right|wrong)\b)",
+                    re.IGNORECASE)
+
+
 def _posture(app, ctx) -> list[str]:
     ei = ctx.emotion_intent
+    if _WRONG.match(ctx.message.replace("\u2019", "'")):
+        return ["They say you got that wrong. Own it in a few words and ask what it should be. Nothing else."]
     if _FORGET.match(ctx.message):
         return ["They want something forgotten. You cannot erase it from a message: say they can, with Forget under "
                 "the message where they said it, or on the Memory page. One or two sentences."]

@@ -49,6 +49,12 @@ def name_in(facts: list[str]) -> str:
     return next((m[1] for f in facts if (m := _NAMED.search(f)) and f.lower().startswith(("name", "my name"))), "")
 
 
+def introduced(names: list[str], message: str) -> str:
+    """"i'm nina, sous chef": filed as a person or a fact, the name itself left empty."""
+    return next((n for n in names if re.search(rf"\b(?:i'?m|i am|my name is|call me) {re.escape(n)}\b(?!['’]s)",
+                                               message, re.IGNORECASE)), "")
+
+
 def asked_of_nova(message: str) -> list[str]:
     """"don't tell me i did my best" is kept in their words when the model notes nothing: she must not say it next week."""
     if a_request_about_talking(message) or _HATES_WHEN.search(message):

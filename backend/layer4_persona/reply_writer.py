@@ -64,7 +64,7 @@ _THIN = 5                    # fewer words than this, once the stock is out, is 
 _ASKS = re.compile(r"\W*((so|and|but|hey|oh|wait|well)\b\W*)*(who|what|when|where|which|why|how|are|is|was|were|did|do|does"
                    r"|have|has|had|can|could|will|would|should|any)\b", re.IGNORECASE)
 _OFFERS = re.compile(r"\W*(how|what) about\b", re.IGNORECASE)          # "how about eggs?" is a suggestion
-_CHEER_ALONE = re.compile(r"^\W*(YES|FINALLY)\W*$")          # copied from the examples into sad news
+_CHEER_ALONE = re.compile(r"^\W*(YES|F(?i:inally))\W*$")          # copied from the examples into sad news
 _DETAIL = " (Skip the praise and the sympathy: go straight to the detail.)"
 _REMEMBER = " (Bring in what you remember.)"
 

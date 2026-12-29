@@ -26,6 +26,7 @@ from .keeper_checks import (
     a_request_about_talking,
     asked_of_nova,
     closes,
+    introduced,
     name_in,
     only_asking,
     own_name,
@@ -131,7 +132,9 @@ def parse_notes(data: dict, known: dict[str, str], message: str, before: str = "
     return KeeperNotes(
         facts=[f for f in facts if is_new(f) and not HYPOTHETICAL.search(message)],
         changed=changed, confirmed=said_again,
-        name=own_name(str(data.get("name") or "").strip()[:60] or name_in(_texts(data.get("facts"))), message, before),
+        name=own_name(str(data.get("name") or "").strip()[:60] or name_in(_texts(data.get("facts")))
+                      or introduced([str(p["name"]).strip() for p in data.get("people") or []
+                                     if isinstance(p, dict) and p.get("name")], message), message, before),
         people=[{"name": str(p["name"]).strip()[:60], "note": str(p.get("note") or "").strip()[:200],
                  "relationship": rel if (rel := str(p.get("relationship") or "").lower()) in RELATIONSHIPS
                  else ""} for p in _dicts(data.get("people"), "name") if mentioned(p["name"])],

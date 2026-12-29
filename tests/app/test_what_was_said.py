@@ -180,3 +180,14 @@ def test_no_cheer_before_sad_news(say, model):
     model.reply = "YES. That is a long time to carry it."
     said = say("my husband passed away four years ago today", reading={"primary_label": "sadness", "valence": -0.8})
     assert not said.response_text.startswith("YES")
+
+
+def test_their_name_filed_as_a_person_is_still_theirs(say, nova):
+    say("i'm nina, i cook for a living", notes={"people": [{"name": "Nina", "relationship": "acquaintance", "note": "Cook"}]})
+    assert nova.their_name() == "Nina"
+    assert nova.people.load_graph(nova.default_user_id) is None or not nova.people.load_graph(nova.default_user_id).nodes
+
+
+def test_being_told_she_is_wrong_is_owned(say, model):
+    say("you got that wrong")
+    assert "Own it in a few words" in model.last_brief

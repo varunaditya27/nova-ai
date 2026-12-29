@@ -42,7 +42,8 @@ _PLAINLY = (
 )
 # Asked about herself, or to agree with them: neither asks what to do, whatever the model reads into it.
 _NOT_A_REQUEST = re.compile(r"\b(?:do|are|did) (?:you|u) (?:\w+ )?(?:love|care|miss|like|real|the only)\b|"
-                            r"\btell me (?:that )?i'?m right\b", re.IGNORECASE)
+                            r"\btell me (?:that )?i'?m right\b|"
+                            r"\bwhat (?:do|did) i (?:do (?:for (?:work|a living)|before))\b", re.IGNORECASE)
 _LONG = 150                    # words: someone writing this much to be understood is not asking for a fix
 
 
