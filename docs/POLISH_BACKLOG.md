@@ -163,3 +163,6 @@ A five-month and a three-week scenario on the real model, awkward and crisis mes
 - English only (decided): no work on other languages.
 - `[done]` Worry about somebody else has its own reply, instead of asking them whether they want to die.
 - `[done]` Hindi support removed, crisis word patterns included (decided: English only). Family words used in English ("Amma", "dadi") and courtesy titles stay.
+- `[done]` Lasting facts filed only as moments (16-17 of 24 kept): a second short read when a message states one and none was noted (`api/writers/lasting.py`), now 24 of 24.
+- `[done]` A memory handed to a reply rests for a week unless the message is plainly about it (`api/steps/remembering.py`).
+- `[done]` A message that set a reminder no longer also opens a follow-up.

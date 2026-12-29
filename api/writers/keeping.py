@@ -168,7 +168,8 @@ def keep(app, ctx) -> None:
     if app.messages.get(ctx.user_message_id)["redacted"]:        # forgotten while it was being read
         return
     add_lasting(app, ctx.message, notes)
-    ahead = coming_up(notes, ctx.message, app.clock.today(ctx.now))
+    # A reminder already comes back by itself; asking how it went as well is the same thing twice.
+    ahead = None if ctx.tool_invoked else coming_up(notes, ctx.message, app.clock.today(ctx.now))
     in_plain_words(notes, ctx.message, app.clock.today(ctx.now), app.their_name())
     _keep_facts(app, ctx, notes, facts, items)
     retire(app, ctx, _facts_in_question(app, ctx, facts))

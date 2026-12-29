@@ -211,3 +211,9 @@ def test_a_memory_just_used_is_not_brought_up_again(say, model):
     assert "panna cotta split" not in model.last_brief
     say("rough", days=30, session="s4", reading=low)
     assert "panna cotta split" in model.last_brief
+
+
+def test_a_reminder_is_not_also_followed_up(say, nova):
+    say("remind me on friday to call the landlord",
+        notes={"follow_up": [{"about": "Calling the landlord", "date": "2030-01-04"}]})
+    assert not nova.threads.get_all()
