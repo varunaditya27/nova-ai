@@ -13,6 +13,7 @@ from api.looking_back import about_back_then, asks_to_remember, period
 from api.steps.bearing import HARD, bearing_on
 from api.steps.tools import when_words
 from api.transcript import VISIBLE_TURNS, seen_since
+from api.when import gone_by
 from backend.layer2_memory import cosine_similarity, recall_memories, situations_during
 from backend.layer2_memory.keeper_checks import worth_reading
 from backend.layer2_memory.schemas import EmotionVector
@@ -110,7 +111,9 @@ def _their_words(app, ctx) -> list[str]:
     older = app.messages.said_about(ctx.message, seen_since(app, ctx), limit=_QUOTES * 3)
     gone = set() if about_back_then(ctx.message) else _replaced(app, ctx)
     said = [r for r in older if not asks_to_remember(r["content"]) and r["message_id"] not in gone]
-    return [f'{app.clock.ago(r["created_at"], ctx.now)} they said: "{r["content"][:240]}"' for r in said[:_QUOTES]]
+    today = app.clock.today(ctx.now)
+    return [f'{app.clock.ago(r["created_at"], ctx.now)} they said: "{r["content"][:240]}"'
+            f'{gone_by(r["content"], app.clock.today(r["created_at"]), today)}' for r in said[:_QUOTES]]
 
 
 def _just_had(app, ctx) -> set[str]:

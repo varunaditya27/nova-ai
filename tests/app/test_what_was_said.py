@@ -274,3 +274,11 @@ def test_a_change_told_in_passing_leaves_the_new_fact_and_not_the_old(say, model
     model.lasting, model.over = ["Drives day routes"], ["F1"]
     say("new route from monday, days not nights", session="s2")
     assert _facts(nova) == ["Drives day routes"]
+
+
+def test_their_own_words_about_a_day_gone_by_say_so_too(say, model):
+    say("my daughter has a cello recital on the 14th")
+    for n in range(30):
+        say(f"long day at work number {n}", days=n + 1, session=f"w{n}")
+    say("what do you remember about my daughter's recital?", days=60, session="s2")
+    assert 'recital on the 14th" (that day has passed)' in model.last_brief
