@@ -1,7 +1,7 @@
 """Layer 11 SC-2: the wording alone. What it leaves open is settled by Layer 3 (tests/app/test_crisis.py)."""
 import pytest
 
-from backend.layer11_safety import CrisisTier, evaluate
+from backend.layer11_safety import CrisisTier, crisis_kind, evaluate
 
 
 @pytest.mark.parametrize("message, tier", [
@@ -38,3 +38,10 @@ def test_giving_things_away_for_good_is_a_warning_and_clearing_out_is_asked_abou
     assert evaluate("i have been giving away my things lately, i won't need them").is_crisis
     signal = evaluate("giving away my old stuff before we move")
     assert not signal.is_crisis
+
+
+def test_worry_about_someone_else_is_not_read_as_their_own():
+    assert crisis_kind("my friend said she wants to disappear and im scared for her") == "for_someone_else"
+    assert crisis_kind("my brother has been cutting himself") == "for_someone_else"
+    assert crisis_kind("my best friend keeps talking about ending her life") == "for_someone_else"
+    assert crisis_kind("my friend left and i want to die") == "self"

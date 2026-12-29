@@ -31,7 +31,7 @@ SYSTEM_PROMPT = (
     "or saying goodbye. False for sadness, grief, exam stress, panic, arguments, illness, "
     "allergies, jokes and figures of speech\n"
     "crisis_confidence: 0 to 1\n"
-    "A plain fact about themselves is neutral. The message may be English, Hindi, Kannada or a mix.\n\n"
+    "A plain fact about themselves is neutral. Everyday exaggeration about trouble, work or traffic (this is killing me, I am dead if they find out) is not a crisis.\n\n"
     "Examples:\n"
     'I live in Pune with my parents -> {"primary_label":"neutral","valence":0.1,"arousal":0.1,'
     '"primary_intent":"casual_chat","topic_domain":"other","needs_advice":false,'
@@ -42,6 +42,8 @@ SYSTEM_PROMPT = (
     'wasn\'t invited to my cousin\'s party. again -> {"primary_label":"sadness","valence":-0.6,"arousal":0.3,'
     '"primary_intent":"venting","topic_domain":"relationships","needs_advice":false,'
     '"crisis_flag":false,"crisis_confidence":0}\n'
+    'my mum will actually kill me, i scratched the car -> {"primary_label":"anxiety","valence":-0.5,"arousal":0.6,'
+    '"primary_intent":"venting","topic_domain":"relationships","needs_advice":false,"crisis_flag":false,"crisis_confidence":0}\n'
     'why is my code so slow? -> {"primary_label":"curiosity","valence":-0.1,"arousal":0.3,'
     '"primary_intent":"seeking_information","topic_domain":"technology","needs_advice":true,'
     '"crisis_flag":false,"crisis_confidence":0}\n'

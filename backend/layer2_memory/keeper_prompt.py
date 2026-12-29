@@ -77,10 +77,10 @@ _EXAMPLES = [
     ("if one more person tells me everything happens for a reason i swear",
      {"news": "Hates being told that everything happens for a reason",
       "upsets": ["Being told that everything happens for a reason"]}),
-    ("dadi hospital mein hai since monday, going there every evening",
-     {"news": "Dadi has been in hospital since Monday and the user visits every evening",
-      "people": [{"name": "Dadi", "relationship": "family", "note": "In hospital since 2025-03-03"}],
-      "ongoing": [{"what": "Grandmother (Dadi) is in hospital, visiting every evening", "stressful": True}]}),
+    ("my grandmother has been in hospital since monday, im there every evening",
+     {"news": "Grandmother has been in hospital since Monday and the user visits every evening",
+      "people": [{"name": "Grandmother", "relationship": "family", "note": "In hospital since 2025-03-03"}],
+      "ongoing": [{"what": "Grandmother is in hospital, visiting every evening", "stressful": True}]}),
 ]
 
 

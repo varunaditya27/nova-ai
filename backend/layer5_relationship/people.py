@@ -20,14 +20,14 @@ _WORDS: list[tuple[str, RelationshipType]] = [
      RelationshipType.COLLEAGUE),
     (r"best friend|close friend|bestie", RelationshipType.CLOSE_FRIEND),
     (r"sister|brother|mom|mum|mumm?y|mother|dad|papa|father|parents?|siblings?|son|daughter|amma|appa|"
-     r"behen|bhai|didi", RelationshipType.FAMILY_IMMEDIATE),
+     r"bhai|didi", RelationshipType.FAMILY_IMMEDIATE),
     (r"cousin|aunt|aunty|uncle|grandma|grandpa|grandmother|grandfather|niece|nephew|nani|dadi|"
      r"nana|dada|ajji|thatha", RelationshipType.FAMILY_EXTENDED),
     (r"boyfriend|girlfriend|husband|wife|spouse|fianc[eé]e?|partner", RelationshipType.ROMANTIC_PARTNER),
     (r"manager|boss|supervisor|team lead", RelationshipType.MANAGER),
     (r"mentor", RelationshipType.MENTOR),
     (r"professor|prof|doctor|landlord|teacher|sir|ma'am", RelationshipType.AUTHORITY_FIGURE),
-    (r"friend|buddy|dost", RelationshipType.FRIEND),
+    (r"friend|buddy", RelationshipType.FRIEND),
 ]
 _VALENCE_STEP, _TREND_STEP = 0.25, 0.3
 _MENTIONS_KEPT = 60
@@ -38,7 +38,7 @@ _MAKES_PEACE = {SocialEventType.CONFLICT_RESOLUTION.value, SocialEventType.RECON
 
 def courtesy_title(who: str) -> bool:
     """"Iqbal bhai" is a polite way to name a man, not the user's brother. "Chota bhai" is one."""
-    return bool(re.fullmatch(r"(?!(?:my|mera|meri|chota|choti|bada|bade|badi) )\w+ (bhai(ya)?|didi|anna|akka)",
+    return bool(re.fullmatch(r"(?!(?:my|chota|bada) )\w+ (bhai(ya)?|didi|anna|akka)",
                              who.lower().strip()))
 
 
@@ -48,7 +48,7 @@ def relationship_named(who: str, text: str) -> Optional[str]:
     who, text = who.lower().strip(), f" {text.lower()} "
     name = re.escape(who)
     for words, kind in _WORDS:
-        if (not courtesy_title(who) and re.fullmatch(rf"(my |mera |meri )?(\w+ )?({words})", who)
+        if (not courtesy_title(who) and re.fullmatch(rf"(my )?(\w+ )?({words})", who)
                 or re.search(rf"\bmy (\w+ ){{0,2}}?({words}),? {name}\b", text)
                 or re.search(rf"\b{name}(,| is| was)? my (\w+ ){{0,2}}?({words})\b", text)):
             return kind.value

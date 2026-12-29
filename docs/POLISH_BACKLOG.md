@@ -161,3 +161,5 @@ A five-month and a three-week scenario on the real model, awkward and crisis mes
 - `[done]` Asked to forget something in words, she argued; she now says where Forget is.
 - `[done]` On bad news an extra model call picks earlier moments that answer to it in other words (`api/steps/bearing.py`).
 - English only (decided): no work on other languages.
+- `[done]` Worry about somebody else has its own reply, instead of asking them whether they want to die.
+- `[done]` Hindi support removed, crisis word patterns included (decided: English only). Family words used in English ("Amma", "dadi") and courtesy titles stay.

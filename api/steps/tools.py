@@ -11,8 +11,8 @@ from backend.layer8_tools import Answer, Tools, route
 from infra.db.tool_action_store import PostgresToolActions
 
 _YES = re.compile(
-    r"^\W*(yes|yeah|yep|yup|sure|ok(ay)?|go ahead|do it|please do|haan?|confirm)\b[\w\s,!.]{0,20}$", re.I)
-_NO = re.compile(r"^\W*(no|nope|nah|don'?t|cancel( that)?|leave (it|them)|never ?mind|nahi)\b[\w\s,!.]{0,20}$", re.I)
+    r"^\W*(yes|yeah|yep|yup|sure|ok(ay)?|go ahead|do it|please do|confirm)\b[\w\s,!.]{0,20}$", re.I)
+_NO = re.compile(r"^\W*(no|nope|nah|don'?t|cancel( that)?|leave (it|them)|never ?mind)\b[\w\s,!.]{0,20}$", re.I)
 _REMIND_LEAD = re.compile(
     r"^.*?\b(?:remind me(?: (?:to|about|that|of)\b)?"
     r"|(?:ping|nudge|buzz) me|don\'?t let me forget(?: to\b)?"

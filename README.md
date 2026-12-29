@@ -176,7 +176,7 @@ Nova is a personal project and a research platform, **not a hardened product**. 
 - **A small model.** It misreads things and now and then remembers one wrongly. Everything it keeps can be corrected on the Memory page. A larger
   model is one setting.
 - **It takes a while.** A reply is two model calls: seconds on a graphics card, up to a minute on a processor alone.
-- **English first.** It copes with mixed Hindi and English; crisis wording is only covered well in English.
+- **English only.** Nothing is built or tested for other languages, the crisis word patterns included.
 
 ### A note on safety
 

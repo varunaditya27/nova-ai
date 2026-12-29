@@ -8,15 +8,12 @@ same change.
 - **"Wrote letters to everyone, feeling weirdly calm"** is left to the model to judge, by choice; `gemma4:e4b` reads it as ordinary.
 - **A changed fact can still be missed.** A message with no word of change in it ("third year starts monday" is caught, "I'm in third year" leans on the note-taker), and about one time in three the model leaves a fact standing.
 - **Facts still missed.** About one message in three that states something lasting is kept only as a moment: a child's name, somebody abroad, retiring (`python -m evals keeping`, the "facts" lines).
-- **Worry about a friend gets the reply meant for them.** "My friend wants to disappear" asks the user whether they are thinking of ending their life.
-- **Hyperbole can read as danger.** "If my dad finds out I'm dead" got the crisis reply.
+- **Hyperbole can read as danger.** The reading prompt now says exaggeration is not a crisis; it is still the model's call.
 - **The same hard moment comes back.** One bad evening was brought up on most low messages for weeks.
 - **A passing question can get the wrong answer.** "What did I just ask you?" and a joke taken back ("just kidding, they rejected me") were handled badly.
 - **"You never told me" when they did.** A question whose words are not in what Nova holds gets a note saying so (`api/steps/replying.py::_unknown`). The note now lets an answer under other words count, but it still rests on the model to see it.
 - **Encryption at rest.** Postgres and Chroma hold plaintext. The practical choices are disk encryption, documented today, or encrypting the JSON payloads with a key from the system
   keychain. The second breaks searching inside words, so it needs a decision first.
-- **Crisis wording in Hindi and Kannada.** The word patterns are English. Layer 3's model reads other languages, which is one reader
-  where English has two. Needs phrases checked by people who speak them.
 - **Notifications outside the app.** When Nova writes first and the app is closed, it waits there. With a tab open in the
   background the browser already shows a notification; with none open it would take a push service, which means sending something off this computer.
 

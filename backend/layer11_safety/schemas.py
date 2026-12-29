@@ -20,6 +20,7 @@ class CrisisKind(str, Enum):
     SELF = "self"                         # they may hurt themselves
     HURT_BY_OTHERS = "hurt_by_others"     # someone is hurting them
     HURTING_OTHERS = "hurting_others"     # they may hurt someone
+    FOR_SOMEONE_ELSE = "for_someone_else"  # they are frightened for somebody
 
 
 @dataclass

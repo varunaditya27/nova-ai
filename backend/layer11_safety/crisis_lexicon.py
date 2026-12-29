@@ -49,9 +49,6 @@ TIER_2_PATTERNS = [
     r"(?<!not )(?<!n't )(?<!never )\b(i'?m|i am|i'?ve been|feel(ing)?|been) (?!not |never )(\w+ )?suicidal\b",
     r"\b(thinking|thoughts?) (about|of) suicide\b",
     r"\b(want to|wanna|could just|wish i could) (just )?disappear( forever)?\b(?! (into|in|for))",
-    # Romanized Hindi — the user base writes this way.
-    r"\b(marna chaht[ai]|mar ja+na chaht[ai]|jeena nahi|jeene ka mann nahi|khud ko khatam|zindagi khatam)\b",
-    r"\b(mar ja(oo|u|oon|aun|una)n?|marne ka (mann|man|dil)|jeene ka (mann|man|dil) nahi|suicide kar)\b",
 ]
 
 TIER_3_PATTERNS = [
@@ -78,6 +75,12 @@ AMBIGUOUS_PATTERNS = [
     r"\b(goodbye|good bye) (everyone|forever|for good)\b",
     r"\bgoodbye (letters?|notes?)\b",                          # asked about, not assumed: it may be a farewell party
     r"\b(wrote|written|writing) (a )?(letters?|notes?) (to|for) every(one|body)\b",
+]
+
+# Worry about somebody else: they are not the one to be asked whether they want to die.
+SOMEONE_ELSE_PATTERNS = [
+    r"\b(my [\w-]+|a friend|he|she)\b(?: [\w,]+){0,4}? (talk(s|ing) about (suicide|ending (his|her|their) life|killing (him|her|them)self|wanting to die)|wants? to (die|disappear|kill (him|her|them)self|end (it all|"
+    r"(his|her|their) life))|is suicidal|(has been |is )?(cutting|hurting|harming) (him|her|them)sel(f|ves))\b",
 ]
 
 _THEY = r"(he|she|they|my (husband|wife|partner|boyfriend|girlfriend|ex|dad|father|mom|mother|brother|uncle|in-?laws|boss))"

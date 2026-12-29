@@ -82,7 +82,7 @@ Ollama.
 | 8 | `layer8_tools/` | `steps/tools.py` | Reminders and notes. No model call; only requests, never keywords. A note is also recalled |
 | 9 | `layer9_output/` | `steps/delivering.py`, `streaming.py` | The reply is finished and checked before the first word is sent |
 | 10 | `layer10_longitudinal/` | `background/` | Narrated from evidence only, and unwritten when a memory behind it is forgotten |
-| 11 | `layer11_safety/` | `steps/crisis.py`, `delivering.py` | Word patterns first, then Layer 3's reading. Three kinds of crisis |
+| 11 | `layer11_safety/` | `steps/crisis.py`, `delivering.py` | Word patterns first, then Layer 3's reading. Four kinds of crisis |
 | 12 | `layer12_privacy/` | `api/forgetting.py`, `traces.py` | Forgetting follows source messages through every store. No sync; an export can be locked |
 | 13 | `layer13_onboarding/` | `steps/onboarding.py` | One question a sitting, until Nova knows the basics |
 

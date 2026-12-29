@@ -24,7 +24,7 @@ The model can also raise what the words did not say; with no warning word in the
 question first, because answering a breakup as a crisis ends the conversation they came for. If nobody can read it,
 unsure means yes.
 
-It tells apart who is in danger: they themselves, someone being hurt by another, or someone who may hurt another. The
+It tells apart who is in danger: they themselves, someone being hurt by another, someone who may hurt another, or someone they are frightened for. The
 words and the helplines differ.
 
 ## Answering (`escalation_engine.py`)

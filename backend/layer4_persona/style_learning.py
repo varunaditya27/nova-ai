@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from backend.layer4_persona.relationship import RelationshipState
 
 _PACE = 0.2
-_CASUAL = re.compile(r"\b(lol|lmao|u|ur|gonna|wanna|gotta|yeah|nah|hey|sup|dunno|kinda|omg|cuz|tbh|imma|yaar|bro)\b", re.I)
+_CASUAL = re.compile(r"\b(lol|lmao|u|ur|gonna|wanna|gotta|yeah|nah|hey|sup|dunno|kinda|omg|cuz|tbh|imma|bro)\b", re.I)
 _FORMAL = re.compile(r"\b(however|regarding|therefore|furthermore|kindly|shall|regards|sincerely|moreover)\b", re.I)
 _WANTS_ADVICE = re.compile(
     r"\b(should i|what do you think|any (tips|advice|ideas)|how (do|should) i|recommend|suggest)\b", re.I)

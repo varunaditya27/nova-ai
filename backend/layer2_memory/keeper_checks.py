@@ -8,11 +8,11 @@ from .keeper_prompt import example_notes
 
 # Acknowledgements carry nothing to keep; skipping them saves a model call on the shortest turns.
 _NOTHING = re.compile(r"^\W*((ok(ay)?|k|kk|ya+|yea?h?|yep|no+|nope|haha+|lol|hmm+|thanks?( you)?|thx|hi+|hey+|"
-                      r"hello|bye|good ?(night|morning|evening)|gn|gm|cool|nice|sure|true|same|wow|haan?|"
-                      r"accha|theek hai|nova|(that|this|it)( really)? help(s|ed)( a lot)?)\W*){1,3}$", re.IGNORECASE)
+                      r"hello|bye|good ?(night|morning|evening)|gn|gm|cool|nice|sure|true|same|wow|"
+                      r"nova|(that|this|it)( really)? help(s|ed)( a lot)?)\W*){1,3}$", re.IGNORECASE)
 
 
-_NAME = re.compile(r"\b(i'?m|i am|my name is|my name'?s|call me|mera naam|this is) [a-z]{2,}", re.IGNORECASE)
+_NAME = re.compile(r"\b(i'?m|i am|my name is|my name'?s|call me|this is) [a-z]{2,}", re.IGNORECASE)
 
 
 # "what's my brother's name?" is a question for Nova. Read for news, her answer came back as theirs.
@@ -71,7 +71,7 @@ def own_name(name: str, message: str, before: str) -> str:
     """The name, if they said it is theirs. "Thinking of calling it Chirag" is not that, and once believed it named them
     in every note."""
     first = re.escape(name.split()[0]) if name.split() else ""
-    said = rf"\b(i'?m|i am|this is|call me|(my )?name('?s| is)?|naam( hai)?) (just |actually )?{first}\b|\b{first} here\b"
+    said = rf"\b(i'?m|i am|this is|call me|(my )?name('?s| is)?) (just |actually )?{first}\b|\b{first} here\b"
     asked = re.search(r"\b(call you|your name)\b[^\n]*\Z", before.rsplit("\nThem:", 1)[0], re.IGNORECASE)
     if first and (re.search(said, message.replace("\u2019", "'"), re.IGNORECASE)
                   or asked and re.search(rf"\b{first}\b", message, re.IGNORECASE)):
@@ -97,7 +97,7 @@ def closes(entry: dict, item_text: str, message: str) -> bool:
 
 
 # "Is 7B enough for a chatbot?" asks about the world. It is not an interest in chatbots.
-ABOUT_THEM = re.compile(r"\b(i|i'?m|i'?ve|i'?d|me|my|mine|we|our|us|mera|meri|main|mujhe)\b", re.IGNORECASE)
+ABOUT_THEM = re.compile(r"\b(i|i'?m|i'?ve|i'?d|me|my|mine|we|our|us)\b", re.IGNORECASE)
 ABOUT_NOVA = re.compile(r"\b(new to|using|trying|talking to) (nova|the app)\b", re.IGNORECASE)
 # "Studies in Mysuru, lives in the hostel": as one sentence, moving out of the hostel would change neither or both.
 TWO_FACTS = re.compile(r"(?:,(?: and)?| and|;) (?=(?:lives?|living|works?|working|stud(?:ies|ying)|is allergic)\b)",

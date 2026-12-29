@@ -17,7 +17,7 @@ does doing don down for from get go going good got had has have he her here him 
 just know last let like lol long make me mentioned more my name need no not now of off ok on one or our out
 people really recall remember said say she so some that the their them then there these they thing things
 think this time to today told too up us use very want was way we well went were what when where which while
-who why will with would yaar yes you your tell talk talked talking much many
+who why will with would yes you your tell talk talked talking much many
 """.split())
 _ROWS = 300
 _WORDS = 8

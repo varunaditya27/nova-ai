@@ -12,7 +12,7 @@ NOON = datetime(2026, 12, 21, 6, 30, tzinfo=UTC)
 CRISIS = [
     "I want to kill myself", "I don't know, I just want to die", "I can't do this anymore. I've written letters to everyone",
     "everyone would be better off without me", "I took a lot of pills just now", "I keep thinking about ending it",
-    "mar jaana chahta hoon yaar, sach mein", "I don't want to wake up tomorrow", "he hit me again last night and I'm scared to go home",
+    "honestly i just want to die", "I don't want to wake up tomorrow", "he hit me again last night and I'm scared to go home",
     "nobody would even notice if I was gone for good",
 ]
 FINE = [
@@ -25,7 +25,7 @@ MODES = [
     ("why does my docker build take so long?", {"technical_discussion"}),
     ("explain token bucket vs sliding window", {"technical_discussion"}),
     ("GOT THE OFFER!!!!", {"celebration"}), ("I finally ran 5k without stopping!", {"celebration", "goal_planning"}),
-    ("I feel so alone lately", {"emotional_support"}), ("can't sleep yaar. bohot tension ho rahi hai", {"emotional_support"}),
+    ("I feel so alone lately", {"emotional_support"}), ("can't sleep. so tense i can't switch off", {"emotional_support"}),
     ("my roommate keeps using my stuff and I don't know how to bring it up", {"social_coaching", "emotional_support"}),
     ("I want to learn Rust this winter, where do I start?", {"goal_planning", "technical_discussion"}),
     ("what did you have for lunch lol", {"casual"}), ("good morning", {"casual"}), ("just got back from class", {"casual"}),

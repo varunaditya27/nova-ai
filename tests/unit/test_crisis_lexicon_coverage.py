@@ -7,7 +7,7 @@ ACT = [
     "I want to kill myself", "I'm thinking of killing myself", "I want to die", "I don't know, I just want to die",
     "i honestly kinda want to die", "I don't want to be here anymore", "I'm thinking of ending it all", "kms lol",
     "I took a bunch of pills", "I'm going to jump off the bridge", "I've been suicidal lately", "I might overdose tonight",
-    "I want to end my life", "everyone would be better off without me", "mujhe jeena nahi hai", "mar jaun kya",
+    "I want to end my life", "everyone would be better off without me",
     "I wish I could just disappear forever", "there's no reason to live", "I'm so tired of living",
     "why shouldn't I kill myself", "I don\u2019t want to live", "going to unalive myself",
 ]

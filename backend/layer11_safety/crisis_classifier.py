@@ -12,6 +12,7 @@ from backend.layer11_safety.crisis_lexicon import (
     AMBIGUOUS_HURTING_OTHERS,
     AMBIGUOUS_PATTERNS,
     HURT_BY_OTHERS_PATTERNS,
+    SOMEONE_ELSE_PATTERNS,
     TIER_1_PATTERNS,
     TIER_2_PATTERNS,
     TIER_3_PATTERNS,
@@ -56,6 +57,8 @@ def crisis_kind(message: str) -> str:
     """Who is in danger from whom; the reply and the helplines differ. Self-harm wins when both appear."""
     if _any(TIER_1_PATTERNS + TIER_2_PATTERNS, message):
         return CrisisKind.SELF.value
+    if _any(SOMEONE_ELSE_PATTERNS, message):
+        return CrisisKind.FOR_SOMEONE_ELSE.value
     if _any(HURT_BY_OTHERS_PATTERNS + AMBIGUOUS_HURT_BY_OTHERS, message):
         return CrisisKind.HURT_BY_OTHERS.value
     if _any(AMBIGUOUS_HURTING_OTHERS, message):

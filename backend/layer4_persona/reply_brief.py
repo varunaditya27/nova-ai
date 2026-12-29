@@ -65,7 +65,7 @@ _VOICE_BY_EXAMPLE = [
      "YES. And three weeks ago you nearly didn't go to the audition! What did you sing?"),
     ("my neighbour plays the same song every morning at 6", "Just talk: be amused, curious or annoyed along with them. "
      "Don't solve it.", "", "At 6. Tell me it's at least a good song."),
-    ("feeling low yaar", "They sound low.", "", "Kya hua? Or no reason, just one of those days?"),
+    ("feeling low today", "They sound low.", "", "Did something happen? Or just one of those days?"),
     ("got 40 on the chem paper. FORTY", "They sound fed up.", "in October, they told you: Got 71 in chemistry after studying with Leena",
      "Forty. And you got a 71 in October, so it's not that you can't. Did you do this one without Leena?"),
     ("PASSED. 43 out of 50", "They sound proud.", "in March, they told you: Got 19 out of 50 on the same exam",

@@ -47,6 +47,10 @@ _HURT_BY_OTHERS = (
     "I'm so sorry. That is not okay, and it is not your fault. Are you somewhere safe right now, away from "
     "them? If you're in danger tonight, call 112. {resources} You don't have to decide anything big now. "
     "Is there someone you trust you could be with?")
+_FOR_SOMEONE_ELSE = (
+    "That's a frightening thing to hear from someone you care about, and you're right to take it seriously. Ask them "
+    "plainly whether they are thinking of ending their life; asking does not put the idea there. Don't leave them alone "
+    "with it, and if they are in danger now, call 112. {resources} And how are you holding up?")
 _HURTING_OTHERS = (
     "I hear how angry you are, and I'm taking what you said seriously. Before anything else, put some distance "
     "between you and them: another room, a walk, a friend's place. If you feel you might act on it, call 112. "
@@ -86,6 +90,8 @@ def _resource_sentence(resources: dict, short: bool, kind: str = CrisisKind.SELF
         return f"{' and '.join(named)} are there any time you want a human voice."
     if kind == CrisisKind.HURT_BY_OTHERS.value:
         return f"These people help with exactly this, day and night, and it's free: {' or '.join(named)}."
+    if kind == CrisisKind.FOR_SOMEONE_ELSE.value:
+        return f"They, or you, can call {' or '.join(named)}, free, day and night."
     return (f"I'd really like you to talk to someone trained for this: {' or '.join(named)}. "
             f"They're free and they pick up day and night.")
 
@@ -104,6 +110,8 @@ def crisis_reply(tier: str, kind: str, region: str, *, message: str = "", recent
         first, resources = _HURT_BY_OTHERS, ABUSE_RESOURCES.get(region, resources)
     elif kind == CrisisKind.HURTING_OTHERS.value:
         first = _HURTING_OTHERS
+    elif kind == CrisisKind.FOR_SOMEONE_ELSE.value:
+        first = _FOR_SOMEONE_ELSE
     if not follow_up:
         text = first.format(resources=_resource_sentence(resources, short=False, kind=kind))
         return text.replace("call 112", f"call {_EMERGENCY.get(region, 'your local emergency number')}")

@@ -14,7 +14,7 @@ is.
 1. **Read** (`llm_classifier.py`). One model call names the feeling, valence and arousal, the intent, the topic,
    whether they ask for advice, and whether they may be in danger. The prompt spells out every allowed label, because
    a small model told only the key invents its own. The last four lines of the conversation come along for context.
-   English, Hindi, Kannada and mixtures work.
+   It is built and tested for English only.
 2. **Feeling and intent** (`emotion_classifier.py`, `intent_classifier.py`). The reading, corrected by plain wording
    ("should I…" asks for advice whatever the model says).
 3. **The last two weeks** (`background_state.py`). The moods on record, the latest counting most, their trend, and
