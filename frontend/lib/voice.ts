@@ -120,7 +120,6 @@ export const NOTES = {
   privacy: "Yours. I’m only the keeper.",
   talk: "No wrong way to begin.",
 } as const;
-export type NoteKey = keyof typeof NOTES;
 
 /** Empty pages: what's missing, why, and the one thing to do. Never a bare "nothing here". */
 export const EMPTY = {
