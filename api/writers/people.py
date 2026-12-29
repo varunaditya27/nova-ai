@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from backend.layer5_relationship import extract_events, feel_about, mention, relationship_named, settles
+from backend.layer5_relationship import courtesy_title, extract_events, feel_about, mention, relationship_named, settles
 from backend.layer5_relationship.schemas import PersonNote, RelationshipType, SocialGraph, SocialNode
 
 _TYPE = {
@@ -29,7 +29,7 @@ def _role(person: dict, message: str) -> str:
     name = re.escape(person["name"])
     near = re.search(rf"\bmy (?:\w+ )?{_ROLE.pattern},? {name}\b", message, re.IGNORECASE) \
         or re.search(rf"\b{name}(?:,| is)? my (?:\w+ )?{_ROLE.pattern}", message, re.IGNORECASE) \
-        or _ROLE.search(person["note"]) or _ROLE.search(person["name"])
+        or _ROLE.search(person["note"]) or (not courtesy_title(person["name"]) and _ROLE.search(person["name"]))
     return near.group(1).lower() if near else ("pet" if person["relationship"] == "pet" else "")
 
 
@@ -53,7 +53,7 @@ def _describe(node, person: dict, role: str, message: str, message_id: str) -> N
         node.name_aliases.append(person["name"])
     # What they are to each other changes when they say so; an engagement in the story did not make a friend a partner.
     settled = node.relationship_type != "unknown" and not role and person["relationship"] != "ex"
-    kind = None if settled else _TYPE.get(person["relationship"])
+    kind = None if settled or (courtesy_title(person["name"]) and not role) else _TYPE.get(person["relationship"])
     node.relationship_type = (kind.value if kind else relationship_named(person["name"], message)) or node.relationship_type
     node.relationship_subtype = role or node.relationship_subtype
     if person["note"] and person["note"] not in (n.text for n in node.notes):

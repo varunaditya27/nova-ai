@@ -137,3 +137,35 @@ def test_a_detail_of_an_example_is_not_theirs(say, model):
     model.reply = "Hey you. So, did you take the one with the balcony?"
     assert say("hey").response_text == "Hey you."
     assert "balcony" in say("the flat has a balcony", session="s2").response_text
+
+
+def test_bad_news_brings_back_what_it_answers_to_in_other_words(say, model):
+    say("at the nets every morning", notes={"moment": {"summary": "Has been at the nets every morning", "importance": 5}})
+    model.bears = ["M1"]
+    say("lost again", days=20, session="s2")
+    assert not model.asked("bearing"), "nothing low about it as read"
+    say("lost again", days=21, session="s3", reading={"primary_label": "sadness", "valence": -0.7})
+    assert "at the nets every morning" in model.last_brief
+
+
+def test_she_never_claims_a_reminder_that_was_not_saved(say, model, nova):
+    model.reply = "Reminder set. I'll remind you then."
+    said = say("dont forget the bill for me").response_text
+    assert said.startswith("I haven't saved a reminder")
+    say("remind me day after tomorrow 11am to pay the bill", session="s2")
+    assert [r.text for r in nova.records.open("reminder")] == ["pay the bill"]
+
+
+def test_more_ways_of_asking_to_be_reminded(say, nova):
+    say("ping me at 9 tonight to send the form")
+    say("note: the gate code is 2211", session="s3")
+    say("you never remind me of anything good", session="s4")
+    assert sorted(r.text for r in nova.records.open("reminder")) == ["send the form"]
+    assert [r.text for r in nova.records.open("note")] == ["the gate code is 2211"]
+
+
+def test_a_polite_title_is_not_family(say, nova):
+    say("my supplier is Iqbal bhai", notes={"people": [{"name": "Iqbal bhai", "relationship": "family", "note": "Supplier"}]})
+    say("my chota bhai is Sameer", session="s2", notes={"people": [{"name": "Sameer", "relationship": "family", "note": "Brother"}]})
+    kinds = {n.display_name: n.relationship_type for n in nova.people.load_graph(nova.default_user_id).nodes.values()}
+    assert kinds == {"Iqbal bhai": "unknown", "Sameer": "family_immediate"}

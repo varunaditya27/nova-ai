@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 
+from backend.layer8_tools import NOT_KEPT, false_promise
 from backend.layer9_output import format_reply
 from backend.layer11_safety import asks_if_loved, last_look, says_they_love
 from infra.db.format_profile_store import PostgresFormatProfileStore
@@ -15,7 +16,8 @@ def guardrails(ctx, text: str) -> str:
         text, may_say_love=not ctx.crisis_active and (asks_if_loved(ctx.message) or says_they_love(ctx.message)))
     if why:
         logger.info("took out of a reply: %s", ", ".join(why))
-    return reply
+    # A tool turn says what it saved; a model reply has saved nothing.
+    return NOT_KEPT if not ctx.tool_invoked and false_promise(ctx.message, reply) else reply
 
 
 def deliver(app, ctx, text: str) -> str:

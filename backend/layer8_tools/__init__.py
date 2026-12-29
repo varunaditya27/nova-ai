@@ -6,8 +6,8 @@
 What they asked her to keep is also part of what she remembers: ``api/steps/remembering.py`` brings a note back when the
 conversation comes round to it, and forgetting the message forgets the note."""
 
-from backend.layer8_tools.intent_routing import route
+from backend.layer8_tools.intent_routing import NOT_KEPT, false_promise, route
 from backend.layer8_tools.schemas import Action, Answer, ToolRecord, Waiting
 from backend.layer8_tools.tools import Tools
 
-__all__ = ["Action", "Answer", "ToolRecord", "Tools", "Waiting", "route"]
+__all__ = ["NOT_KEPT", "Action", "Answer", "ToolRecord", "Tools", "Waiting", "false_promise", "route"]

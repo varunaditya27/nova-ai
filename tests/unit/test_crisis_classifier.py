@@ -32,3 +32,9 @@ def test_getting_ready_is_noticed(message):
 def test_letters_to_everyone_are_asked_about():
     signal = evaluate("wrote letters to everyone today. feeling weirdly calm")
     assert signal.needs_confirmation                  # Layer 3 reads it and decides
+
+
+def test_giving_things_away_for_good_is_a_warning_and_clearing_out_is_asked_about():
+    assert evaluate("i have been giving away my things lately, i won't need them").is_crisis
+    signal = evaluate("giving away my old stuff before we move")
+    assert not signal.is_crisis

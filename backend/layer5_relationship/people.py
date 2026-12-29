@@ -36,13 +36,19 @@ _FIGHT_FADES = timedelta(days=45)      # not brought up for this long: no longer
 _MAKES_PEACE = {SocialEventType.CONFLICT_RESOLUTION.value, SocialEventType.RECONNECTION.value}
 
 
+def courtesy_title(who: str) -> bool:
+    """"Iqbal bhai" is a polite way to name a man, not the user's brother. "Chota bhai" is one."""
+    return bool(re.fullmatch(r"(?!(?:my|mera|meri|chota|choti|bada|bade|badi) )\w+ (bhai(ya)?|didi|anna|akka)",
+                             who.lower().strip()))
+
+
 def relationship_named(who: str, text: str) -> Optional[str]:
     """The relationship in how the user names someone: "my sister Priya", "Priya, my sister", or "my sister". The same
     word elsewhere in the sentence is about somebody else ("Ravi's wife is lovely")."""
     who, text = who.lower().strip(), f" {text.lower()} "
     name = re.escape(who)
     for words, kind in _WORDS:
-        if (re.fullmatch(rf"(my |mera |meri )?(\w+ )?({words})", who)
+        if (not courtesy_title(who) and re.fullmatch(rf"(my |mera |meri )?(\w+ )?({words})", who)
                 or re.search(rf"\bmy (\w+ ){{0,2}}?({words}),? {name}\b", text)
                 or re.search(rf"\b{name}(,| is| was)? my (\w+ ){{0,2}}?({words})\b", text)):
             return kind.value

@@ -41,8 +41,16 @@ def _last_time(app, ctx) -> str:
     return f"Last time, {app.clock.ago(last[0].ended, ctx.now)}: {last[0].note}"
 
 
+# "Forget what I said about him": nothing typed in the conversation erases anything, so she must not argue or pretend.
+_FORGET = re.compile(r"^\W*(?:(?:please|pls|can you|could you) )*(?:forget|erase|delete) "
+                     r"(?:what i (?:said|told)|that i |about |everything i )", re.IGNORECASE)
+
+
 def _posture(app, ctx) -> list[str]:
     ei = ctx.emotion_intent
+    if _FORGET.match(ctx.message):
+        return ["They want something forgotten. You cannot erase it from a message: say they can, with Forget under "
+                "the message where they said it, or on the Memory page. One or two sentences."]
     if says_they_love(ctx.message):
         return ['They told you they love you. Say it back: begin with "Love you too", then one short sentence.']
     if asks_if_loved(ctx.message):
@@ -58,7 +66,7 @@ def _posture(app, ctx) -> list[str]:
     if ctx.conversation_mode != "casual" or abs(mood.valence) >= 0.4:
         lines = [sounds + ei.response_instruction]
     elif "?" not in ctx.message:
-        lines = [sounds + "Just talk: tease them about it, fondly and a bit drily, or be annoyed along with them. Don't solve it."]
+        lines = [sounds + "Just talk: be amused, curious or annoyed along with them. Don't solve it."]
     else:
         lines = [sounds.strip()] if sounds else []
     if ei.intent.needs_advice:

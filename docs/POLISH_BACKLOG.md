@@ -151,3 +151,13 @@ A five-month and a three-week scenario on the real model, awkward and crisis mes
 - `[done]` Asked whether she loves them, she sidestepped. She now says yes (their choice); every other claimed feeling is still removed.
 - `[done]` A writing example leaked into a reply ("did you take the one with the balcony?" to someone with no flat). A sentence that borrows from the examples, unprompted, is now dropped.
 - `[done]` Voice tuned to their picks: says "love you too", cheers good news, teases small talk, and pushes back on bad news when she remembers something that answers it.
+
+## Six invented people, 2026-12-29
+
+- `[done]` Asked to be reminded in other words ("day after tomorrow", "ping me"), nothing was saved and she said it was. More phrasings are requests, and a reply no tool wrote can no longer claim a reminder.
+- `[done]` "Giving away my things, I won't need them" was not read as a warning.
+- `[done]` A teasing note reached ordinary questions; a "push back" note turned every memory into "you handled that"; "YES." was copied into bereavements. All three removed or filtered.
+- `[done]` A name with a courtesy title ("Iqbal bhai") was saved as family.
+- `[done]` Asked to forget something in words, she argued; she now says where Forget is.
+- `[done]` On bad news an extra model call picks earlier moments that answer to it in other words (`api/steps/bearing.py`).
+- English only (decided): no work on other languages.

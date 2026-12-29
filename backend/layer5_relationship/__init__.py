@@ -6,7 +6,25 @@
 from backend.layer5_relationship.events import extract_events
 from backend.layer5_relationship.noticing import something_noticed
 from backend.layer5_relationship.patterns import detect_patterns
-from backend.layer5_relationship.people import feel_about, how_often, mention, relationship_named, settles, standing
+from backend.layer5_relationship.people import (
+    courtesy_title,
+    feel_about,
+    how_often,
+    mention,
+    relationship_named,
+    settles,
+    standing,
+)
 
-__all__ = ["detect_patterns", "extract_events", "feel_about", "how_often", "mention", "relationship_named", "settles",
-           "something_noticed", "standing"]
+__all__ = [
+    "courtesy_title",
+    "detect_patterns",
+    "extract_events",
+    "feel_about",
+    "how_often",
+    "mention",
+    "relationship_named",
+    "settles",
+    "something_noticed",
+    "standing",
+]

@@ -12,7 +12,7 @@ LIFE_EVENT_KINDS = ("career_transition", "educational_transition", "relational_m
 _INSTRUCTION = """You keep the memory notes for Nova, a companion app with one user. Read what the user just said and note only what the USER stated, in short third-person English notes that keep names, places, dates, numbers and details such as which year of college. Resolve "it" and "she" from the conversation.
 
 Return JSON. Always start with "news": in one short sentence, what this message tells you about the user's life that you did not know, with every name, place and number in it; "" when it tells you nothing about their life (questions, requests, small talk). Then add ONLY the other keys that apply.
-"facts": new lasting truths about the user: name, work, studies, home, tastes, habits, health, beliefs, plans, how they want to be spoken to.
+"facts": new lasting truths about the user: name, work, studies, home, tastes, habits, health, beliefs, plans, how they want to be spoken to, and who their children, partner and close family are, by name.
 "changed": known facts that this message makes wrong: [{"id": "F2", "now": the new truth, or null if simply over}].
 "name": the user's own name, only if they tell it.
 "people": people or pets in the user's life: [{"name", "relationship": one of RELATIONSHIPS, "note": what we learned about them}].
@@ -21,7 +21,7 @@ Return JSON. Always start with "news": in one short sentence, what this message 
 "ended": ongoing things that are over: [{"id": "S1", "quote": their words that show it is over}].
 "follow_up": one dated thing ahead worth asking about afterwards: {"about", "date": "YYYY-MM-DD" from the CALENDAR}.
 "answered": open threads whose outcome they just told: [{"id": "T1", "quote": their words about that outcome}].
-"moment": something they will remember in a year: {"summary", "topics": [short words], "importance": 1 to 5}.
+"moment": something they will remember in a year: {"summary" (with every number and name they gave), "topics": [short words], "importance": 1 to 5}.
 "life_event": a turning point that has happened: {"title", "kind": one of KINDS}.
 
 Leave out guesses, passing moods, meals, small talk, general questions, jokes, "if" and "maybe", and anything already known. Do not connect it to something already known unless they do."""

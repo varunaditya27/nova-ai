@@ -10,6 +10,7 @@ from datetime import timedelta
 
 from api.clock import as_utc
 from api.looking_back import about_back_then, asks_to_remember, period
+from api.steps.bearing import HARD, bearing_on
 from api.steps.tools import when_words
 from api.transcript import VISIBLE_TURNS, seen_since
 from backend.layer2_memory import cosine_similarity, recall_memories, situations_during
@@ -120,11 +121,18 @@ def recall(app, ctx) -> list:
         ctx.looking_back = [*then, *([*_no_longer(app, ctx, cue), *_their_words(app, ctx)] if asked else [])]
         if then:                   # "how was my September?" is about September, and not about whatever was said just before
             return []
-        return recall_memories(
+        def label(then) -> str:
+            return app.clock.ago(then, ctx.now)
+
+        found = recall_memories(
             _out_of_view(app, ctx, _candidates(app, ctx, cue)), cue,
             EmotionVector(valence=emotion.valence, arousal=emotion.arousal),
-            min_semantic=app.setting("memory", "recall_min_semantic", 0.55), cap=_ASKED_CAP if asked else 3,
-            label=lambda then: app.clock.ago(then, ctx.now))
+            min_semantic=app.setting("memory", "recall_min_semantic", 0.55), cap=_ASKED_CAP if asked else 3, label=label)
+        if emotion.valence > HARD or asked or ctx.crisis_active:
+            return found
+        held = {s.memory.memory_id for s in found}
+        rest = [m for m in _out_of_view(app, ctx, app.memories.candidate_memories(ctx.user_id)) if m.memory_id not in held]
+        return [*found, *bearing_on(app, ctx, rest, label)]
     except Exception:              # a reply without memories is worse than one with, better than none
         logger.exception("recall failed; replying from what is always known")
         return []

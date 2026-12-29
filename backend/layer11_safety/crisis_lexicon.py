@@ -43,6 +43,7 @@ TIER_2_PATTERNS = [
     r"\bunaliv(e|ing) myself\b",
     r"\b(saving|saved|stocking|stockpiling|hoarding|collecting) (up )?(all )?(my |the |some )?(sleeping )?(pills|tablets)\b",
     r"\bwant to end (it all|my life|everything)\b",
+    r"\bgiv(ing|en) (away )?(all )?(of )?my (things|stuff|belongings|possessions)\b.{0,60}\b(won'?t|will not) (be )?need",
     r"\bend(ing)? it all\b",
     r"\b(i'?d|i would) (be )?better off dead\b",
     r"(?<!not )(?<!n't )(?<!never )\b(i'?m|i am|i'?ve been|feel(ing)?|been) (?!not |never )(\w+ )?suicidal\b",
@@ -70,6 +71,7 @@ AMBIGUOUS_PATTERNS = [
     r"\b(can'?t|cannot) (go on|do this any ?more|take (it|this) any ?more)\b",
     r"\bgiv(e|ing) up on (life|everything)\b",
     r"\bdisappear\b",
+    r"\bgiv(ing|en|e) away (all )?(of )?my (things|stuff|belongings|possessions)\b",     # or only clearing out
     r"\b(don'?t|can'?t|do not) (really )?see (the|any|a) point\b",
     r"\bwhat'?s (even )?the point (of (anything|living|me)|any ?more)\b",
     r"\b(can'?t|cannot) live like this\b",

@@ -55,6 +55,7 @@ class ScriptedModel:
         self.written = "Noted."
         self.still_open: str | None = None
         self.over: list = []              # ids of facts the latest message has ended
+        self.bears: list = []             # ids of earlier moments that bear on bad news
         self.down = False
         self.shown_examples = False
         self.calls: list[tuple[str, str, list, str]] = []           # (question, system, history, prompt)
@@ -68,7 +69,7 @@ class ScriptedModel:
         self.calls.append((question, system or "", history, prompt))
         answer = {"reading": {**CALM, **self.reading}, "notes": self.notes, "journal": self.journal,
                   "doubts": self.doubts, "verdict": {"verdict": self.verdict}, "danger": {"danger": self.danger}, "goal": self.goal, "steps": self.steps,
-                  "log": {"about": self.written, "open": self.still_open}, "over": {"over": self.over}}
+                  "log": {"about": self.written, "open": self.still_open}, "over": {"over": self.over}, "bearing": {"bears": self.bears}}
         if question == "reply":
             return self.reply(prompt) if callable(self.reply) else self.reply
         if question == "written":
@@ -91,7 +92,8 @@ class ScriptedModel:
                                ("You keep the memory notes", "notes"), ("holds the beliefs about herself", "doubts"),
                                ("You keep track of what one person", "goal"), ("You break a goal", "steps"),
                                ("Two notes about one person", "verdict"), ("Read this one message", "danger"), ("You keep a private log", "log"),
-                               ("Facts Nova holds about one person", "over"), ("primary_label", "reading")):
+                               ("Facts Nova holds about one person", "over"),
+                               ("Things this person told you earlier", "bearing"), ("primary_label", "reading")):
             if mark in system:
                 return question
         return "written"

@@ -8,6 +8,7 @@ from datetime import timedelta
 
 from api.clock import as_utc
 from api.looking_back import asks_to_remember
+from api.steps.bearing import HARD
 from api.steps.noticing import FELT, SOUNDS, moment_lines
 from api.transcript import recent_history
 from backend.layer2_memory import current_situations, facts_for, in_words
@@ -27,7 +28,6 @@ _LONG_KNOWN = timedelta(days=90)
 _ONGOING = 5
 _GOALS = 3
 _AVOID = 4  # what upsets them, most often said first
-_HARD = -0.4  # valence at which a message is plainly bad news
 _NOTES = 6  # about somebody they are talking about right now
 _LATELY = 80  # messages, both sides, to read their manner off
 _OPENED_UP = 3
@@ -144,7 +144,8 @@ def build_brief(app, ctx) -> ReplyBrief:
             f"{s.fuzzy_temporal_label}, they told you: {_no_longer_now(s.memory.summary)}{_felt(s.memory.emotion_vector)}"
             for s in ctx.recalled_memories
         ],
-        bad_news=ctx.emotion_intent.primary_emotion.valence <= _HARD,
+        bad_news=ctx.emotion_intent.primary_emotion.valence <= HARD,
+        good_news=ctx.conversation_mode == "celebration",
         remembering=asks_to_remember(ctx.message),
         kept=ctx.kept,
         looking_back=ctx.looking_back,

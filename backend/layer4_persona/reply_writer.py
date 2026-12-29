@@ -64,6 +64,7 @@ _THIN = 5                    # fewer words than this, once the stock is out, is 
 _ASKS = re.compile(r"\W*((so|and|but|hey|oh|wait|well)\b\W*)*(who|what|when|where|which|why|how|are|is|was|were|did|do|does"
                    r"|have|has|had|can|could|will|would|should|any)\b", re.IGNORECASE)
 _OFFERS = re.compile(r"\W*(how|what) about\b", re.IGNORECASE)          # "how about eggs?" is a suggestion
+_CHEER_ALONE = re.compile(r"^\W*(YES|FINALLY)\W*$")          # copied from the examples into sad news
 _DETAIL = " (Skip the praise and the sympathy: go straight to the detail.)"
 _REMEMBER = " (Bring in what you remember.)"
 
@@ -71,7 +72,7 @@ _REMEMBER = " (Bring in what you remember.)"
 # they are hurting, these sentences go like the stock ones do.
 _CHEERS = re.compile(
     r"\b(congrat\w*|well done|(great|good|nice) (job|work|news|to hear)"
-    r"|that'?s (great|amazing|awesome|fantastic|wonderful|good)"
+    r"|that'?s (great|amazing|awesome|fantastic|wonderful|good)|(a )?(decent|solid|respectable) (score|result|mark)"
     r"|(isn'?t|not) (that |so |too |as )?bad( at all)?|(big )?step forward|small steps?|((great|amazing) |that'?s )progress"
     r"|keep (it up|at it|going)"
     r"|so glad|proud of you|at least you|(it'?s|that'?s) a start|better than (nothing|zero)|more than a? ?zero)\b",
@@ -93,13 +94,15 @@ def _questions(pieces: list[str], limit: int) -> list[str]:
     return [p for n, p in enumerate(pieces) if n not in real[limit:]]
 
 
-def _own_words(text: str, *, bad_news: bool = False, questions: int = 1, whole: bool = False) -> tuple[str, str]:
+def _own_words(text: str, *, bad_news: bool = False, glad: bool = True, questions: int = 1,
+               whole: bool = False) -> tuple[str, str]:
     """The text without role echoes, and what is left of it without stock filler and extra questions. Code is left alone, and
     so is the answer to "do you remember": what looks like filler in it may be the thing they asked for."""
     text = _NEXT_SPEAKER.sub("", _SPEAKER.sub("", _ECHOED_NOTE.sub("", text or "").strip())).strip()
     if whole or "```" in text:
         return text, text
-    kept = [p for p in _SENTENCE.findall(text) if p.isspace() or not (_stock(p) or bad_news and _CHEERS.search(p))]
+    kept = [p for p in _SENTENCE.findall(text) if p.isspace() or not (_stock(p) or bad_news and _CHEERS.search(p)
+                                                              or not glad and _CHEER_ALONE.match(p))]
     own = "".join(_questions(kept, questions)).strip() or "".join(_questions(kept, 1)).strip()
     return text, own
 
@@ -128,7 +131,8 @@ def write_reply(message: str, brief: ReplyBrief, history: list, chat_fn: ChatFn)
         history = [*voice_examples(), *history]
 
     def attempt(aside: str = "") -> tuple[str, str]:
-        return _own_words(_not_borrowed(chat_fn(system, history, message + aside), held), bad_news=brief.bad_news,
+        said = _not_borrowed(chat_fn(system, history, message + aside), held)
+        return _own_words(said, bad_news=brief.bad_news, glad=brief.good_news,
                           questions=0 if ASK_NOTHING in brief.moment else 1,
                           whole=brief.remembering or bool(brief.looking_back))
 
