@@ -39,8 +39,8 @@ _SURE_OF_THE_GAP = 0.6
 # Concrete, because "acknowledge their feelings" gets a 7B model to say "that must be tough", which is what people
 # say when they are not listening.
 _INSTRUCTIONS = {
-    _HOLD: "This is hard on them. They know that, so don't tell them. Take one detail of what they said, and say something "
-           "true about it or ask one small thing.",
+    _HOLD: "This is hard on them. They know that, so don't tell them. Say what you make of it, as their friend, or ask "
+           "one small thing about them. Do not repeat their words back.",
     _SOLVE: "A few words about what is bothering them, using a detail from their message, "
             "then real help: what you would do first, and why.",
     ResponsePosture.CELEBRATE:

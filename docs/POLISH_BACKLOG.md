@@ -145,3 +145,5 @@ A five-month and a three-week scenario on the real model, awkward and crisis mes
 - `[done]` A change they did not spell out left the old fact standing ("day shifts finally" beside "works night shifts"). A message that sounds like a change now gets one more call that asks which facts it ends (`api/writers/outdated.py`).
 - `[done]` Asked about now, she was still handed old messages that newer facts had replaced.
 - `[done]` A low mood about people, or a question about herself, was treated as asking for advice.
+- `[done]` Low moments got their own words handed back ("The movies. What were they watching?"), because the note asked for one detail of what they said.
+- `[done]` An unused type (`NoteKey`) and an unused test library (`@testing-library/user-event`) removed; an unused-code scan found nothing else.
