@@ -217,3 +217,16 @@ def test_a_reminder_is_not_also_followed_up(say, nova):
     say("remind me on friday to call the landlord",
         notes={"follow_up": [{"about": "Calling the landlord", "date": "2030-01-04"}]})
     assert not nova.threads.get_all()
+
+
+def test_asking_what_they_do_is_not_asking_for_advice(say, model):
+    say("what do i do for work again?")
+    assert "They asked what to do" not in model.last_brief
+    say("what should i do for her birthday?", session="s2")
+    assert "They asked what to do" in model.last_brief
+
+
+def test_years_somewhere_are_a_lasting_fact(say, model, nova):
+    model.lasting = ["Worked at the plant for eleven years"]
+    say("got laid off this morning. eleven years at the plant")
+    assert _facts(nova) == ["Worked at the plant for eleven years"]

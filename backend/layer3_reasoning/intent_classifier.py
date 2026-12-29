@@ -25,7 +25,7 @@ _WANT_HELP = {IntentLabel.SEEKING_ADVICE.value, IntentLabel.PROBLEM_SOLVING.valu
 _NO_ADVICE = ("don't give me advice", "dont give me advice", "no advice", "not looking for solutions",
               "not looking for advice", "just need to vent", "just want to vent", "just want to talk")
 _ASKS = re.compile(
-    r"(what (should|do|can|would) (i|you|u) (do|say|suggest|recommend|think)|should i\b|"
+    r"(what (should|do|can|would) (i|you|u) (do(?! for (?:work|a living))|say|suggest|recommend|think)|should i\b|"
     r"tell me what to do|any (advice|suggestions?|ideas|tips)|how (do|should|can) i\b|"
     r"help me (decide|choose|figure|with)|what would you do|(give|need) (me )?(some )?advice)", re.IGNORECASE)
 # What a small model mislabels although the wording is plain: (wording, what it is, the labels it may correct).

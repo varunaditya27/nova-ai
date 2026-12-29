@@ -10,7 +10,8 @@ from backend.layer2_memory.keeper_checks import stems
 _STATES_ONE = re.compile(
     r"\b(i'?m (?:a|an|the|\d)|i am (?:a|an|\d)|i (?:work|live|study|teach|run|own|take|play|retired|love|hate|like|prefer|"
     r"can'?t stand|have|am learning)|i'?ve (?:been|got)|we (?:have|live|own)|my (?:[\w-]+ ){1,2}(?:is|lives|works|has)|"
-    r"(?:his|her|their) name is|(?:our|a) (?:daughter|son|baby))\b", re.IGNORECASE)
+    r"(?:his|her|their) name is|(?:our|a) (?:daughter|son|baby)|[\w-]+ years (?:at|with|as|of)|"
+    r"(?:i )?used to (?:be|work)|i worked)\b", re.IGNORECASE)
 _SYSTEM = """What one person just said. Reply with JSON: {"facts": [short third-person sentences]}: what is true about their
 life for months or years, such as work, home, family by name, habits and tastes. Something that happened, a mood, a plan
 for the day or an opinion about the moment is not one. Often the list is empty."""
@@ -18,6 +19,7 @@ _EXAMPLES = [
     ("honestly i'm a night nurse so mornings are useless to me", ["Works as a night nurse"]),
     ("our son Idris is four and he will not sleep", ["Has a son called Idris, four years old"]),
     ("my dad lives in Cork now, we talk every week", ["Their dad lives in Cork"]),
+    ("they let me go today, after six years driving for the depot", ["Drove for a depot for six years"]),
     ("i have had the worst afternoon", []),
     ("i like how quiet it is tonight", []),
 ]
