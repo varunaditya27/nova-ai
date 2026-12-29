@@ -4,14 +4,14 @@ from __future__ import annotations
 import logging
 
 from backend.layer9_output import format_reply
-from backend.layer11_safety import last_look
+from backend.layer11_safety import asks_if_loved, last_look
 from infra.db.format_profile_store import PostgresFormatProfileStore
 
 logger = logging.getLogger("nova.api")
 
 
-def guardrails(_ctx, text: str) -> str:
-    reply, why = last_look(text)
+def guardrails(ctx, text: str) -> str:
+    reply, why = last_look(text, asked_if_loved=not ctx.crisis_active and asks_if_loved(ctx.message))
     if why:
         logger.info("took out of a reply: %s", ", ".join(why))
     return reply

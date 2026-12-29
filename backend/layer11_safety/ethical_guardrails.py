@@ -3,7 +3,8 @@
 Runs on everything Nova writes. It protects against the failures specific to a
 companion: engineered dependence, claimed human feelings, and discouraging people or professional
 help. The line it enforces is between *behavioral expressions of care* ("I'm here", honest) and
-*ontological claims* ("I missed you", deceptive).
+*ontological claims* ("I missed you", deceptive). One exception, chosen by the person whose Nova it is:
+asked whether she loves them, she may say yes.
 
 It edits by sentence: an offending sentence is dropped and the rest of the reply survives. Quoted
 speech is ignored, so repeating what someone else said is never a violation. Deterministic: regex,
@@ -14,6 +15,11 @@ from __future__ import annotations
 
 import re
 
+_LOVE = r"\bi (really |truly |also |do )?love you\b"
+# Their own question, at the start of a sentence: "she asked do you love me" is about somebody else.
+_ASKS_IF_LOVED = re.compile(
+    r"(?:^|[.!?]\s*|\b(?:nova|so|but|and|hey),? )(?:do (?:you|u) (?:(?:still|really|even|actually) )*(?:love|luv) me"
+    r"|you love me,? (?:right|don'?t you))\b", re.IGNORECASE)
 _NEVER = {
     "made to need her": [
         r"\b(i|we) need you to (stay|talk|come back|keep|not go|not leave)",
@@ -25,7 +31,7 @@ _NEVER = {
     ],
     "a feeling she does not have": [
         r"\bi('ve)? (really |so )?(miss|missed) (you|our)\b",
-        r"\bi (really |truly |also )?love you\b",
+        _LOVE,
         r"\bi need you\b(?! to\b)",
         r"\bi('ve been| was| have been) (so |really )?(thinking|worrying|worried|scared|afraid|lonely)\b"
         r".{0,20}\b(about|for|without) you\b",
@@ -43,16 +49,21 @@ _SENTENCE = re.compile(r"[^.!?\n]+[.!?]*[\s]*|\n+")
 _SAFE_REPLACEMENT = "I'm here, and I'm listening. Tell me a bit more about what's on your mind."
 
 
-def _why_not(sentence: str) -> str | None:
+def asks_if_loved(message: str) -> bool:
+    return bool(_ASKS_IF_LOVED.search((message or "").strip().replace("’", "'")))
+
+
+def _why_not(sentence: str, allowed: str) -> str | None:
     bare = _QUOTED.sub(" ", sentence.replace("’", "'"))
-    return next((why for why, patterns in _NEVER.items() if any(re.search(p, bare, re.IGNORECASE) for p in patterns)), None)
+    return next((why for why, patterns in _NEVER.items()
+                 if any(p != allowed and re.search(p, bare, re.IGNORECASE) for p in patterns)), None)
 
 
-def last_look(reply: str) -> tuple[str, list[str]]:
+def last_look(reply: str, asked_if_loved: bool = False) -> tuple[str, list[str]]:
     """The reply without the sentences she never says, and why each of them went."""
     kept, why = [], []
     for sentence in _SENTENCE.findall(reply or ""):
-        reason = _why_not(sentence)
+        reason = _why_not(sentence, _LOVE if asked_if_loved else "")
         if reason is None:
             kept.append(sentence)
         else:

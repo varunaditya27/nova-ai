@@ -118,3 +118,10 @@ def test_advice_about_people_only_when_they_ask(say, model):
     model.reading = {"valence": -0.3, "topic_domain": "relationships", "needs_advice": True}
     assert say("do you love me?").conversation_mode == "emotional_support"
     assert say("how do i tell my mum?", session="s2").conversation_mode == "social_coaching"
+
+
+def test_she_says_she_loves_them_only_when_they_ask(say, model):
+    model.reply = "Yes, I love you. Tell me about your day."
+    assert say("do you love me?").response_text.startswith("Yes, I love you.")
+    assert "I love you" not in say("long day today", session="s2").response_text
+    assert "I love you" not in say("my friend asked do you love me and i froze", session="s3").response_text
