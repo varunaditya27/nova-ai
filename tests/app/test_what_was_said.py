@@ -282,3 +282,15 @@ def test_their_own_words_about_a_day_gone_by_say_so_too(say, model):
         say(f"long day at work number {n}", days=n + 1, session=f"w{n}")
     say("what do you remember about my daughter's recital?", days=60, session="s2")
     assert 'recital on the 14th" (that day has passed)' in model.last_brief
+
+
+def test_how_they_want_to_be_spoken_to_is_kept_in_their_words(say, model):
+    say("when i'm stressed don't give me pep talks, just help me plan")
+    say("i have so much on this week", session="s2")
+    assert "don't give me pep talks" in model.last_brief
+
+
+def test_a_complaint_about_someone_else_is_not_a_rule_for_her(say, model):
+    say("my manager never gives me a straight answer and won't stop giving me extra shifts")
+    say("long week", session="s2")
+    assert 'They said: "my manager' not in model.last_brief

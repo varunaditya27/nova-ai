@@ -43,6 +43,13 @@ def a_request_about_talking(message: str) -> bool:
 _NAMED = re.compile(r"\bname is (\w+)", re.IGNORECASE)
 _HATES_WHEN = re.compile(r"\bi (?:really )?hate (?:it )?when (?:people|you|someone)\b", re.IGNORECASE)
 
+# "when i'm stressed don't give me pep talks", "please don't send me quotes": how to be with them, from now on.
+_HOW_TO_BE = re.compile(r"\bwhen i(?:'?m| am| get| feel) [^.?!]{0,40}?(?<!\bi )\b(?:don'?t|do not|just|please) "
+                        r"(?:give|send|tell|ask|help|let|lecture|listen|make)\b|"
+                        r"^\W*(?:(?:and|also|pls|please) )*(?:don'?t|do not|never|stop) "
+                        r"(?:giv(?!(?:e|ing) up)|send|lectur|sugar.?coat)",
+                        re.IGNORECASE)
+
 
 def name_in(facts: list[str]) -> str:
     """The model sometimes files "Name is Ananya" as one more fact and leaves the name itself empty."""
@@ -57,7 +64,8 @@ def introduced(names: list[str], message: str) -> str:
 
 def asked_of_nova(message: str) -> list[str]:
     """"don't tell me i did my best" is kept in their words when the model notes nothing: she must not say it next week."""
-    if a_request_about_talking(message) or _HATES_WHEN.search(message):
+    said = message.replace("\u2019", "'")
+    if a_request_about_talking(message) or _HATES_WHEN.search(said) or _HOW_TO_BE.search(said):
         return [f'They said: "{message.strip()[:200]}"']
     return []
 
