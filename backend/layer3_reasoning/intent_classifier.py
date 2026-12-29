@@ -40,6 +40,9 @@ _PLAINLY = (
     (re.compile(r"\bi(?: want|'d like| would like| plan|'m planning) to\b.*\b(?:where|how) (?:do|should|can) i\b", re.I),
      IntentLabel.GOAL_SETTING, _EASY_TO_MISTAKE),
 )
+# Asked about herself, or to agree with them: neither asks what to do, whatever the model reads into it.
+_NOT_A_REQUEST = re.compile(r"\b(?:do|are|did) (?:you|u) (?:\w+ )?(?:love|care|miss|like|real|the only)\b|"
+                            r"\btell me (?:that )?i'?m right\b", re.IGNORECASE)
 _LONG = 150                    # words: someone writing this much to be understood is not asking for a fix
 
 
@@ -63,7 +66,8 @@ def classify_intent(message: str, reading: Optional[ModelReading] = None) -> Int
     label = _by_wording(message, reading.primary_intent if reading else by_rule(message))
     refused = any(phrase in message.lower().replace("’", "'") for phrase in _NO_ADVICE)
     asked = not refused and _ASKS.search(message) is not None
-    no_advice = refused or (not asked and _would_rather_not(message, label))
+    no_advice = refused or (not asked and (_would_rather_not(message, label)
+                                           or _NOT_A_REQUEST.search(message.replace("\u2019", "'")) is not None))
     return IntentClassification(
         primary_intent=label, prefers_no_advice=no_advice,
         needs_advice=asked or (not no_advice and (label in _WANT_HELP or bool(reading and reading.needs_advice))),

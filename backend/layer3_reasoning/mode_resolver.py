@@ -58,11 +58,14 @@ def resolve_conversation_mode(
                                  IntentLabel.DECISION_SUPPORT.value):
         return ConversationMode.GOAL_PLANNING.value
 
-    # Social coaching: something to work out with a person, not every mention of one.
-    if (intent.topic_domain == TopicDomain.RELATIONSHIPS.value
-            and (intent.needs_advice or intent.primary_intent == IntentLabel.SEEKING_ADVICE.value
-                 or primary_emotion.valence < -0.2)):
+    # Social coaching: they asked what to do about a person. A low mood alone does not ask: "do you love me?" got
+    # told to go for a walk.
+    if (intent.topic_domain == TopicDomain.RELATIONSHIPS.value and not intent.prefers_no_advice
+            and (intent.needs_advice or intent.primary_intent == IntentLabel.SEEKING_ADVICE.value)):
         return ConversationMode.SOCIAL_COACHING.value
+    # Left out, or snubbed: hurt by someone, and not asking what to do about it.
+    if intent.topic_domain == TopicDomain.RELATIONSHIPS.value and primary_emotion.valence < -0.2:
+        return ConversationMode.EMOTIONAL_SUPPORT.value
 
     # Life review: they asked to look back.
     if intent.primary_intent == IntentLabel.REQUESTING_REFLECTION.value:
