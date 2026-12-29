@@ -9,9 +9,10 @@ from backend.layer2_memory import end
 from backend.layer2_memory.audit import AuditEvent, AuditEventType
 
 # Only a message that sounds like something changed is worth the extra model call.
-_A_CHANGE = re.compile(
+A_CHANGE = re.compile(
     r"\b(quit|moved|moving|finally|any ?more|no longer|stopped|instead|from now|from (?:this|next)|starts?|started|joined|"
-    r"left|broke up|been seeing|sold|for good|gave up|given up|graduated|got married|switched)\b", re.IGNORECASE)
+    r"left|broke up|been seeing|sold|for good|gave up|given up|graduated|got married|switched|changed|now|again|as of|"
+    r"new (?:\w+ )?(?:from|starting)|(?:moved|put) me)\b|\b\w+ not \w+s\b", re.IGNORECASE)
 _AIM = re.compile(r"^(wants?|hopes?|plans?|aims?)\b", re.IGNORECASE)      # goals have their own life, in Layer 7
 _SYSTEM = """Facts Nova holds about one person, and what that person just said. Reply with JSON: {"over": [ids]},
 the facts that are no longer so because of what they said. Usually the list is empty. A new workplace does not end their
@@ -33,7 +34,7 @@ def _asked(lines: str, said: str) -> str:
 
 def retire(app, ctx, facts: list) -> None:
     """``facts``: what was known before this message, closest first. Ones it already touched are left alone."""
-    if not _A_CHANGE.search(ctx.message):
+    if not A_CHANGE.search(ctx.message):
         return
     open_ = {f"F{n}": f for n, f in enumerate(
         (f for f in facts if not f.is_deprecated and ctx.user_message_id not in f.source_message_ids

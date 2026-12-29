@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 
+from api.writers.outdated import A_CHANGE
 from backend.layer2_memory.keeper_checks import stems
 
 _STATES_ONE = re.compile(
@@ -20,6 +21,7 @@ _EXAMPLES = [
     ("our son Idris is four and he will not sleep", ["Has a son called Idris, four years old"]),
     ("my dad lives in Cork now, we talk every week", ["Their dad lives in Cork"]),
     ("they let me go today, after six years driving for the depot", ["Drove for a depot for six years"]),
+    ("different shift from next week, mornings not evenings", ["Works morning shifts"]),
     ("i have had the worst afternoon", []),
     ("i like how quiet it is tonight", []),
 ]
@@ -28,7 +30,8 @@ _EXAMPLES = [
 def add_lasting(app, message: str, notes) -> None:
     """Fills ``notes.facts`` when it is empty and the message sounds like it should not be."""
     text = message.replace("’", "'")
-    if notes.facts or notes.changed or text.rstrip().endswith("?") or not _STATES_ONE.search(text):
+    stated = _STATES_ONE.search(text) or A_CHANGE.search(text)
+    if notes.facts or notes.changed or text.rstrip().endswith("?") or not stated:
         return
     history = [turn for said, facts in _EXAMPLES for turn in (
         {"role": "user", "content": said}, {"role": "assistant", "content": json.dumps({"facts": facts})})]

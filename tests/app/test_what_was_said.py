@@ -267,3 +267,10 @@ def test_a_question_about_their_own_life_is_answered_not_soothed(say, model):
     assert "Answer it first" in model.last_brief and "This is hard on them" not in model.last_brief
     say("what should i do about my marriage?", session="s2")
     assert "Answer it first" not in model.last_brief
+
+
+def test_a_change_told_in_passing_leaves_the_new_fact_and_not_the_old(say, model, nova):
+    say("i drive nights", notes={"facts": ["Drives night routes"]})
+    model.lasting, model.over = ["Drives day routes"], ["F1"]
+    say("new route from monday, days not nights", session="s2")
+    assert _facts(nova) == ["Drives day routes"]
