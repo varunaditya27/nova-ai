@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from api.indexing import index_episode
 from api.transcript import earlier_lines
+from api.writers.lasting import add_lasting
 from api.writers.outdated import retire
 from api.writers.people import note_people
 from api.writers.wording import coming_up, in_plain_words
@@ -166,6 +167,7 @@ def keep(app, ctx) -> None:
     app.messages.mark_read(ctx.user_message_id)
     if app.messages.get(ctx.user_message_id)["redacted"]:        # forgotten while it was being read
         return
+    add_lasting(app, ctx.message, notes)
     ahead = coming_up(notes, ctx.message, app.clock.today(ctx.now))
     in_plain_words(notes, ctx.message, app.clock.today(ctx.now), app.their_name())
     _keep_facts(app, ctx, notes, facts, items)

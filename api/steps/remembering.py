@@ -24,6 +24,7 @@ _SHORT = 6            # words; "it went badly" only means something next to what
 _ASKED_CAP = 5        # when they ask her to remember, a little more is welcome
 _SITTINGS, _MOMENTS, _QUOTES, _SITUATIONS, _ENDED, _KEPT = 6, 5, 3, 3, 2, 2
 _THIN = 3             # fewer notes than this from a stretch of time, and what they said then helps
+_REST, _ABOUT_IT = timedelta(days=7), 0.75   # a memory just used waits, unless the message is plainly about it
 
 
 def _cue(app, ctx) -> str:
@@ -112,6 +113,12 @@ def _their_words(app, ctx) -> list[str]:
     return [f'{app.clock.ago(r["created_at"], ctx.now)} they said: "{r["content"][:240]}"' for r in said[:_QUOTES]]
 
 
+def _just_had(app, ctx) -> set[str]:
+    """Moments a reply was handed this past week. Handed over again each time, one bad evening came up for a month."""
+    return {e["memory_id"] for r in app.messages.history(limit=60)
+            if r["role"] == "nova" and ctx.now - as_utc(r["created_at"]) <= _REST for e in r["echoes"]}
+
+
 def recall(app, ctx) -> list:
     emotion, asked = ctx.emotion_intent.primary_emotion, asks_to_remember(ctx.message)
     try:
@@ -128,10 +135,13 @@ def recall(app, ctx) -> list:
             _out_of_view(app, ctx, _candidates(app, ctx, cue)), cue,
             EmotionVector(valence=emotion.valence, arousal=emotion.arousal),
             min_semantic=app.setting("memory", "recall_min_semantic", 0.55), cap=_ASKED_CAP if asked else 3, label=label)
+        had = set() if asked else _just_had(app, ctx)
+        found = [s for s in found if str(s.memory.memory_id) not in had or s.similarity >= _ABOUT_IT]
         if emotion.valence > HARD or asked or ctx.crisis_active:
             return found
         held = {s.memory.memory_id for s in found}
-        rest = [m for m in _out_of_view(app, ctx, app.memories.candidate_memories(ctx.user_id)) if m.memory_id not in held]
+        rest = [m for m in _out_of_view(app, ctx, app.memories.candidate_memories(ctx.user_id))
+                if m.memory_id not in held and str(m.memory_id) not in had]
         return [*found, *bearing_on(app, ctx, rest, label)]
     except Exception:              # a reply without memories is worse than one with, better than none
         logger.exception("recall failed; replying from what is always known")

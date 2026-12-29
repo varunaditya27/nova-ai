@@ -191,3 +191,23 @@ def test_their_name_filed_as_a_person_is_still_theirs(say, nova):
 def test_being_told_she_is_wrong_is_owned(say, model):
     say("you got that wrong")
     assert "Own it in a few words" in model.last_brief
+
+
+def test_a_lasting_fact_filed_only_as_a_moment_is_asked_about_again(say, model, nova):
+    model.lasting = ["Has a daughter called Zoya", "Works as a night nurse"]
+    say("we have a daughter, Zoya", notes={"moment": {"summary": "Talked about Zoya", "importance": 3}})
+    assert _facts(nova) == ["Has a daughter called Zoya"], "a sentence with none of their words in it is not theirs"
+    say("what a long day", session="s2")
+    assert len(model.asked("lasting")) == 1, "nothing lasting is stated"
+
+
+def test_a_memory_just_used_is_not_brought_up_again(say, model):
+    say("the panna cotta split tonight", notes={"moment": {"summary": "The panna cotta split", "importance": 4}})
+    low = {"primary_label": "sadness", "valence": -0.8}
+    model.bears = ["M1"]
+    say("rough one again", days=10, session="s2", reading=low)
+    assert "panna cotta split" in model.last_brief
+    say("another rough one", days=12, session="s3", reading=low)
+    assert "panna cotta split" not in model.last_brief
+    say("rough", days=30, session="s4", reading=low)
+    assert "panna cotta split" in model.last_brief
