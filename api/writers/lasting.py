@@ -11,7 +11,7 @@ _STATES_ONE = re.compile(
     r"\b(i'?m (?:a|an|the|\d)|i am (?:a|an|\d)|i (?:work|live|study|teach|run|own|take|play|retired|love|hate|like|prefer|"
     r"can'?t stand|have|am learning)|i'?ve (?:been|got)|we (?:have|live|own)|my (?:[\w-]+ ){1,2}(?:is|lives|works|has)|"
     r"(?:his|her|their) name is|(?:our|a) (?:daughter|son|baby)|[\w-]+ years (?:at|with|as|of)|"
-    r"(?:i )?used to (?:be|work)|i worked)\b", re.IGNORECASE)
+    r"(?:i )?used to (?:be|work)|i worked|we'?ve been|separated|divorced|married|engaged)\b", re.IGNORECASE)
 _SYSTEM = """What one person just said. Reply with JSON: {"facts": [short third-person sentences]}: what is true about their
 life for months or years, such as work, home, family by name, habits and tastes. Something that happened, a mood, a plan
 for the day or an opinion about the moment is not one. Often the list is empty."""

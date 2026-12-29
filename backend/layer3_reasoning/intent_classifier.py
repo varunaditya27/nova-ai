@@ -27,7 +27,8 @@ _NO_ADVICE = ("don't give me advice", "dont give me advice", "no advice", "not l
 _ASKS = re.compile(
     r"(what (should|do|can|would) (i|you|u) (do(?! for (?:work|a living))|say|suggest|recommend|think)|should i\b|"
     r"tell me what to do|any (advice|suggestions?|ideas|tips)|how (do|should|can) i\b|"
-    r"help me (decide|choose|figure|with)|what would you do|(give|need) (me )?(some )?advice)", re.IGNORECASE)
+    r"help me (decide|choose|figure|with)|don'?t know what to (say|tell) (to )?(her|him|them)|"
+    r"what would you do|(give|need) (me )?(some )?advice)", re.IGNORECASE)
 # What a small model mislabels although the wording is plain: (wording, what it is, the labels it may correct).
 _EASY_TO_MISTAKE = {IntentLabel.CASUAL_CHAT.value, IntentLabel.THINKING_ALOUD.value, IntentLabel.SEEKING_INFORMATION.value,
                     IntentLabel.SEEKING_ADVICE.value}

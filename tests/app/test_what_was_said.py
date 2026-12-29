@@ -209,7 +209,7 @@ def test_a_memory_just_used_is_not_brought_up_again(say, model):
     assert "panna cotta split" in model.last_brief
     say("another rough one", days=12, session="s3", reading=low)
     assert "panna cotta split" not in model.last_brief
-    say("rough", days=30, session="s4", reading=low)
+    say("rough night again", days=30, session="s4", reading=low)
     assert "panna cotta split" in model.last_brief
 
 
@@ -230,3 +230,19 @@ def test_years_somewhere_are_a_lasting_fact(say, model, nova):
     model.lasting = ["Worked at the plant for eleven years"]
     say("got laid off this morning. eleven years at the plant")
     assert _facts(nova) == ["Worked at the plant for eleven years"]
+
+
+def test_two_vague_words_are_not_kept_as_a_memory(say, nova):
+    say("rough shift", notes={"news": "Had a rough shift"})
+    assert not nova.memories.active_episodic(nova.default_user_id)
+
+
+def test_not_knowing_what_to_say_to_someone_asks_for_help(say, model):
+    say("i don't know what to say to her")
+    assert "They asked what to do" in model.last_brief
+
+
+def test_a_passer_by_described_is_not_a_person_in_their_life(say, nova):
+    say("some drunk guy threw a kebab at my bus", notes={"people": [{"name": "drunk guy", "relationship": "", "note": ""}]})
+    graph = nova.people.load_graph(nova.default_user_id)
+    assert not graph or not graph.nodes

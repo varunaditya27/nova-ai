@@ -17,6 +17,7 @@ _EXAMPLES = [
     ("M1: Has been baking every weekend for the fair\nM2: Their cousin moved to Canada", "nobody tried my cake", ["M1"]),
     ("M1: Saved for a year to buy the scooter\nM2: Started a pottery class", "had a horrible headache all day", []),
     ("M1: Practised the speech with their dad\nM2: Bought new curtains", "froze up there in front of everyone", ["M1"]),
+    ("M1: Someone spilled paint on their door\nM2: Is saving for a trip", "just so tired", []),
     ("M1: Their sourdough finally rose\nM2: Passed the swimming test", "the landlord raised the rent again", []),
 ]
 

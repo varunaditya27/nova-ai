@@ -127,7 +127,7 @@ def parse_notes(data: dict, known: dict[str, str], message: str, before: str = "
     news = " ".join(_texts(data.get("news"), 1))
     if a_request_about_talking(message):
         moment = []
-    elif not moment and unfiled(news):
+    elif not moment and len(message.split()) > 2 and unfiled(news):   # not "rough shift"
         moment = [{"summary": news, "importance": _SMALL}]
     return KeeperNotes(
         facts=[f for f in facts if is_new(f) and not HYPOTHETICAL.search(message)],

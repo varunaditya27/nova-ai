@@ -42,7 +42,7 @@ def _last_time(app, ctx) -> str:
 
 
 # "Forget what I said about him": nothing typed in the conversation erases anything, so she must not argue or pretend.
-_FORGET = re.compile(r"^\W*(?:(?:please|pls|can you|could you) )*(?:forget|erase|delete) "
+_FORGET = re.compile(r"^\W*(?:(?:please|pls|can you|could you|you know what|actually),? )*(?:forget|erase|delete) "
                      r"(?:what i (?:said|told)|that i |about |everything i )", re.IGNORECASE)
 
 

@@ -128,6 +128,7 @@ def recall(app, ctx) -> list:
         ctx.looking_back = [*then, *([*_no_longer(app, ctx, cue), *_their_words(app, ctx)] if asked else [])]
         if then:                   # "how was my September?" is about September, and not about whatever was said just before
             return []
+
         def label(then) -> str:
             return app.clock.ago(then, ctx.now)
 

@@ -63,7 +63,8 @@ def _describe(node, person: dict, role: str, message: str, message_id: str) -> N
 def _a_person(name: str, message: str) -> bool:
     """"joined Apollo" and "lost a patient" name a place and a stranger, not somebody in their life."""
     said = re.escape(name)
-    if _STRANGER.search(name):
+    # "drunk guy", "old lady": a description in lower case, not somebody they know by it.
+    if _STRANGER.search(name) or re.fullmatch(r"(?:\w+ )+(?:guy|man|woman|lady|person|kid)", name) and name in message:
         return False
     return bool(_ROLE.search(name)) or not re.search(
         rf"\b(?:quit|joined|left|at) {said}\b|\b(?:a|an) (?:\w+ )?{said}\b", message, re.IGNORECASE)
