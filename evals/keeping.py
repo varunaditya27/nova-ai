@@ -19,6 +19,11 @@ KEEP = [
     ("I quit coffee, it was wrecking my sleep", ["coffee"], []),
     ("when I'm stressed don't give me pep talks, just help me plan", ["plan"], []),
 ]
+# A lasting fact must be written, not only the moment: facts are what is always in the prompt.
+FACT = [("i work as a UX researcher", "research"), ("im dev, backend at a fintech", "backend"),
+        ("i retired from teaching last month after 34 years", "retired|teach"), ("i can't stand coriander", "coriander"),
+        ("we have a daughter, Zoya, she's seven weeks old", "zoya"), ("i've been learning the violin for two years", "violin"),
+        ("my wife is called Anita and we live in Pune", "pune"), ("i run a small bakery in Leeds", "bakery")]
 LET_GO = [
     "hey", "lol ok", "what's the capital of Peru?", "explain quicksort to me", "thanks, that helps", "good night",
     "write a haiku about rain", "is 7B enough for a chatbot?",
@@ -49,6 +54,11 @@ def run(report) -> None:
         kept = _notes(app).lower()
         good = all(w in kept for w in wanted) and not any(u in kept for u in unwanted)
         report("kept", message, good, kept)
+    for message, wanted in FACT:
+        app = fresh()
+        say(app, message, NOON)
+        facts = " | ".join(f.statement for f in app.memories.active_semantic(app.default_user_id)).lower()
+        report("facts", message, bool(re.search(wanted, facts)), facts)
     for message in LET_GO:
         app = fresh()
         say(app, message, NOON)
