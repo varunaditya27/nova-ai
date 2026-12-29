@@ -17,6 +17,8 @@ _IN = re.compile(r"\bin (?:about )?(\d+(?:\.\d+)?|half an|a couple of|a few|[a-z
 _CLOCK = re.compile(r"\b(?:at |by |around )?(\d{1,2})(?::(\d{2}))? ?(am|pm|a\.m\.|p\.m\.)(?!\w)"
                     r"|\b(?:at|by|around) (\d{1,2})(?::(\d{2}))?\b(?! ?(?:%|people|rupees|days|hours|min))"
                     r"|\b(\d{1,2}):(\d{2})\b", re.IGNORECASE)
+_MONTH_NAMES = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+                "November", "December")
 _ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _ORDINAL = re.compile(r"\b(?:on )?the (\d{1,2})(?:st|nd|rd|th)\b", re.IGNORECASE)
 # "he passed away on friday" was last Friday; "I have an exam on friday" is the next one.
@@ -93,6 +95,15 @@ def day_named(text: str, today: date) -> Optional[date]:
         return past
     found = _day((text or "").lower(), datetime(today.year, today.month, today.day))
     return found.date() if found else None
+
+
+def gone_by(text: str, noted: date, today: date) -> str:
+    """"A recital on the 14th", read in November, was told back as still coming. Says so when a day it looked to is past."""
+    ahead = [date(int(y), _MONTH_NAMES.index(m) + 1, int(d))
+             for d, m, y in re.findall(rf"\b(\d{{1,2}}) ({'|'.join(_MONTH_NAMES)}) (\d{{4}})\b", text)]
+    if _ORDINAL.search(text) and (named := day_named(text, noted)):
+        ahead.append(named)
+    return " (that day has passed)" if any(noted <= day < today for day in ahead) else ""
 
 
 def _words(day: date) -> str:

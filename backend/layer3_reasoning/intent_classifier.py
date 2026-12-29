@@ -44,6 +44,9 @@ _PLAINLY = (
 _NOT_A_REQUEST = re.compile(r"\b(?:do|are|did) (?:you|u) (?:\w+ )?(?:love|care|miss|like|real|the only)\b|"
                             r"\btell me (?:that )?i'?m right\b|"
                             r"\bwhat (?:do|did) i (?:do (?:for (?:work|a living)|before))\b", re.IGNORECASE)
+# "am i still married?", "what shifts do i work now?": asked what she knows, not what to do or how they feel.
+_ASKS_WHAT_SHE_KNOWS = re.compile(r"^\W*(?:(?:so|and|wait|hey) )?(?:am i still|how'?s my|how is my|what'?s my|what is my|"
+                                  r"who'?s my|where (?:do|did) i|what (?:\w+ )?(?:do|did) i)\b", re.IGNORECASE)
 _LONG = 150                    # words: someone writing this much to be understood is not asking for a fix
 
 
@@ -63,13 +66,22 @@ def _would_rather_not(message: str, intent: str) -> bool:
             or intent == IntentLabel.SEEKING_VALIDATION.value and len(message.split()) > _LONG)
 
 
+def asks_what_she_knows(message: str) -> bool:
+    text = message.replace("\u2019", "'")
+    return _ASKS_WHAT_SHE_KNOWS.search(text) is not None and _ASKS.search(text) is None
+
+
 def classify_intent(message: str, reading: Optional[ModelReading] = None) -> IntentClassification:
     label = _by_wording(message, reading.primary_intent if reading else by_rule(message))
     refused = any(phrase in message.lower().replace("’", "'") for phrase in _NO_ADVICE)
     asked = not refused and _ASKS.search(message) is not None
     no_advice = refused or (not asked and (_would_rather_not(message, label)
                                            or _NOT_A_REQUEST.search(message.replace("\u2019", "'")) is not None))
+    knows = asks_what_she_knows(message)
+    if knows and label == IntentLabel.SEEKING_ADVICE.value:
+        label = IntentLabel.SEEKING_INFORMATION.value
     return IntentClassification(
         primary_intent=label, prefers_no_advice=no_advice,
-        needs_advice=asked or (not no_advice and (label in _WANT_HELP or bool(reading and reading.needs_advice))),
+        needs_advice=asked or (not (no_advice or knows)
+                               and (label in _WANT_HELP or bool(reading and reading.needs_advice))),
         topic_domain=reading.topic_domain if reading else TopicDomain.OTHER.value)

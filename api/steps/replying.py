@@ -11,6 +11,7 @@ from api.looking_back import asks_to_remember
 from api.steps.bearing import HARD
 from api.steps.noticing import FELT, SOUNDS, moment_lines
 from api.transcript import recent_history
+from api.when import gone_by
 from backend.layer2_memory import current_situations, facts_for, in_words
 from backend.layer4_persona import ReplyBrief, how_they_talk, reply_length, write_reply
 from backend.layer5_relationship import standing
@@ -142,12 +143,12 @@ def build_brief(app, ctx) -> ReplyBrief:
         ongoing=[s.description for s in current_situations(uwm, ctx.now)[:_ONGOING]],
         memories=[
             f"{s.fuzzy_temporal_label}, they told you: {_no_longer_now(s.memory.summary)}{_felt(s.memory.emotion_vector)}"
+            f"{gone_by(s.memory.summary, app.clock.today(s.memory.created_at), app.clock.today(ctx.now))}"
             for s in ctx.recalled_memories
         ],
         bad_news=ctx.emotion_intent.primary_emotion.valence <= HARD,
         good_news=ctx.conversation_mode == "celebration",
-        remembering=asks_to_remember(ctx.message),
-        kept=ctx.kept,
+        remembering=asks_to_remember(ctx.message), kept=ctx.kept,
         looking_back=ctx.looking_back,
         last_times=last_times,
         earlier=earlier,

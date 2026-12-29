@@ -246,3 +246,24 @@ def test_a_passer_by_described_is_not_a_person_in_their_life(say, nova):
     say("some drunk guy threw a kebab at my bus", notes={"people": [{"name": "drunk guy", "relationship": "", "note": ""}]})
     graph = nova.people.load_graph(nova.default_user_id)
     assert not graph or not graph.nodes
+
+
+def test_asking_what_she_knows_is_not_asking_for_advice(say, model):
+    say("am i still married?", reading={"needs_advice": True, "primary_intent": "seeking_advice"})
+    assert "They asked what to do" not in model.last_brief
+
+
+def test_a_day_that_has_gone_by_is_said_to_have(say, model):
+    say("my daughter has a cello recital on the 14th", notes={"moment": {"summary": "Daughter has a recital on the 14th",
+                                                                        "importance": 7}})
+    model.bears = ["M1"]
+    say("she wants to give up the cello recital stuff now", days=60, session="s2", reading={"valence": -0.7})
+    assert "that day has passed" in model.last_brief
+
+
+def test_a_question_about_their_own_life_is_answered_not_soothed(say, model):
+    say("we married in june", notes={"facts": ["Married in June"]})
+    say("am i still married?", session="s0", reading={"primary_label": "sadness", "valence": -0.6})
+    assert "Answer it first" in model.last_brief and "This is hard on them" not in model.last_brief
+    say("what should i do about my marriage?", session="s2")
+    assert "Answer it first" not in model.last_brief

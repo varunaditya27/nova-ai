@@ -13,6 +13,7 @@ from api.transcript import recent_history
 from api.writers.goals import ABOUT_IT
 from backend.layer1_input import ThreadStatus, due_threads
 from backend.layer2_memory.keeper_checks import worth_reading
+from backend.layer3_reasoning.intent_classifier import asks_what_she_knows
 from backend.layer4_persona import ASK_NOTHING, identity_directives
 from backend.layer5_relationship import something_noticed
 from backend.layer7_goals import OPEN, by_relevance, closeness, heard_about, say_about, signal
@@ -54,6 +55,8 @@ def _posture(app, ctx) -> list[str]:
     ei = ctx.emotion_intent
     if _WRONG.match(ctx.message.replace("\u2019", "'")):
         return ["They say you got that wrong. Own it in a few words and ask what it should be. Nothing else."]
+    if asks_what_she_knows(ctx.message):
+        return ["A question about their own life. Answer it first, from what is above; if it isn't there, say so."]
     if _FORGET.match(ctx.message):
         return ["They want something forgotten. You cannot erase it from a message: say they can, with Forget under "
                 "the message where they said it, or on the Memory page. One or two sentences."]
