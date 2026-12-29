@@ -112,3 +112,6 @@ corrects all of it.
 
 A message that states something lasting but yielded no fact is read once more for facts alone, and a memory a reply was
 handed in the past week waits unless the message is plainly about it.
+
+A moment that settles something they were waiting on points at that open thread (Layer 1), and recall says what it was
+about. It is a pointer, so forgetting the message that named the thing leaves no words of it behind.

@@ -179,3 +179,4 @@ A five-month and a three-week scenario on the real model, awkward and crisis mes
 - `[done]` A sister was refiled as "mother" from "acts like her mother".
 - `[done]` A request for bullet points reaches the writer and is not teased; "no more bullets" is heeded.
 - `[done]` An explanation on any subject is answered as one; asking how something of theirs went is not read as good news.
+- `[done]` An outcome ("I failed it") points at the thing that was awaited, so recall says what it was about.

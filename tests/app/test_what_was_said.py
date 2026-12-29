@@ -1,4 +1,8 @@
 """Found by talking to it over five months: notes that were never said, and errands that were only talked about."""
+from datetime import timedelta
+
+from api.outreach import say_first
+from tests.app.conftest import NOON
 
 
 def _facts(nova) -> list[str]:
@@ -345,3 +349,17 @@ def test_no_more_bullets_is_heeded(say, model):
 def test_asking_how_it_went_is_not_good_news(say):
     reading = {"primary_intent": "sharing_good_news", "primary_label": "joy", "valence": 0.7}
     assert say("how did my first exam go?", reading=reading).conversation_mode != "celebration"
+
+
+def test_an_outcome_stays_tied_to_what_they_were_waiting_on(say, model, nova):
+    say("my first licence exam is on friday", notes={"follow_up": [{"about": "First licence exam", "date": "2030-01-04"}]})
+    (thread,) = nova.threads.get_all()
+    say_first(nova, "How did the exam go?", f"thread-{thread.thread_id}", NOON + timedelta(days=8))
+    say("i failed it", days=8, minutes=5, session="s2", notes={"moment": {"summary": "Failed it", "importance": 8}})
+    for n in range(30):
+        say(f"long day at work number {n}", days=9 + n, session=f"w{n}")
+    say("how did my first licence exam go?", days=60, session="s3")
+    assert "Failed it (this was about: First licence exam)" in model.last_brief
+    nova.threads.delete(thread.thread_id)           # what forgetting that message does
+    say("how did my first licence exam go?", days=90, session="s4")
+    assert "this was about" not in model.last_brief

@@ -40,3 +40,27 @@ sketch of the idea, since the layers around it have changed. The full list of sm
 | Tone of voice | the prosody extractor (Layer 1) | Pitch and pace measured while transcribing, and weeks of one voice to compare with |
 | Coaching on relationships | the coaching files (Layer 5) | A clear idea of when advice about people is welcome |
 | Introducing features gradually | feature pacing (Layer 13) | Features that would benefit from being held back |
+
+## A graph database for recall (deferred, 2026-12-29)
+
+A graph database stores things as points joined by named links (sister, moving to, Mumbai) and can follow several links in a
+row. Decided for now: no separate one; links are added inside Postgres where recall needed them (a moment points at the
+open thread it answers).
+
+**When to look again:** people ask questions that need a chain ("who did I meet through Priya?"), or the misses in
+`python -m evals lifetime` turn out to be missing connections that single links cannot express.
+
+**What the evidence said then** (mostly vendor or blog figures, so weak):
+
+- Mem0's graph variant scored about 1.5 points above its plain one on a long-conversation benchmark (LoCoMo), and was nearly
+  twice as slow ([summary](https://immovabletech.com/blogs/agent-memory-benchmarks-graph-vs-rag/)).
+- A study found no significant accuracy difference between a graph system and a similarity-search one
+  ([arXiv 2601.07978](https://arxiv.org/html/2601.07978v1)).
+- Graphs looked better for questions about what changed over time
+  ([comparison](https://blog.appxlab.io/2026/04/13/ai-agent-memory-frameworks/)).
+- Graphiti, the usual library, warns that small local models can fail to build the graph
+  ([docs](https://help.getzep.com/graphiti/configuration/llm-configuration)).
+
+**What it would cost here:** another service to run (usually Neo4j), extra model calls per message, forgetting that follows
+every link, and export, wipe and restore redone. Measure first: build it beside recall, run `evals recall`, `years` and
+`lifetime` with and without, and keep it only if the numbers move.

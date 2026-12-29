@@ -40,6 +40,7 @@ class EpisodicMemory:
     is_user_confirmed: bool = False                # they checked or worded it; never folded into a generalisation
     auto_expiry_date: Optional[date] = None        # the day they asked for it to be forgotten
     source_message_ids: list[str] = field(default_factory=list)
+    answers: str = ""                              # id of the open thread this settles (Layer 1)
 
 
 @dataclass

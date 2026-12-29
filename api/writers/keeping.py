@@ -8,6 +8,7 @@ from uuid import uuid4
 from api.indexing import index_episode
 from api.transcript import earlier_lines
 from api.writers.lasting import add_lasting
+from api.writers.links import answered_thread
 from api.writers.outdated import retire
 from api.writers.people import note_people
 from api.writers.wording import coming_up, in_plain_words
@@ -106,8 +107,9 @@ def _more_of_the_same(app, ctx, moment: dict, vector: list[float]) -> bool:
     return True
 
 
-def _keep_moment(app, ctx, moment: dict) -> None:
-    vector = app.embedder.embed(moment["summary"])
+def _keep_moment(app, ctx, moment: dict, thread) -> None:
+    # Searched by what it answers as well: "failed it" alone is not found by the name of the thing.
+    vector = app.embedder.embed(f'{moment["summary"]} ({thread.summary})' if thread else moment["summary"])
     # What it did to them counts too: the model files "broke up with Meghana" as a small thing about one time in two.
     moment["importance"] = max(moment["importance"], ctx.emotion_intent.primary_emotion.intensity)
     if _more_of_the_same(app, ctx, moment, vector):
@@ -118,7 +120,7 @@ def _keep_moment(app, ctx, moment: dict) -> None:
         topic_tags=moment["topics"], embedding=vector, created_at=ctx.now,
         emotion_vector=EmotionVector(emotion.valence, emotion.arousal, emotion.primary_label),
         importance_score=moment["importance"], S_current=1.0, decay_rate=decay_rate(moment["importance"]),
-        source_message_ids=[ctx.user_message_id])
+        source_message_ids=[ctx.user_message_id], answers=str(thread.thread_id) if thread else "")
     app.memories.save_episodic(episode)
     index_episode(app, episode)
     _audit(app, ctx, AuditEventType.MEMORY_CREATED, episode.memory_id, "A moment worth remembering")
@@ -174,7 +176,7 @@ def keep(app, ctx) -> None:
     _keep_facts(app, ctx, notes, facts, items)
     retire(app, ctx, _facts_in_question(app, ctx, facts))
     if notes.moment:
-        _keep_moment(app, ctx, notes.moment)
+        _keep_moment(app, ctx, notes.moment, answered_thread(app, ctx, [items[i] for i in notes.answered]))
     _keep_world(app, ctx, notes, items)
     _keep_threads(app, ctx, notes, ahead, threads, items)
     note_people(app, ctx, notes.people)
