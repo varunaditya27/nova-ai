@@ -9,7 +9,7 @@ from .keeper_prompt import example_notes
 # Acknowledgements carry nothing to keep; skipping them saves a model call on the shortest turns.
 _NOTHING = re.compile(r"^\W*((ok(ay)?|k|kk|ya+|yea?h?|yep|no+|nope|haha+|lol|hmm+|thanks?( you)?|thx|hi+|hey+|"
                       r"hello|bye|good ?(night|morning|evening)|gn|gm|cool|nice|sure|true|same|wow|haan?|"
-                      r"accha|theek hai|nova)\W*){1,3}$", re.IGNORECASE)
+                      r"accha|theek hai|nova|(that|this|it)( really)? help(s|ed)( a lot)?)\W*){1,3}$", re.IGNORECASE)
 
 
 _NAME = re.compile(r"\b(i'?m|i am|my name is|my name'?s|call me|mera naam|this is) [a-z]{2,}", re.IGNORECASE)
