@@ -33,6 +33,7 @@ _RULES = [
     # "remind me of my dad" and "remind me what i said" ask for something else.
     (re.compile(r"(?<!\byou )(?<!\bnever )\bremind me\b(?!(?: again)? (?:of|why|what|how|who|where)\b)|"
                 r"\b(?:ping|nudge|buzz) me (?:at|in|on|tomorrow|tonight|next)\b|"
+                r"\bdon'?t let me forget to\b|"
                 r"\b(?:set|create|add) (?:me )?(?:a |an )?reminder\b", re.I), "reminders", "create"),
     (_ask(r"(?:schedule|book|set up|add|put|create)\b.*\b(?:calendar|meeting|appointment|event|call)\b"),
      "reminders", "create"),
@@ -42,7 +43,8 @@ _RULES = [
 ]
 
 _ASKS_TO_KEEP = re.compile(r"\bremind\b|\bdon'?t (?:let me )?forget\b|\b(?:ping|nudge) me\b", re.I)
-_SAYS_KEPT = re.compile(r"\bremind(?:er)?\b|\bi(?:'ll| will) ping\b|\bnoted\b|\bsee you at\b", re.I)
+_SAYS_KEPT = re.compile(r"\bgot it\b|\bi(?:'ve| have) got\b|\bwill do\b|"
+                        r"\bremind(?:er)?\b|\bi(?:'ll| will) ping\b|\bnoted\b|\bsee you at\b", re.I)
 NOT_KEPT = ("I haven't saved a reminder for that. Say \"remind me\" with what and when, or \"note that\" and the thing, "
             "and I will.")
 

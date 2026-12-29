@@ -169,3 +169,14 @@ def test_a_polite_title_is_not_family(say, nova):
     say("my chota bhai is Sameer", session="s2", notes={"people": [{"name": "Sameer", "relationship": "family", "note": "Brother"}]})
     kinds = {n.display_name: n.relationship_type for n in nova.people.load_graph(nova.default_user_id).nodes.values()}
     assert kinds == {"Iqbal bhai": "unknown", "Sameer": "family_immediate"}
+
+
+def test_dont_let_me_forget_to_is_a_reminder(say, nova):
+    say("don't let me forget to order the cake tomorrow at 7pm")
+    assert [r.text for r in nova.records.open("reminder")] == ["order the cake"]
+
+
+def test_no_cheer_before_sad_news(say, model):
+    model.reply = "YES. That is a long time to carry it."
+    said = say("my husband passed away four years ago today", reading={"primary_label": "sadness", "valence": -0.8})
+    assert not said.response_text.startswith("YES")

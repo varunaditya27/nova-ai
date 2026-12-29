@@ -15,7 +15,7 @@ _YES = re.compile(
 _NO = re.compile(r"^\W*(no|nope|nah|don'?t|cancel( that)?|leave (it|them)|never ?mind|nahi)\b[\w\s,!.]{0,20}$", re.I)
 _REMIND_LEAD = re.compile(
     r"^.*?\b(?:remind me(?: (?:to|about|that|of)\b)?"
-    r"|(?:ping|nudge|buzz) me"
+    r"|(?:ping|nudge|buzz) me|don\'?t let me forget(?: to\b)?"
     r"|(?:set|create|add) (?:me )?(?:a |an )?reminder(?: (?:to|for|about|that)\b)?"
     r"|(?:schedule|book|set up|add|put|create)(?: an?| the)?)\s*", re.IGNORECASE | re.DOTALL)
 _NOTE_LEAD = re.compile(

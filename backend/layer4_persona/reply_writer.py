@@ -99,10 +99,11 @@ def _own_words(text: str, *, bad_news: bool = False, glad: bool = True, question
     """The text without role echoes, and what is left of it without stock filler and extra questions. Code is left alone, and
     so is the answer to "do you remember": what looks like filler in it may be the thing they asked for."""
     text = _NEXT_SPEAKER.sub("", _SPEAKER.sub("", _ECHOED_NOTE.sub("", text or "").strip())).strip()
+    if not glad and "```" not in text:                # also in an answer from memory: "YES." before a death
+        text = "".join(p for p in _SENTENCE.findall(text) if not _CHEER_ALONE.match(p)).strip()
     if whole or "```" in text:
         return text, text
-    kept = [p for p in _SENTENCE.findall(text) if p.isspace() or not (_stock(p) or bad_news and _CHEERS.search(p)
-                                                              or not glad and _CHEER_ALONE.match(p))]
+    kept = [p for p in _SENTENCE.findall(text) if p.isspace() or not (_stock(p) or bad_news and _CHEERS.search(p))]
     own = "".join(_questions(kept, questions)).strip() or "".join(_questions(kept, 1)).strip()
     return text, own
 
