@@ -31,8 +31,8 @@ is.
 | Mode | When |
 |---|---|
 | `crisis` | Flagged with confidence over 0.65. Layer 11 decides what happens |
-| `social_coaching` | Asks what to do about a person, or something is wrong with one |
-| `emotional_support` | Valence below -0.4, however quiet; or "I'm fine" in a bad stretch |
+| `social_coaching` | Asks what to do about a person |
+| `emotional_support` | Valence below -0.4, however quiet; hurt by someone without asking what to do; or "I'm fine" in a bad stretch |
 | `celebration` | Joy, pride or relief, sharing good news |
 | `technical_discussion` | A question about studies or work |
 | `goal_planning` | Setting a goal or weighing a decision |
