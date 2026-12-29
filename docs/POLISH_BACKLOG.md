@@ -167,3 +167,4 @@ A five-month and a three-week scenario on the real model, awkward and crisis mes
 - `[done]` A memory handed to a reply rests for a week unless the message is plainly about it (`api/steps/remembering.py`).
 - `[done]` A message that set a reminder no longer also opens a follow-up.
 - `[done]` A three-month conversation with one invented person: asking what their job is no longer reads as asking advice; past work and separation are kept as facts; two-word lines and described strangers are not remembered; "I don't know what to say to her" counts as asking.
+- `[done]` A memory naming a day that has since gone by says so; a plain question about their own life ("am I still married?") is answered, not met with comfort or advice; "lately" is no longer searched for as a word.
