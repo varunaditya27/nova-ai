@@ -1,12 +1,14 @@
-"""``python -m evals [recall] [reading] [keeping] [talking] [years]``: how the real model does. See README.md."""
+"""``python -m evals [recall] [reading] [keeping] [talking] [years] [lifetime]``: how the real model does. See README.md.
+
+``lifetime`` takes much longer than the rest and runs only when named."""
 from __future__ import annotations
 
 import sys
 import time
 
-from evals import keeping, reading, recall, talking, years
+from evals import keeping, lifetime, reading, recall, talking, years
 
-SUITES = {"recall": recall, "reading": reading, "keeping": keeping, "talking": talking, "years": years}
+SUITES = {"recall": recall, "reading": reading, "keeping": keeping, "talking": talking, "years": years, "lifetime": lifetime}
 
 
 def main(names: list[str]) -> int:
@@ -15,7 +17,7 @@ def main(names: list[str]) -> int:
         print(f"No such eval: {', '.join(unknown)}. There are: {', '.join(SUITES)}.")
         return 2
     failed_must = 0
-    for name in names or SUITES:
+    for name in names or [n for n in SUITES if n != "lifetime"]:
         started, results = time.time(), []
         print(f"\n{name}\n{'-' * len(name)}")
 

@@ -16,7 +16,7 @@ _EMA = 0.2                                     # gentle: one message never swing
 _ASK = r"(?:^|[.!?,;]\s*|\b(?:please|pls|can you|could you|just|you)\s+)"
 _REQUESTS = (
     ("no_markdown", re.compile(
-        r"\b(no|without|stop (?:using|the)) (markdown|bullets?|bullet points|lists|formatting|bold)\b", re.I)),
+        r"\b(no(?: more)?|without|stop (?:using|the)) (markdown|bullets?|bullet points|lists|formatting|bold)\b", re.I)),
     ("bullets", re.compile(_ASK + r"(give me |use |make it |as |in )+(a )?(bullets?|bullet points|bulleted list)\b", re.I)),
     ("short", re.compile(
         _ASK + r"(keep|make) (it|your (replies|answers|messages)|them|this) (short|brief|concise)"

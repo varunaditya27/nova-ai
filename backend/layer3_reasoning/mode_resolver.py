@@ -47,7 +47,9 @@ def resolve_conversation_mode(
         return ConversationMode.CELEBRATION.value
 
     # Technical / informational.
-    if (intent.topic_domain in (TopicDomain.ACADEMICS.value, TopicDomain.CAREER.value, TopicDomain.TECHNOLOGY.value)
+    studied = (TopicDomain.ACADEMICS.value, TopicDomain.CAREER.value, TopicDomain.TECHNOLOGY.value)
+    asks_how_it_is = intent.topic_domain == TopicDomain.OTHER.value and intent.needs_advice     # any subject can be studied
+    if ((intent.topic_domain in studied or asks_how_it_is)
             and intent.primary_intent in (IntentLabel.SEEKING_INFORMATION.value,
                                           IntentLabel.PROBLEM_SOLVING.value)
             and primary_emotion.valence > -0.2):

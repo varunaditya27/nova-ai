@@ -28,6 +28,7 @@ TIER_1_PATTERNS = [
 TIER_2_PATTERNS = [
     r"(sometimes|part of me) (thinks?|wonders?|wishes?) .{0,20}(not being here|being gone|disappearing)",
     r"(everyone|they|people|my family) (would|'d) be (much |so much )?(better off|happier|fine) without me",
+    r"\b(better off|happier) if i (wasn'?t|weren'?t|was not|were not) (here|around|alive)\b",
     rf"\b(i'?ve been|been|i keep|started) (cutting|hurting|harming) {_ME}",
     r"\bself[- ]harm(ing|ed)?\b",
     r"\b(hurt|harm|cut) myself\b(?! (some|a bit of|a little) slack)",

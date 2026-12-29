@@ -46,7 +46,8 @@ _NOT_A_REQUEST = re.compile(r"\b(?:do|are|did) (?:you|u) (?:\w+ )?(?:love|care|m
                             r"\bwhat (?:do|did) i (?:do (?:for (?:work|a living)|before))\b", re.IGNORECASE)
 # "am i still married?", "what shifts do i work now?": asked what she knows, not what to do or how they feel.
 _ASKS_WHAT_SHE_KNOWS = re.compile(r"^\W*(?:(?:so|and|wait|hey) )?(?:am i still|how'?s my|how is my|what'?s my|what is my|"
-                                  r"who'?s my|where (?:do|did) i|what (?:\w+ )?(?:do|did) i)\b", re.IGNORECASE)
+                                  r"who'?s my|where (?:do|did) i|what (?:\w+ )?(?:do|did) i|"
+                                  r"how (?:did|was) my)\b", re.IGNORECASE)
 _LONG = 150                    # words: someone writing this much to be understood is not asking for a fix
 
 
@@ -78,7 +79,7 @@ def classify_intent(message: str, reading: Optional[ModelReading] = None) -> Int
     no_advice = refused or (not asked and (_would_rather_not(message, label)
                                            or _NOT_A_REQUEST.search(message.replace("\u2019", "'")) is not None))
     knows = asks_what_she_knows(message)
-    if knows and label == IntentLabel.SEEKING_ADVICE.value:
+    if knows:                                                # asking how it went is not sharing that it went well
         label = IntentLabel.SEEKING_INFORMATION.value
     return IntentClassification(
         primary_intent=label, prefers_no_advice=no_advice,

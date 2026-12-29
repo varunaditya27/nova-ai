@@ -170,3 +170,12 @@ A five-month and a three-week scenario on the real model, awkward and crisis mes
 - `[done]` A memory naming a day that has since gone by says so; a plain question about their own life ("am I still married?") is answered, not met with comfort or advice; "lately" is no longer searched for as a word.
 - `[done]` A change told in passing ("new route from monday, days not nights", "we're in Pune now") retires the old fact and records the new one.
 - `[done]` How they want to be spoken to ("when I'm stressed don't give me pep talks, just help me plan") is kept in their words.
+
+## Four months through every layer (`python -m evals lifetime`)
+
+- `[done]` Making up with someone already known counts when the note-taker names nobody.
+- `[done]` "Better off if I wasn't here" is in the warning phrases, so it is no longer kept as a memory.
+- `[done]` A promotion rewrites the job title and keeps the employer; the change step can reword a fact as well as end it.
+- `[done]` A sister was refiled as "mother" from "acts like her mother".
+- `[done]` A request for bullet points reaches the writer and is not teased; "no more bullets" is heeded.
+- `[done]` An explanation on any subject is answered as one; asking how something of theirs went is not read as good news.

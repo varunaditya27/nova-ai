@@ -128,7 +128,7 @@ def build_brief(app, ctx) -> ReplyBrief:
             for t in sorted(uwm.psychological_model.known_triggers, key=lambda t: t.evidence_count, reverse=True)[:_AVOID]
         ]
     last_times, earlier = _log(app, ctx)
-    asked = PostgresFormatProfileStore(app.session_factory, ctx.user_id).load().asked_length
+    style = PostgresFormatProfileStore(app.session_factory, ctx.user_id).load()
     return ReplyBrief(
         name=app.their_name(),
         now=app.clock.in_words(ctx.now),
@@ -154,14 +154,14 @@ def build_brief(app, ctx) -> ReplyBrief:
         earlier=earlier,
         nova_self=[b.statement for b in _self_beliefs(app)],
         moment=moment_lines(app, ctx),
-        asked_length=asked,
+        asked_length=style.asked_length, bullets=style.wants_bullets,
         max_chars=reply_length(
             ctx.conversation_mode,
             app.clock.band(ctx.now),
             ctx.emotion_intent.background_state,
             relationship.response_length_preference,
         )
-        + (400 if asked == "long" else 0),
+        + (400 if style.asked_length == "long" else 0),
     )
 
 

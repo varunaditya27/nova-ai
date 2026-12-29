@@ -9,7 +9,8 @@ from api.writers.outdated import A_CHANGE
 from backend.layer2_memory.keeper_checks import stems
 
 _STATES_ONE = re.compile(
-    r"\b(i'?m (?:a|an|the|\d)|i am (?:a|an|\d)|i (?:work|live|study|teach|run|own|take|play|retired|love|hate|like|prefer|"
+    r"\b(i'?m (?:a(?! (?:bit|little|lot)\b)|an|the|\d)|i am (?:a|an|\d)|"
+    r"i (?:work|live|study|teach|run|own|take|play|retired|love|hate|like|prefer|"
     r"can'?t stand|have|am learning)|i'?ve (?:been|got)|we (?:have|live|own)|my (?:[\w-]+ ){1,2}(?:is|lives|works|has)|"
     r"(?:his|her|their) name is|(?:our|a) (?:daughter|son|baby)|[\w-]+ years (?:at|with|as|of)|"
     r"(?:i )?used to (?:be|work)|i worked|we'?ve been|separated|divorced|married|engaged)\b", re.IGNORECASE)

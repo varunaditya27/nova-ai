@@ -294,3 +294,54 @@ def test_a_complaint_about_someone_else_is_not_a_rule_for_her(say, model):
     say("my manager never gives me a straight answer and won't stop giving me extra shifts")
     say("long week", session="s2")
     assert 'They said: "my manager' not in model.last_brief
+
+
+def test_making_up_counts_when_the_note_taker_names_nobody(say, nova):
+    say("big fight with Kavya about the rent", notes={"people": [{"name": "Kavya", "relationship": "family", "note": "Fought"}]})
+    say("Kavya and i made up", session="s2")
+    assert {e.event_type for e in nova.people.recent_events(nova.default_user_id)} == {"conflict_onset", "conflict_resolution"}
+
+
+def test_a_request_for_bullets_reaches_the_writer(say, model):
+    say("use bullet points for this kind of thing")
+    assert "without teasing" in model.last_brief
+    say("what should i check first?", session="s2")
+    assert "They like bullet points" in model.last_brief
+
+
+def test_an_explanation_of_anything_is_not_chit_chat(say):
+    reading = {"primary_intent": "seeking_information", "topic_domain": "other", "needs_advice": True}
+    assert say("can you explain the difference between two kinds of wall?",
+               reading=reading).conversation_mode == "technical_discussion"
+
+
+def test_a_worry_about_being_gone_is_not_kept_as_a_memory(say, nova):
+    say("everyone would be better off if i wasn't here", notes={"moment": {"summary": "Better off without them", "importance": 8}})
+    assert not nova.memories.active_episodic(nova.default_user_id)
+
+
+def test_a_comparison_in_a_note_is_not_who_they_are(say, nova):
+    say("my sister Kavya moved in", notes={"people": [{"name": "Kavya", "relationship": "family", "note": "Moved in"}]})
+    say("Kavya said i act like her mother", session="s2",
+        notes={"people": [{"name": "Kavya", "relationship": "family", "note": "Said they act like her mother"}]})
+    (node,) = nova.people.load_graph(nova.default_user_id).nodes.values()
+    assert node.relationship_subtype == "sister"
+
+
+def test_a_fact_that_changed_is_reworded_and_remembers_the_old_one(say, model, nova):
+    say("i'm a junior architect", notes={"facts": ["Works as a junior architect at a firm in Pune"]})
+    model.over, model.now = [], {"F1": "Works as project lead at a firm in Pune"}
+    say("got promoted to project lead today", session="s2")
+    assert "Works as project lead at a firm in Pune" in _facts(nova)
+
+
+def test_no_more_bullets_is_heeded(say, model):
+    say("use bullet points please")
+    say("ok no more bullets, just talk", session="s2")
+    say("what should i check first?", session="s3")
+    assert "They like bullet points" not in model.last_brief
+
+
+def test_asking_how_it_went_is_not_good_news(say):
+    reading = {"primary_intent": "sharing_good_news", "primary_label": "joy", "valence": 0.7}
+    assert say("how did my first exam go?", reading=reading).conversation_mode != "celebration"

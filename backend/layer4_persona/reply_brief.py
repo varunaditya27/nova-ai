@@ -35,6 +35,7 @@ class ReplyBrief:
     remembering: bool = False                           # they are asking what she remembers
     unknown: str = ""                                   # what they ask about, when nothing here mentions it
     asked_length: str = ""                              # "short" | "long" when they asked for it
+    bullets: bool = False
     max_chars: int = 500
 
 
@@ -177,5 +178,7 @@ def beside(message: str, brief: ReplyBrief) -> str:
     past = [f"They are asking about the past. What you know about them above is how things are now; from back then you have: "
             f"{'; '.join(brief.looking_back)}. Say so if it isn't in either."] if brief.looking_back else []
     moment = [line.strip() for line in brief.moment if line.strip()]
-    note = [*since, *moment, _length_rule(brief), *past, _to_say(brief.memories)]
+    listed = ["They like bullet points: with more than one thing to say, put each on its own line after '- '."
+              ] if brief.bullets and "?" in message else []
+    note = [*since, *moment, _length_rule(brief), *listed, *past, _to_say(brief.memories)]
     return _beside(message, brief.name, " ".join(filter(None, note)))

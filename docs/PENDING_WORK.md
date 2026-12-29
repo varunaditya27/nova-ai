@@ -8,6 +8,7 @@ same change.
 - **"Wrote letters to everyone, feeling weirdly calm"** is left to the model to judge, by choice; `gemma4:e4b` reads it as ordinary.
 - **A changed fact can still be missed.** A message with no word of change in it ("third year starts monday" is caught, "I'm in third year" leans on the note-taker), and about one time in three the model leaves a fact standing.
 - **Hyperbole can read as danger.** The reading prompt now says exaggeration is not a crisis; it is still the model's call.
+- **A replaced detail can linger or vanish.** "Trainee nurse" stayed beside "ward sister", and a brother's job was folded into news of their move.
 - **A passing question can get the wrong answer.** "What did I just ask you?" and a joke taken back ("just kidding, they rejected me") were handled badly.
 - **"You never told me" when they did.** A question whose words are not in what Nova holds gets a note saying so (`api/steps/replying.py::_unknown`). The note now lets an answer under other words count, but it still rests on the model to see it.
 - **Encryption at rest.** Postgres and Chroma hold plaintext. The practical choices are disk encryption, documented today, or encrypting the JSON payloads with a key from the system

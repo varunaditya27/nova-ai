@@ -57,6 +57,7 @@ class ScriptedModel:
         self.over: list = []              # ids of facts the latest message has ended
         self.bears: list = []             # ids of earlier moments that bear on bad news
         self.lasting: list = []           # facts the second look finds
+        self.now: dict = {}               # facts the change step rewords
         self.down = False
         self.shown_examples = False
         self.calls: list[tuple[str, str, list, str]] = []           # (question, system, history, prompt)
@@ -70,7 +71,7 @@ class ScriptedModel:
         self.calls.append((question, system or "", history, prompt))
         answer = {"reading": {**CALM, **self.reading}, "notes": self.notes, "journal": self.journal,
                   "doubts": self.doubts, "verdict": {"verdict": self.verdict}, "danger": {"danger": self.danger}, "goal": self.goal, "steps": self.steps,
-                  "log": {"about": self.written, "open": self.still_open}, "over": {"over": self.over}, "bearing": {"bears": self.bears}, "lasting": {"facts": self.lasting}}
+                  "log": {"about": self.written, "open": self.still_open}, "over": {"over": self.over, "now": self.now}, "bearing": {"bears": self.bears}, "lasting": {"facts": self.lasting}}
         if question == "reply":
             return self.reply(prompt) if callable(self.reply) else self.reply
         if question == "written":

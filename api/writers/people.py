@@ -3,7 +3,15 @@ from __future__ import annotations
 
 import re
 
-from backend.layer5_relationship import courtesy_title, extract_events, feel_about, mention, relationship_named, settles
+from backend.layer5_relationship import (
+    courtesy_title,
+    detect,
+    extract_events,
+    feel_about,
+    mention,
+    relationship_named,
+    settles,
+)
 from backend.layer5_relationship.schemas import PersonNote, RelationshipType, SocialGraph, SocialNode
 
 _TYPE = {
@@ -18,6 +26,7 @@ _ROLE = re.compile(r"\b(mother|mom|mum|amma|father|dad|papa|appa|sister|brother|
                    r"grandmother|grandfather|dadi|dada|nani|nana|ajji|wife|husband|girlfriend|boyfriend|"
                    r"son|daughter|roommate|lab partner|boss|manager|professor|dog|cat|pet)\b", re.IGNORECASE)
 _ROLE_NAME = re.compile(rf"^(my |the )?{_ROLE.pattern}$", re.IGNORECASE)
+_COMPARED = re.compile(rf"\b(?:like|as|her|his)(?: an?)? {_ROLE.pattern}", re.IGNORECASE)   # "acts like her mother"
 _NOTES_KEPT = 5
 _STRANGER = re.compile(r"\b(patient|customer|client|stranger)\b", re.IGNORECASE)
 _CORRECTED = re.compile(r"\b(?:name is|it's|its) (\w+),? not (\w+)", re.IGNORECASE)    # "her name is Asha not Isha"
@@ -29,7 +38,8 @@ def _role(person: dict, message: str) -> str:
     name = re.escape(person["name"])
     near = re.search(rf"\bmy (?:\w+ )?{_ROLE.pattern},? {name}\b", message, re.IGNORECASE) \
         or re.search(rf"\b{name}(?:,| is)? my (?:\w+ )?{_ROLE.pattern}", message, re.IGNORECASE) \
-        or _ROLE.search(person["note"]) or (not courtesy_title(person["name"]) and _ROLE.search(person["name"]))
+        or _ROLE.search(_COMPARED.sub("", person["note"])) \
+        or (not courtesy_title(person["name"]) and _ROLE.search(person["name"]))
     return near.group(1).lower() if near else ("pet" if person["relationship"] == "pet" else "")
 
 
@@ -87,6 +97,9 @@ def note_people(app, ctx, people: list[dict]) -> None:
     mine = app.their_name().lower()
     people = [p for p in people if p["name"].lower() != mine and _a_person(p["name"], ctx.message)]
     graph = app.people.load_graph(ctx.user_id) or SocialGraph(user_id=ctx.user_id)
+    if not people and detect(ctx.message):      # "Kavya and i made up": known already, and the note-taker listed nobody
+        people = [{"name": n.display_name, "note": "", "relationship": ""} for n in graph.nodes.values()
+                  if re.search(rf"\b{re.escape(n.display_name)}\b", ctx.message, re.IGNORECASE)]
     if not _renamed(graph, ctx.message) and not people:
         return
     touched = {}
