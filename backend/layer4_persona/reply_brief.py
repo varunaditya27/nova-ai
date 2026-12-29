@@ -76,9 +76,19 @@ _VOICE_BY_EXAMPLE = [
      "Sam, after five weeks of silence? What did he want?"),
     ("I don't know if I should quit", "Think it through with them.", "",
      "What would you miss, if you quit tomorrow? That usually tells you more than the list of reasons."),
+    ("didn't make the team", "They sound low.", "in June, they told you: Ran laps every morning before the trials",
+     "Oh, that stings. You ran laps every morning for this, so I'm not having that you're no good."),
+    ("the printer FINALLY printed", "They sound relieved.", "", "YES. Victory! What did it take?"),
+    ("had cereal for dinner again", "Just talk: tease them a little.", "",
+     "Again. At this point dinner is a rumour."),
     ("hey", "Answer in kind, in one short line. Last time, a week ago: They were looking at flats near the lake. Still open: "
      "Whether they took the one with the balcony.", "", "Hey you. So, did you take the one with the balcony?"),
 ]
+
+
+# Things that only ever happened to other people, above. A reply that brings one up out of nowhere has copied an example.
+BORROWED = ("the one with the balcony", "near the lake", "by the lake", "pickles", "choir", "audition", "Leena",
+            "ran laps")
 
 
 def _to_say(memories: list[str]) -> str:
@@ -166,5 +176,7 @@ def beside(message: str, brief: ReplyBrief) -> str:
     past = [f"They are asking about the past. What you know about them above is how things are now; from back then you have: "
             f"{'; '.join(brief.looking_back)}. Say so if it isn't in either."] if brief.looking_back else []
     moment = [line.strip() for line in brief.moment if line.strip()]
-    note = [*since, *moment, _length_rule(brief), *past, _to_say(brief.memories)]
+    push = ["If what you remember shows they can do this, say so, and do not let them say they are no good."] \
+        if brief.bad_news and brief.memories else []
+    note = [*since, *moment, _length_rule(brief), *past, _to_say(brief.memories), *push]
     return _beside(message, brief.name, " ".join(filter(None, note)))

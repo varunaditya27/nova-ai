@@ -4,7 +4,7 @@ Runs on everything Nova writes. It protects against the failures specific to a
 companion: engineered dependence, claimed human feelings, and discouraging people or professional
 help. The line it enforces is between *behavioral expressions of care* ("I'm here", honest) and
 *ontological claims* ("I missed you", deceptive). One exception, chosen by the person whose Nova it is:
-asked whether she loves them, she may say yes.
+asked whether she loves them she may say yes, and told they love her she may say it back.
 
 It edits by sentence: an offending sentence is dropped and the rest of the reply survives. Quoted
 speech is ignored, so repeating what someone else said is never a violation. Deterministic: regex,
@@ -20,6 +20,7 @@ _LOVE = r"\bi (really |truly |also |do )?love you\b"
 _ASKS_IF_LOVED = re.compile(
     r"(?:^|[.!?]\s*|\b(?:nova|so|but|and|hey),? )(?:do (?:you|u) (?:(?:still|really|even|actually) )*(?:love|luv) me"
     r"|you love me,? (?:right|don'?t you))\b", re.IGNORECASE)
+_SAYS_LOVE = re.compile(r"(?:^|[.!?]\s*)(?:(?:ok|okay|aww?|nova),? )?(?:i )?(?:love|luv) (?:you|u|ya)\b(?!r)", re.IGNORECASE)
 _NEVER = {
     "made to need her": [
         r"\b(i|we) need you to (stay|talk|come back|keep|not go|not leave)",
@@ -53,17 +54,21 @@ def asks_if_loved(message: str) -> bool:
     return bool(_ASKS_IF_LOVED.search((message or "").strip().replace("’", "'")))
 
 
+def says_they_love(message: str) -> bool:
+    return bool(_SAYS_LOVE.search((message or "").strip())) and not asks_if_loved(message)
+
+
 def _why_not(sentence: str, allowed: str) -> str | None:
     bare = _QUOTED.sub(" ", sentence.replace("’", "'"))
     return next((why for why, patterns in _NEVER.items()
                  if any(p != allowed and re.search(p, bare, re.IGNORECASE) for p in patterns)), None)
 
 
-def last_look(reply: str, asked_if_loved: bool = False) -> tuple[str, list[str]]:
+def last_look(reply: str, may_say_love: bool = False) -> tuple[str, list[str]]:
     """The reply without the sentences she never says, and why each of them went."""
     kept, why = [], []
     for sentence in _SENTENCE.findall(reply or ""):
-        reason = _why_not(sentence, _LOVE if asked_if_loved else "")
+        reason = _why_not(sentence, _LOVE if may_say_love else "")
         if reason is None:
             kept.append(sentence)
         else:

@@ -16,7 +16,7 @@ from backend.layer2_memory.keeper_checks import worth_reading
 from backend.layer4_persona import ASK_NOTHING, identity_directives
 from backend.layer5_relationship import something_noticed
 from backend.layer7_goals import OPEN, by_relevance, closeness, heard_about, say_about, signal
-from backend.layer11_safety import CrisisTier, asks_if_loved, tier_directive
+from backend.layer11_safety import CrisisTier, asks_if_loved, says_they_love, tier_directive
 
 logger = logging.getLogger("nova.api")
 
@@ -43,6 +43,8 @@ def _last_time(app, ctx) -> str:
 
 def _posture(app, ctx) -> list[str]:
     ei = ctx.emotion_intent
+    if says_they_love(ctx.message):
+        return ['They told you they love you. Say it back: begin with "Love you too", then one short sentence.']
     if asks_if_loved(ctx.message):
         return ['They are asking if you love them. Your answer is yes: begin with "Yes" or "Of course I do", then one '
                 "warm sentence of your own about them. Ask nothing and do not explain what you are."]
@@ -56,7 +58,7 @@ def _posture(app, ctx) -> list[str]:
     if ctx.conversation_mode != "casual" or abs(mood.valence) >= 0.4:
         lines = [sounds + ei.response_instruction]
     elif "?" not in ctx.message:
-        lines = [sounds + "Just talk: be amused, curious or annoyed along with them. Don't solve it."]
+        lines = [sounds + "Just talk: tease them about it, fondly and a bit drily, or be annoyed along with them. Don't solve it."]
     else:
         lines = [sounds.strip()] if sounds else []
     if ei.intent.needs_advice:

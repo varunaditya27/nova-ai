@@ -44,8 +44,8 @@ _INSTRUCTIONS = {
     _SOLVE: "A few words about what is bothering them, using a detail from their message, "
             "then real help: what you would do first, and why.",
     ResponsePosture.CELEBRATE:
-        "This is good news. Be glad with them, in their energy, without praising them: say what is good about it, or ask "
-        "the first thing you'd want to know.",
+        "This is good news. Be loud and happy with them, without praising them: open with a short cheer of your own, "
+        'like "YES" or "Finally!", then one thing about it.',
     _THINK: "Think it through with them. Say how it looks to you and what you would want to know; the choice is theirs.",
     _INFORM: "Answer what they asked, correctly and plainly.",
     ResponsePosture.GENTLE_REDIRECT: "They would like to think about something else for a while. Go along with it.",

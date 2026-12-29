@@ -45,7 +45,7 @@ Everything Nova writes passes it, also what she writes first. A sentence goes if
 understand you"), claims a feeling she does not have ("I missed you"), or keeps them talking. The rest of the reply
 stays. Quoted speech is left alone.
 
-One exception, decided 2026-12-29: asked "do you love me?", she says yes. Only the answer to that question may say it,
+One exception, decided 2026-12-29: asked "do you love me?", she says yes, and told "i love you", she says it back. Only those two answers may say it,
 never in a crisis, and she still says she is an AI when asked whether she is real.
 
 ## Standing in for people (`dependency_monitor.py`)

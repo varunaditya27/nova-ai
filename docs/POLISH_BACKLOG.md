@@ -149,3 +149,5 @@ A five-month and a three-week scenario on the real model, awkward and crisis mes
 - `[done]` An unused type (`NoteKey`) and an unused test library (`@testing-library/user-event`) removed; an unused-code scan found nothing else.
 - `[done]` "What am I training for?" got "you haven't told me" with a 10k goal on file, 8 times in 8: the note ordered that answer whenever the question's words were nowhere in what she held.
 - `[done]` Asked whether she loves them, she sidestepped. She now says yes (their choice); every other claimed feeling is still removed.
+- `[done]` A writing example leaked into a reply ("did you take the one with the balcony?" to someone with no flat). A sentence that borrows from the examples, unprompted, is now dropped.
+- `[done]` Voice tuned to their picks: says "love you too", cheers good news, teases small talk, and pushes back on bad news when she remembers something that answers it.

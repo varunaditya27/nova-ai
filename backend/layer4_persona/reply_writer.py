@@ -6,7 +6,14 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from backend.layer4_persona.reply_brief import ASK_NOTHING, ReplyBrief, beside, build_system_prompt, voice_examples
+from backend.layer4_persona.reply_brief import (
+    ASK_NOTHING,
+    BORROWED,
+    ReplyBrief,
+    beside,
+    build_system_prompt,
+    voice_examples,
+)
 
 # (system, history, message) -> reply text. Raises when the model is unreachable.
 ChatFn = Callable[[str, list, str], str]
@@ -103,14 +110,25 @@ def polish(text: str) -> str:
     return own if re.search(r"\w", own) else text
 
 
+def _not_borrowed(reply: str, held: str) -> str:
+    """Without the sentences about things that are only in the examples. "Did you take the one with the balcony?" was asked
+    of somebody who had never mentioned a flat."""
+    words = [w for w in BORROWED if not re.search(rf"\b{w.split()[-1]}\b", held, re.IGNORECASE)]
+    if not words:
+        return reply
+    foreign = re.compile(rf"\b(?:{'|'.join(words)})\b", re.IGNORECASE)
+    return "".join(p for p in _SENTENCE.findall(reply) if not foreign.search(p)).strip()
+
+
 def write_reply(message: str, brief: ReplyBrief, history: list, chat_fn: ChatFn) -> str:
     """The finished reply. Model errors propagate: the orchestrator owns how to say so honestly."""
     system, message = build_system_prompt(brief), beside(message, brief)
+    held = " ".join([system, message, *(turn["content"] for turn in history)])
     if not brief.remembering:                      # other people's lives must not be in reach of "what did I tell you?"
         history = [*voice_examples(), *history]
 
     def attempt(aside: str = "") -> tuple[str, str]:
-        return _own_words(chat_fn(system, history, message + aside), bad_news=brief.bad_news,
+        return _own_words(_not_borrowed(chat_fn(system, history, message + aside), held), bad_news=brief.bad_news,
                           questions=0 if ASK_NOTHING in brief.moment else 1,
                           whole=brief.remembering or bool(brief.looking_back))
 

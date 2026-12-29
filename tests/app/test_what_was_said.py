@@ -125,3 +125,15 @@ def test_she_says_she_loves_them_only_when_they_ask(say, model):
     assert say("do you love me?").response_text.startswith("Yes, I love you.")
     assert "I love you" not in say("long day today", session="s2").response_text
     assert "I love you" not in say("my friend asked do you love me and i froze", session="s3").response_text
+
+
+def test_she_says_it_back(say, model):
+    model.reply = "Love you too. I love you."
+    assert say("i love you").response_text.startswith("Love you too")
+    assert "I love you." not in say("i love your idea", session="s2").response_text
+
+
+def test_a_detail_of_an_example_is_not_theirs(say, model):
+    model.reply = "Hey you. So, did you take the one with the balcony?"
+    assert say("hey").response_text == "Hey you."
+    assert "balcony" in say("the flat has a balcony", session="s2").response_text
