@@ -22,4 +22,4 @@ someone you would want to talk to is for you to judge, which is why it prints th
 `lifetime` goes through the web routes and the real scheduler on a pretend calendar, and reports each check under its
 layer (`L1` to `L13`): what was stored, what she sent unprompted, what survived being forgotten or carried away. It
 takes about five minutes on a graphics card and runs only when named. The model's answers vary, so read a miss before
-treating it as a fault.
+treating it as a fault. A second, shorter life covers what only shows over weeks (fading, patterns, leaning on her), and the voice, which needs Kokoro and speech-to-text running (`KOKORO_URL`, `STT_URL`).

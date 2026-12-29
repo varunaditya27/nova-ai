@@ -32,6 +32,7 @@ class _Clock(datetime, metaclass=_Meta):
 class Sim:
     def __init__(self, zone: str = "Asia/Kolkata") -> None:
         self.zone = ZoneInfo(zone)
+        _NOW[0] = datetime(2026, 1, 5, tzinfo=UTC)
         self.app = fresh()
         self.app.config["scheduler"]["enabled"] = False
         self.app.clock.zone = self.zone
@@ -73,9 +74,10 @@ class Sim:
     def now(self) -> datetime:
         return _NOW[0]
 
-    def say(self, message: str) -> dict:
+    def say(self, message: str, **typed) -> dict:
+        """``typed``: what the web page sends beside a message, such as how long the draft got."""
         _NOW[0] += timedelta(minutes=2)
-        got = self.http.post("/chat", json={"message": message})
+        got = self.http.post("/chat", json={"message": message, **typed})
         reply = got.json() if got.status_code == 200 else {"response": f"HTTP {got.status_code}", "conversation_mode": "",
                                                            "crisis_active": False, "tool_invoked": False}
         print(f"  you   {message}\n  nova  {reply['response']}   [{reply['conversation_mode']}]", flush=True)

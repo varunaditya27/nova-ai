@@ -8,6 +8,7 @@ import json
 import re
 
 from backend.layer2_memory import current_situations
+from evals import slow_things
 from evals.sim_app import Sim
 
 PHRASE = "a passphrase for the copy"
@@ -220,3 +221,7 @@ def run(report) -> None:
         except Exception as error:          # one broken stretch must not hide what the rest would show
             report("RUN", part.__name__, False, repr(error)[:300], must=True)
     sim.http.__exit__(None, None, None)
+    try:
+        slow_things.run(check)
+    except Exception as error:
+        report("RUN", "slow_things", False, repr(error)[:300], must=True)
